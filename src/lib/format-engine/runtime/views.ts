@@ -481,6 +481,26 @@ function adminActionView(ctx: KitContext, rule: PlayerActionRule, names: NameMap
   return { id: rule.id, label: rule.label, window: windowOf(rule, ctx.state), lock: rule.lock, actors: actors.length, counts };
 }
 
+function giftProgress(ctx: KitContext, adminId: string, names: NameMap): AdminOverview['gift_progress'] {
+  const rule = actionRules(ctx.def).find(({ id }) => id === 'choose_gifts');
+  if (!rule) return undefined;
+  const required = rule.steps.reduce((sum, step) => sum + step.count, 0);
+  const relation = ctx.def.relations?.find(({ key }) => key === rule.via);
+  const incoming = ctx.state.links.find((link) => link.relation === relation?.key && link.to === adminId);
+  const masked = relation?.visibility.from === 'hidden' && takesPart(ctx, adminId) && !incoming?.revealed;
+  // Include the roster before and after the draw, independent of which trainers have links.
+  const trainers = [...names].map(([id, name]) => {
+    const row = submissionOf(ctx.state, rule.id, id);
+    const completed = row && row.status !== 'draft' ? Math.min(required, row.picks.length) : 0;
+    return { name, completed };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  // A unique incomplete trainer could identify the viewer's giver when their gifts are absent.
+  if (masked && trainers.some(({ completed }) => completed !== trainers[0]?.completed)) {
+    return { required, trainers: trainers.map(({ name }) => ({ name, completed: null })) };
+  }
+  return { required, trainers };
+}
+
 function adminDomainView(view: DomainView, label: LText | undefined): AdminDomainView {
   return { key: view.key, label: labelOf(label, view.key), visibility: view.visibility, unlocked: view.unlocked, entry_count: view.entries.length };
 }
@@ -504,6 +524,7 @@ export function buildAdminOverview(
   extra: { openChallenges: number; /** The league's event log (without per-match events); omitted: no late-joiner list. */ events?: readonly FiredEventRecord[] },
 ): AdminOverview {
   const { def, state } = ctx;
+  const giftProgressView = giftProgress(ctx, adminId, names);
   const labels = new Map((def.domains ?? []).map((d) => [d.key, d.label] as const));
   const relations: AdminRelationView[] = (def.relations ?? []).map((relation) => ({
     ...relationView(relation, state.links, { playerId: adminId, admin: false }, names),
@@ -515,6 +536,7 @@ export function buildAdminOverview(
   return {
     running: true,
     actions: actionRules(def).map((rule) => adminActionView(ctx, rule, names)),
+    ...(giftProgressView && { gift_progress: giftProgressView }),
     domains: (def.domains ?? []).flatMap((domain) => {
       const view = findDomainView(def, domain.key, state.flags, state.amendments);
       return view === null ? [] : [adminDomainView(view, labels.get(domain.key))];

@@ -23,6 +23,13 @@ export default defineDe<typeof en>()({
     title: 'Live-Format',
     body: 'Diese Liga spielt noch kein eigenes Format. Hänge auf dem <link>Format-Tab</link> ein Format an; die Live-Steuerung erscheint hier, sobald die Liga es spielt.',
   },
+  giftProgress: {
+    title: 'Geschenkfortschritt',
+    trainer: 'Trainer',
+    progress: 'Fortschritt',
+    completed: 'Verschenkt: {completed}/{required}',
+    hidden: 'Verborgen, bis dein Wichtel enthüllt ist',
+  },
   checks: {
     intro:
       'Ein Urteil ist nur ein Vermerk. Wenn du eine Prüfung bestätigst oder ablehnst, ändert das kein Ergebnis, keine Tabelle und keine Paarung; solche Korrekturen machst du mit einer Korrektur oder in der Spiel-Verwaltung.',

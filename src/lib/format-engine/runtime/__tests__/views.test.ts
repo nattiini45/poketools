@@ -364,6 +364,43 @@ describe('players who left', () => {
   });
 });
 
+describe('gift progress', () => {
+  const def = (format: FormatDefinition): FormatDefinition => ({
+    ...format,
+    rules: format.rules.map((rule) => rule.kind === 'player.action' && rule.id === 'choose_gift'
+      ? { ...rule, id: 'choose_gifts', steps: [{ ...rule.steps[0], count: 3 }] }
+      : rule),
+  });
+  const names = new Map([['p1', 'Alice'], ['p2', 'Bob'], ['p3', 'Chris']]);
+  const submission = (actor: string, target: string, status: RuntimeSubmission['status'] = 'locked'): RuntimeSubmission => ({
+    action: 'choose_gifts', id: 'private-submission', actor, target, status,
+    picks: ['private-a', 'private-b', 'private-c'].map((item_id) => ({ step: 0, item_id })),
+  });
+  const progress = (admin: string, state: Partial<KitRuntimeState>) =>
+    buildAdminOverview(context({ defs: [def], state }), admin, names, { openChallenges: 0 }).gift_progress;
+  const row = (name: string, completed: number | null) => ({ name, completed });
+
+  it('only projects names and counts of finalized picks, including trainers without a submission', () => {
+    expect(progress('organizer', { submissions: [submission('p1', 'p2'), submission('p2', 'p3', 'draft')] })).toEqual({
+      required: 3, trainers: [row('Alice', 3), row('Bob', 0), row('Chris', 0)],
+    });
+  });
+
+  it('masks mixed counts while a participating admin’s giver is hidden, even if other links are revealed', () => {
+    const submissions = [submission('p1', 'p2'), submission('p2', 'p3')];
+    const links = [link('p1', 'p2', 'santa', true), link('p2', 'p3', 'santa', true), link('p3', 'p1')];
+    expect(progress('p1', { links, submissions })).toEqual({
+      required: 3, trainers: [row('Alice', null), row('Bob', null), row('Chris', null)],
+    });
+    expect(progress('p1', { links, submissions: [...submissions, submission('p3', 'p1')] })).toEqual({
+      required: 3, trainers: [row('Alice', 3), row('Bob', 3), row('Chris', 3)],
+    });
+    expect(progress('p1', { links: links.map((entry) => ({ ...entry, revealed: true })), submissions })).toEqual({
+      required: 3, trainers: [row('Alice', 3), row('Bob', 3), row('Chris', 0)],
+    });
+  });
+});
+
 describe('the admin overview counts of a giver who left the league', () => {
   it('leaves a giver who holds a link but is in no phase out of the actors, and keeps what they gave on the table', () => {
     const submissions: RuntimeSubmission[] = [

@@ -15,7 +15,7 @@ export default defineDe<typeof en>()({
   },
   speciesPicker: {
     title: 'Pokémon wählen',
-    noUsageData: 'Für {format} sind keine Meta-Nutzungsdaten importiert – der komplette Dex wird ohne Pick-% angezeigt.',
+    noUsageData: 'Für {format} sind keine Pick-Raten verfügbar.',
     hideTaken: 'Vergebene ausblenden',
     showTaken: 'Vergebene anzeigen',
     searchPlaceholder: 'Pokémon suchen …',

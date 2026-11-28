@@ -29,7 +29,8 @@ export async function GET(
     const rawLang = searchParams.get('lang');
     const lang: Locale = isLocale(rawLang) ? rawLang : 'en';
 
-    const moves = await listMovesForSpecies(decodeURIComponent(species), gen, { lang });
+    const universe = searchParams.get('universe') === 'national' ? 'national' : 'standard';
+    const moves = await listMovesForSpecies(decodeURIComponent(species), gen, { lang, universe });
 
     return NextResponse.json<ApiResult<WithDescLang<MoveSearchResult>[]>>({
       success: true,

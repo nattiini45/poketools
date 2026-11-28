@@ -60,7 +60,7 @@ const tiersCache = new Map<string, SpeedTiersResponse>();
 const baseSpeCache = new Map<string, number>();
 
 export default function SpeedTab() {
-  const { state, dispatch } = useEditorContext();
+  const { state, dispatch, universe = 'standard' } = useEditorContext();
   const subject = useIntelSubject();
   const t = useT(teambuilderIntelMessages);
   const tb = useT(teambuilderMessages);
@@ -127,25 +127,25 @@ export default function SpeedTab() {
   // Fetch base speeds for any team species not already cached (single batch call)
   useEffect(() => {
     const gen = state.generation;
-    const missing = teamSpecies.filter((sp) => !baseSpeCache.has(`${sp}:${gen}`));
+    const missing = teamSpecies.filter((sp) => !baseSpeCache.has(`${sp}:${gen}:${universe}`));
     if (missing.length === 0) return;
 
     const controller = new AbortController();
     const names = missing.slice(0, 12).join(',');
-    fetch(`/api/pkmn/species-info?names=${encodeURIComponent(names)}&gen=${gen}`, {
+    fetch(`/api/pkmn/species-info?names=${encodeURIComponent(names)}&gen=${gen}&universe=${universe}`, {
       signal: controller.signal,
     })
       .then((r) => r.json())
       .then((j) => {
         if (!j.success || !Array.isArray(j.data)) return;
         for (const info of j.data as { name: string; baseStats: StatSpread }[]) {
-          baseSpeCache.set(`${info.name}:${gen}`, info.baseStats?.spe ?? 0);
+          baseSpeCache.set(`${info.name}:${gen}:${universe}`, info.baseStats?.spe ?? 0);
         }
         setBaseSpeedVersion((v) => v + 1);
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [teamSpecies, state.generation]);
+  }, [teamSpecies, state.generation, universe]);
 
   // Run the outspeed solver when a target is set
   useEffect(() => {
@@ -183,7 +183,7 @@ export default function SpeedTab() {
 
     for (const set of state.team) {
       if (!set?.species) continue;
-      const baseSpe = baseSpeCache.get(`${set.species}:${gen}`);
+      const baseSpe = baseSpeCache.get(`${set.species}:${gen}:${universe}`);
       if (baseSpe === undefined) {
         out.push({
           key: `team-${set.species}`,
@@ -235,7 +235,7 @@ export default function SpeedTab() {
     return out.sort((a, b) => b.speed - a.speed);
     // baseSpeedVersion re-reads the module cache after fetches resolve
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.team, state.generation, tiers, baseSpeedVersion]);
+  }, [state.team, state.generation, tiers, baseSpeedVersion, universe]);
 
   const maxSpeed = useMemo(
     () => Math.max(1, ...rows.map((r) => r.speed)),

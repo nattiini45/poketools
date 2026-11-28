@@ -31,6 +31,13 @@ export default {
     title: 'Live format',
     body: 'This league is not running a custom format yet. Attach a format on the <link>Format tab</link>; the live controls appear here once the league runs it.',
   },
+  giftProgress: {
+    title: 'Gift progress',
+    trainer: 'Trainer',
+    progress: 'Progress',
+    completed: 'Gifted {completed}/{required}',
+    hidden: 'Hidden until your giver is revealed',
+  },
   checks: {
     intro:
       'A verdict is a record only. Confirming or rejecting a check changes no result, standing or pairing; make those corrections with an adjustment or in the match admin.',

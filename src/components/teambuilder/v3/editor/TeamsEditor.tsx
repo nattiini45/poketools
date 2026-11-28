@@ -18,6 +18,9 @@ import MobileTabBar from './MobileTabBar';
 import SaveStatusChips from './SaveStatusChips';
 import { useDraftContext } from '../hooks/useDraftContext';
 import type { PokemonSet, TeamImportSource } from '@/types/team';
+import type { FormatSpeciesListItem } from '@/lib/pkmn/species-list';
+import type { LegalityUniverse } from '@/lib/pkmn/dex';
+import { getPreset } from '@/lib/pkmn/format-catalog';
 import { BookUp, Download, MoreHorizontal, Plus, Save, Share2, Upload } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import SkewChip from '@/components/ui/SkewChip';
@@ -45,6 +48,8 @@ interface TeamsEditorProps {
   mode?: 'teambuilder' | 'plan' | 'library';
   format?: string;
   generation?: number;
+  universe?: LegalityUniverse;
+  kitSpecies?: FormatSpeciesListItem[] | null;
   tournamentId?: string | null;
   phaseId?: string | null;
   seasonId?: string | null;
@@ -63,6 +68,8 @@ export default function TeamsEditor({
   mode = 'teambuilder',
   format = 'gen9ou',
   generation,
+  universe,
+  kitSpecies,
   tournamentId,
   phaseId,
   seasonId,
@@ -188,7 +195,7 @@ export default function TeamsEditor({
   ] as const;
 
   return (
-    <EditorContext.Provider value={{ state, dispatch }}>
+    <EditorContext.Provider value={{ state, dispatch, universe: universe ?? getPreset(state.format)?.universe, kitSpecies }}>
       <div className="flex h-full flex-col">
         {/* ── Toolbar ─────────────────────────────────────────────── */}
         <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 rounded-t-xl border border-hairline bg-surface px-3 py-2 sm:gap-x-3 sm:px-4">

@@ -10,6 +10,8 @@ import {
   constraintIssueText,
   evaluateConstraints,
   mergeConstraintIssues,
+  teamPoolSpecies,
+  teamSpeciesAllowed,
   type ConstraintInput,
   type ConstraintIssue,
   type TeamMember,
@@ -66,6 +68,39 @@ function input(over: Partial<ConstraintInput> & Pick<ConstraintInput, 'members'>
 }
 
 const codes = (issues: ConstraintIssue[]) => issues.map((i) => `${i.code}#${i.constraint_index}`);
+
+describe('team picker eligibility', () => {
+  it('projects visible pools and only the gifts owned and allowed in the pinned round', () => {
+    const state = stateFor(DEF, {
+      amendments: [POOL, NEW_YEAR],
+      items: [
+        { ...item({ resource: 'gifts_junk', player_id: 'p1', item_id: 'wobbuffet' }), ordinal: 1 },
+        { ...item({ resource: 'gifts_junk', player_id: 'p1', item_id: 'delibird' }), ordinal: 2 },
+        { ...item({ resource: 'gifts_junk', player_id: 'p2', item_id: 'shuckle' }), ordinal: 1 },
+      ],
+    });
+    const constraints: TeamConstraint[] = [
+      { kind: 'count', source: { kind: 'not', source: { kind: 'any_of', sources: [
+        { kind: 'domain', domain: 'normal', unlocked_only: true },
+        { kind: 'resource', resource: 'gifts_junk' },
+      ] } }, max: 0 },
+      { kind: 'count', source: { kind: 'resource', resource: 'gifts_junk', ordinal: 2 }, max: 0,
+        when: { k: 'cmp', op: '==', a: { k: 'ref', name: 'round', t: 'number' }, b: { k: 'num', v: 1 } } },
+    ];
+    const pool = teamPoolSpecies({ def: DEF, state, playerId: 'p1' });
+    expect([...pool]).toEqual(expect.arrayContaining(['garchomp', 'wobbuffet', 'delibird']));
+    expect(pool.has('dragapult')).toBe(false);
+
+    const optionsAt = (round: number) => {
+      const allowed = teamSpeciesAllowed({ ...input({ members: [], state, constraints }), round });
+      return [...pool].filter((species) => allowed(member(species)));
+    };
+    expect(optionsAt(1)).toContain('wobbuffet');
+    expect(optionsAt(1)).not.toContain('delibird');
+    expect(optionsAt(2)).toContain('delibird');
+    expect(optionsAt(2)).not.toContain('shuckle');
+  });
+});
 
 describe('evaluateConstraints: the Wichtelcup reading', () => {
   it('accepts a round 1 team of five normal Pokémon and one junk gift', () => {

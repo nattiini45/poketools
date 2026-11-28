@@ -10,6 +10,7 @@ import { getInitialPoolForPlayer } from '@/lib/draft/player-pool';
 import { requireLiveIdentityOrSignIn } from '@/lib/auth/redirect-to-sign-in';
 import { resolveIdOnlyCompetitionRoute } from '@/lib/league-phase/competition-route-owner';
 import { getPlayerTeamForTournament } from '@/lib/supabase/queries/teams';
+import { loadTeamPickerSpecies } from '@/lib/format-engine/runtime/team-picker.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,6 +46,12 @@ export default async function TournamentTeambuilderPage({ params }: PageProps) {
     const completedMatch = existingTeam?.match_id
       ? (await getPhaseMatchById(existingTeam.match_id))?.status === 'completed'
       : false;
+    const kitSpecies = phase.season_format_type === 'custom' || phase.format_stage_key != null
+      ? await loadTeamPickerSpecies({
+        seasonId: phase.season_id, phaseId: phase.id, playerId: player?.playerId ?? null,
+        ruleset, native: true, matchId: existingTeam?.match_id,
+      })
+      : null;
 
     return (
       <AuthGuard>
@@ -56,6 +63,8 @@ export default async function TournamentTeambuilderPage({ params }: PageProps) {
           rulesetName={ruleset?.name}
           baseFormat={ruleset?.base_format}
           gen={ruleset?.gen}
+          universe={ruleset?.universe}
+          kitSpecies={kitSpecies}
           seasonId={phase.season_id}
           isDraftLeague={!!draftPool}
           initialPokemon={existingTeam?.pokemon}
@@ -86,6 +95,12 @@ export default async function TournamentTeambuilderPage({ params }: PageProps) {
   if (player) {
     existingTeam = await getPlayerTeamForTournament(player.playerId, tid);
   }
+  const kitSpecies = tournament.season_format_type === 'custom' && tournament.season_id
+    ? await loadTeamPickerSpecies({
+      seasonId: tournament.season_id, phaseId: tournament.id, playerId: player?.playerId ?? null,
+      ruleset, native: false,
+    })
+    : null;
 
   return (
     <AuthGuard>
@@ -95,6 +110,8 @@ export default async function TournamentTeambuilderPage({ params }: PageProps) {
       rulesetName={ruleset?.name}
       baseFormat={ruleset?.base_format}
       gen={ruleset?.gen}
+      universe={ruleset?.universe}
+      kitSpecies={kitSpecies}
       seasonId={tournament.season_id ?? undefined}
       isDraftLeague={!!draftPool}
       initialPokemon={existingTeam?.pokemon}

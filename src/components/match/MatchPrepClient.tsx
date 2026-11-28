@@ -10,6 +10,8 @@ import type { Locale } from '@/i18n/config';
 import { matchFormsMessages } from '@/i18n/messages/match/forms';
 import type { PokemonSet } from '@/types/team';
 import type { MatchPrepAnalysis } from '@/types/game';
+import type { FormatSpeciesListItem } from '@/lib/pkmn/species-list';
+import type { LegalityUniverse } from '@/lib/pkmn/dex';
 
 interface MatchPrepClientProps {
   matchId: string;
@@ -27,6 +29,8 @@ interface MatchPrepClientProps {
   baseFormat?: string;
   /** The generation the ruleset is for (`ruleset.gen`); without one it is read from `baseFormat`. */
   gen?: number;
+  universe?: LegalityUniverse;
+  kitSpecies?: FormatSpeciesListItem[] | null;
   opponentName: string;
   initialPokemon?: PokemonSet[];
   scoutingAnalysis?: MatchPrepAnalysis | null;
@@ -51,6 +55,8 @@ export default function MatchPrepClient({
   rulesetId,
   baseFormat,
   gen,
+  universe,
+  kitSpecies,
   opponentName,
   initialPokemon,
   scoutingAnalysis = null,
@@ -98,6 +104,8 @@ export default function MatchPrepClient({
           mode="plan"
           format={baseFormat ?? 'gen9ou'}
           generation={generation}
+          universe={universe}
+          kitSpecies={kitSpecies}
           matchId={matchId}
           tournamentId={tournamentId}
           phaseId={phaseId}

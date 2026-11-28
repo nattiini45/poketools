@@ -247,6 +247,8 @@ export interface AdminOverview {
   /** `false`: the engine is not `kit` or the league has no format. */
   running: boolean;
   actions: AdminActionView[];
+  /** Only trainer names and completed-pick counts. Null counts keep a participant's still-hidden giver private. */
+  gift_progress?: { required: number; trainers: { name: string; completed: number | null }[] };
   domains: AdminDomainView[];
   /** Masked. */
   relations: AdminRelationView[];

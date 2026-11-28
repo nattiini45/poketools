@@ -34,7 +34,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const results = getSpeciesInfoBatch(speciesList);
+    const rawGen = searchParams.get('gen');
+    const national = searchParams.get('universe') === 'national';
+    const requestedGen = Number(rawGen ?? 9);
+    const gen = Number.isInteger(requestedGen) && requestedGen >= 1 && requestedGen <= 9 ? requestedGen : 9;
+    const results = rawGen !== null || national
+      ? getSpeciesInfoBatch(speciesList, gen, national ? 'national' : 'standard')
+      : getSpeciesInfoBatch(speciesList);
 
     return NextResponse.json<ApiResult<typeof results>>({ success: true, data: results });
   } catch (err) {

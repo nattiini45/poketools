@@ -47,8 +47,8 @@ interface StatEditorProps {
 }
 
 export default function StatEditor({ slot, set }: StatEditorProps) {
-  const { state, dispatch } = useEditorContext();
-  const { data: speciesData } = useSpeciesData(set.species, state.generation);
+  const { state, dispatch, universe } = useEditorContext();
+  const { data: speciesData } = useSpeciesData(set.species, state.generation, universe);
   const t = useT(teambuilderIntelMessages);
   const dl = useDataLocale();
 

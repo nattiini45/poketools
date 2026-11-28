@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   searchSpecies, searchMoves, searchItems, searchAbilities,
   searchSpeciesRich,
-  getLegalAbilities, getAbility,
+  getLegalAbilities, getAbility, getNationalAbility,
 } from '@/lib/pkmn/dex';
 // Language-aware rich/description searches (pkmn-l10n §3.6): `?lang=de` swaps each row's English Showdown
 // `shortDesc` for the German game text and adds `shortDescLang`. Names and ids stay English.
@@ -62,9 +62,10 @@ export async function GET(request: NextRequest) {
 
     // List all legal abilities for a species (no query needed)
     if (listAll && (type === 'ability' || type === 'abilities') && species) {
-      const legal = getLegalAbilities(species, gen);
+      const national = searchParams.get('universe') === 'national';
+      const legal = national ? getLegalAbilities(species, gen, 'national') : getLegalAbilities(species, gen);
       const data = legal.map((a) => {
-        const ability = getAbility(a.name, gen);
+        const ability = national ? getNationalAbility(a.name, gen) : getAbility(a.name, gen);
         const englishDesc = (ability as unknown as { shortDesc?: string } | undefined)?.shortDesc ?? '';
         const row = {
           name: a.name,

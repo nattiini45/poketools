@@ -4,6 +4,8 @@ import TeamsEditor from './v3/editor/TeamsEditor';
 import Alert from '@/components/ui/Alert';
 import { getGenFromBaseFormat } from '@/lib/pkmn/format-mapping';
 import type { PokemonSet } from '@/types/team';
+import type { FormatSpeciesListItem } from '@/lib/pkmn/species-list';
+import type { LegalityUniverse } from '@/lib/pkmn/dex';
 import { useT } from '@/i18n/client';
 import { teambuilderMessages } from '@/i18n/messages/teambuilder';
 // Save is handled internally by TeamsEditor via useTeamSave
@@ -37,6 +39,8 @@ interface TeambuilderClientProps {
   baseFormat?: string;
   /** The generation the ruleset is for (`ruleset.gen`); without one it is read from `baseFormat`. */
   gen?: number;
+  universe?: LegalityUniverse;
+  kitSpecies?: FormatSpeciesListItem[] | null;
   /** Season ID (for draft/league context) */
   seasonId?: string | null;
   /** Whether this is a draft league */
@@ -56,6 +60,8 @@ export default function TeambuilderClient({
   // rulesetName is accepted but unused — kept for API compatibility
   baseFormat,
   gen,
+  universe,
+  kitSpecies,
   seasonId,
   isDraftLeague,
 }: TeambuilderClientProps) {
@@ -76,6 +82,8 @@ export default function TeambuilderClient({
         mode="teambuilder"
         format={baseFormat ?? 'gen9ou'}
         generation={generation}
+        universe={universe}
+        kitSpecies={kitSpecies}
         tournamentId={tournamentId}
         phaseId={phaseId}
         matchId={matchId}

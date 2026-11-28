@@ -18,6 +18,7 @@ import MatchPrepClient from '@/components/match/MatchPrepClient';
 import MatchPageBackLink from '@/components/match/MatchPageBackLink';
 import MatchVersusHeader from '@/components/match/MatchVersusHeader';
 import { getSpeciesNatDex } from '@/lib/pkmn/dex';
+import { loadTeamPickerSpecies } from '@/lib/format-engine/runtime/team-picker.server';
 import { getT } from '@/i18n/server';
 import { resolveContentLocale } from '@/i18n/content-locale';
 import { matchAiMessages } from '@/i18n/messages/match/ai';
@@ -55,6 +56,7 @@ export default async function MatchPrepPage({ params }: PageProps) {
 
   let showScouting = owner.kind === 'legacy';
   let seasonId: string | null | undefined;
+  let kitPhaseId: string | undefined;
   let ruleset: Awaited<ReturnType<typeof getRulesetById>>;
   let prepTeam: Awaited<ReturnType<typeof getMatchPrepTeam>> | Awaited<ReturnType<typeof getPlayerPhaseMatchPrep>>;
   let scoutingAnalysis: Awaited<ReturnType<typeof getMatchPrepAnalysis>>;
@@ -66,6 +68,7 @@ export default async function MatchPrepPage({ params }: PageProps) {
     const phase = await getPhaseById(owner.phase_id);
     if (!phase || phase.id !== owner.phase_id || phase.season_id !== owner.season_id) notFound();
     seasonId = owner.season_id;
+    if (phase.season_format_type === 'custom' || phase.format_stage_key != null) kitPhaseId = phase.id;
     ruleset = await getRulesetById(phase.ruleset_id);
     if (!ruleset || ruleset.id !== phase.ruleset_id) notFound();
     [prepTeam, scoutingAnalysis] = await Promise.all([
@@ -80,12 +83,19 @@ export default async function MatchPrepPage({ params }: PageProps) {
       match.status === 'scheduled' ? getMatchPrepAnalysis(mid, player.playerId) : null,
     ]);
     seasonId = tournament?.season_id;
+    if (tournament?.season_format_type === 'custom') kitPhaseId = tournament.id;
     ruleset = tournament ? await getRulesetById(tournament.ruleset_id) : null;
     prepTeam = storedPrep;
     scoutingAnalysis = storedScouting;
   }
 
 
+  const kitSpecies = seasonId && kitPhaseId
+    ? await loadTeamPickerSpecies({
+      seasonId, phaseId: kitPhaseId, playerId: isParticipant ? player.playerId : null,
+      ruleset, native: owner.kind === 'phase', matchId: match.id,
+    })
+    : null;
   const isP1 = player.playerId === match.player_1_id;
   const opponentName = isP1 ? match.player_2_name : match.player_1_name;
 
@@ -138,6 +148,8 @@ export default async function MatchPrepPage({ params }: PageProps) {
           rulesetName={ruleset?.name}
           baseFormat={ruleset?.base_format}
           gen={ruleset?.gen}
+          universe={ruleset?.universe}
+          kitSpecies={kitSpecies}
           opponentName={opponentName}
           initialPokemon={prepTeam?.pokemon}
           scoutingAnalysis={match.status === 'scheduled' ? scoutingAnalysis : null}

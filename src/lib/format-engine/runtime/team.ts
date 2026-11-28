@@ -333,6 +333,38 @@ function applies(constraint: TeamConstraint, index: number, input: ConstraintInp
   return false;
 }
 
+/** Picker candidates from open player-visible pools and the player's holdings, including explicit aliases. */
+export function teamPoolSpecies({ def, state, playerId }: Pick<ConstraintInput, 'def' | 'state' | 'playerId'>): Set<string> {
+  const domains = domainView(def, state.flags, state.amendments);
+  const species = new Set(domains.flatMap((view) => view.unlocked ? visibleEntries(view, false).flatMap(entrySpecies) : []));
+  for (const item of state.items) {
+    if (item.player_id !== playerId || item.item_id === null) continue;
+    species.add(item.item_id);
+    const holds = def.resources?.find((resource) => resource.key === item.resource)?.holds;
+    const domain = holds?.kind === 'domain' ? domains.find((view) => view.key === holds.domain) : undefined;
+    const entry = domain && visibleEntries(domain, false).find(({ id }) => id === item.item_id);
+    for (const alias of entry?.aliases ?? []) species.add(alias);
+  }
+  return species;
+}
+
+/** Compile the phase rules that can rule out a species before a team or set has been built. */
+export function teamSpeciesAllowed(input: Omit<ConstraintInput, 'members'>): Matcher {
+  const context = { ...input, members: [] };
+  const excludes: Matcher[] = [];
+  const issues: ConstraintIssue[] = [];
+  input.constraints.forEach((constraint, index) => {
+    if (!applies(constraint, index, context, issues)) return;
+    if (constraint.kind === 'count' && constraint.max === 0) {
+      excludes.push(sourceMatcher(constraint.source, context));
+    } else if (constraint.kind === 'evolution_stage') {
+      const banned = new Set(evolutionCaps(constraint).filter(([, max]) => max === 0).map(([stage]) => stage));
+      excludes.push((member) => banned.has(member.evolution));
+    }
+  });
+  return (member) => issues.length === 0 && !excludes.some((exclude) => exclude(member));
+}
+
 /** Every violated constraint of the stage for this team, in constraint order. */
 export function evaluateConstraints(input: ConstraintInput): ConstraintIssue[] {
   const out: ConstraintIssue[] = [];

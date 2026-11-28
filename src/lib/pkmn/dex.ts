@@ -428,13 +428,15 @@ export async function searchMovesForSpecies(
 export async function listMovesForSpecies(
   speciesName: string,
   gen: number = 9,
+  universe: LegalityUniverse = 'standard',
 ): Promise<MoveSearchResult[]> {
-  const g = getGeneration(gen);
-  const species = g.species.get(speciesName);
+  const national = universe === 'national';
+  const g = national ? getNationalGeneration(gen) : getGeneration(gen);
+  const species = speciesIn(universe, speciesName, gen);
   if (!species) return [];
 
   // For modern gens, enforce generation-native learnset restriction
-  const restriction = restrictionForGeneration(gen);
+  const restriction = national ? undefined : restrictionForGeneration(gen);
   const learnable = await g.learnsets.learnable(species.name, restriction);
   if (!learnable) return [];
 
@@ -470,8 +472,8 @@ export function searchAbilitiesForSpecies(
 }
 
 /** Get base stats for a single species (for stat computation) */
-export function getBaseStats(name: string, gen: number = 9) {
-  const species = getSpecies(name, gen);
+export function getBaseStats(name: string, gen: number = 9, universe: LegalityUniverse = 'standard') {
+  const species = speciesIn(universe, name, gen);
   if (!species) return null;
   return {
     name: species.name,
@@ -481,9 +483,9 @@ export function getBaseStats(name: string, gen: number = 9) {
 }
 
 /** Batch species info (types + base stats) */
-export function getSpeciesInfoBatch(names: string[], gen: number = 9) {
+export function getSpeciesInfoBatch(names: string[], gen: number = 9, universe: LegalityUniverse = 'standard') {
   return names
-    .map((n) => getBaseStats(n, gen))
+    .map((n) => getBaseStats(n, gen, universe))
     .filter((r): r is NonNullable<typeof r> => r !== null);
 }
 
