@@ -17,6 +17,7 @@ interface TeamPickerInput {
   seasonId: string;
   phaseId: string;
   playerId: string | null;
+  includeHoldings?: boolean;
   ruleset: Ruleset | null;
   native: boolean;
   matchId?: string | null;
@@ -59,10 +60,14 @@ export async function loadTeamPickerSpecies(input: TeamPickerInput): Promise<For
   const rule = ruleset.rules.pokemon;
   const listed = new Set(rule.ids);
   const allowedRawIds = rule.mode === 'allow' ? listed : undefined;
-  const pool = teamPoolSpecies({ ...ctx, playerId });
+  // A site admin can correct another player's team without learning their private gifts from the picker.
+  const state = input.includeHoldings === false
+    ? { ...ctx.state, items: ctx.state.items.filter((item) => item.player_id !== playerId) }
+    : ctx.state;
+  const pool = teamPoolSpecies({ ...ctx, state, playerId });
   const hasPools = (ctx.def.domains?.length ?? 0) > 0 || pool.size > 0;
   const ids = hasPools ? [...pool] : allowedRawIds === undefined ? undefined : [...allowedRawIds];
-  const allowed = teamSpeciesAllowed({ ...ctx, playerId, round, constraints: phase.stage.constraints ?? [] });
+  const allowed = teamSpeciesAllowed({ ...ctx, state, playerId, round, constraints: phase.stage.constraints ?? [] });
   return listSpeciesForFormat(ruleset.gen, ruleset.base_format, { national, ids, allowedRawIds }).filter((species) => {
     if (listed.has(species.id) !== (rule.mode === 'allow')) return false;
     const [member] = resolveTeamMembers([{ species: species.name }], ruleset.gen, national);

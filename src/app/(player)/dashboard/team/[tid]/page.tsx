@@ -9,6 +9,7 @@ import { canWriteTeam, teamLockState } from '@/lib/team/team-roster-state';
 import { getTournamentById } from '@/lib/supabase/queries/tournaments';
 import { getRulesetById } from '@/lib/supabase/queries/rulesets';
 import { getInitialPoolForPlayer } from '@/lib/draft/player-pool';
+import { loadTeamPickerSpecies } from '@/lib/format-engine/runtime/team-picker.server';
 import { getLiveAccess } from '@/lib/auth/helpers';
 import { redirectUnregisteredPlayerToDashboard } from '@/lib/auth/redirect-to-sign-in';
 import { resolveIdOnlyTeamRoute } from '@/lib/league-phase/team-route-owner';
@@ -55,6 +56,13 @@ export default async function DashboardTeamPage({ params }: PageProps) {
 
     const lockState = teamLockState({ locked: team.locked, linkedToMatch: !!team.match_id, closure: null, matchCompleted: completedMatch });
     const editable = canWriteTeam(lockState, 'edit', access.isSiteAdmin ? 'admin' : 'owner');
+    const kitSpecies = phase.season_format_type === 'custom' || phase.format_stage_key != null
+      ? await loadTeamPickerSpecies({
+        seasonId: phase.season_id, phaseId: phase.id, playerId: team.player_id,
+        includeHoldings: team.player_id === player.playerId,
+        ruleset, native: true, matchId: team.match_id,
+      })
+      : null;
 
     return (
       <AuthGuard>
@@ -66,6 +74,8 @@ export default async function DashboardTeamPage({ params }: PageProps) {
           rulesetName={ruleset?.name}
           baseFormat={ruleset?.base_format}
           gen={ruleset?.gen}
+          universe={ruleset?.universe}
+          kitSpecies={kitSpecies}
           seasonId={phase.season_id}
           isDraftLeague={!!draftPool}
           initialPokemon={team.pokemon}
@@ -102,6 +112,13 @@ export default async function DashboardTeamPage({ params }: PageProps) {
   // here: the save answers it (403 with the closure code).
   const lockState = teamLockState({ locked: team.locked, linkedToMatch: !!team.match_id, closure: null, matchCompleted: completedMatch });
   const editable = canWriteTeam(lockState, 'edit', access.isSiteAdmin ? 'admin' : 'owner');
+  const kitSpecies = tournament?.season_format_type === 'custom' && tournament.season_id
+    ? await loadTeamPickerSpecies({
+      seasonId: tournament.season_id, phaseId: tournament.id, playerId: team.player_id,
+      includeHoldings: team.player_id === player.playerId,
+      ruleset, native: false, matchId: team.match_id,
+    })
+    : null;
 
   return (
     <AuthGuard>
@@ -111,6 +128,8 @@ export default async function DashboardTeamPage({ params }: PageProps) {
         rulesetName={ruleset?.name}
         baseFormat={ruleset?.base_format}
         gen={ruleset?.gen}
+        universe={ruleset?.universe}
+        kitSpecies={kitSpecies}
         seasonId={tournament?.season_id ?? undefined}
         isDraftLeague={!!draftPool}
         initialPokemon={team.pokemon}

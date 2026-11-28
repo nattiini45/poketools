@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   getPhaseTeamById: vi.fn(),
   getPhaseById: vi.fn(),
   getPhaseMatchById: vi.fn(),
+  loadTeamPickerSpecies: vi.fn(),
   clientProps: [] as Record<string, unknown>[],
 }));
 
@@ -74,6 +75,9 @@ vi.mock('@/lib/supabase/queries/drafts', () => ({
   GroupedLeaguePoolLookupError: class GroupedLeaguePoolLookupError extends Error {},
 }));
 vi.mock('@/lib/supabase/queries/season-groups', () => ({ getSeasonGroupOfPlayer: vi.fn(async () => null) }));
+vi.mock('@/lib/format-engine/runtime/team-picker.server', () => ({
+  loadTeamPickerSpecies: mocks.loadTeamPickerSpecies,
+}));
 vi.mock('server-only', () => ({}));
 
 import DashboardTeamPage from '../page';
@@ -134,6 +138,26 @@ describe('dashboard team page: a native phase team', () => {
     await expect(render()).rejects.toThrow('REDIRECT /dashboard');
     expect(mocks.getPhaseById).not.toHaveBeenCalled();
     expect(mocks.clientProps).toHaveLength(0);
+  });
+
+  it('uses the team owner and match round, and withholds holdings from another viewer', async () => {
+    const candidates = [{ id: 'rapidashgalar', name: 'Rapidash-Galar' }];
+    mocks.phase = { ...(mocks.phase as object), format_stage_key: 'cup' };
+    mocks.phaseTeam = { ...(mocks.phaseTeam as object), match_id: MATCH_ID };
+    mocks.loadTeamPickerSpecies.mockResolvedValueOnce(candidates).mockResolvedValueOnce([]);
+    await render();
+    expect(mocks.loadTeamPickerSpecies).toHaveBeenLastCalledWith({
+      seasonId: SEASON_ID, phaseId: PHASE_ID, playerId: OWNER_ID, includeHoldings: true, native: true, matchId: MATCH_ID,
+      ruleset: expect.objectContaining({ id: 'ruleset-1' }),
+    });
+    expect(mocks.clientProps[0].kitSpecies).toBe(candidates);
+
+    mocks.access = access(OTHER_ID, true);
+    await render();
+    expect(mocks.loadTeamPickerSpecies).toHaveBeenLastCalledWith(expect.objectContaining({
+      playerId: OWNER_ID, includeHoldings: false,
+    }));
+    expect(mocks.clientProps[1].kitSpecies).toEqual([]);
   });
 
   it('opens locked for the owner of a roster registered for a completed match, and editable for a site admin', async () => {
