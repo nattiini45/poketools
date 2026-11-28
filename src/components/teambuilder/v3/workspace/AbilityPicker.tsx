@@ -36,13 +36,13 @@ export default function AbilityPicker({
   onChange,
   disabled,
 }: AbilityPickerProps) {
-  const { state } = useEditorContext();
+  const { state, universe = 'standard' } = useEditorContext();
   const usageDetail = useUsageDetail(species, state.format, state.seasonId);
   const t = useT(teambuilderIntelMessages);
   const locale = useLocale();
   const dl = useDataLocale();
 
-  const key = species ? `${species}:${generation}:${locale}` : '';
+  const key = species ? `${species}:${generation}:${locale}:${universe}` : '';
   const [abilities, setAbilities] = useState<AbilityOption[]>(() =>
     key && abilityCache.has(key) ? abilityCache.get(key)! : [],
   );
@@ -76,11 +76,11 @@ export default function AbilityPicker({
 
   useEffect(() => {
     if (!species) return;
-    const k = `${species}:${generation}:${locale}`;
+    const k = key;
     if (abilityCache.has(k)) return;
     const controller = new AbortController();
     fetch(
-      `/api/pkmn/search?type=ability&list=1&gen=${generation}&species=${encodeURIComponent(species)}&lang=${locale}`,
+      `/api/pkmn/search?type=ability&list=1&gen=${generation}&species=${encodeURIComponent(species)}&lang=${locale}&universe=${universe}`,
       { signal: controller.signal },
     )
       .then((r) => r.json())
@@ -99,7 +99,7 @@ export default function AbilityPicker({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [species, generation, locale]);
+  }, [key, species, generation, locale, universe]);
 
   useEffect(() => {
     function handler(e: MouseEvent) {

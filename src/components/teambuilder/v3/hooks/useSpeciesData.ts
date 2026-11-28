@@ -33,9 +33,9 @@ interface SpeciesData {
 // Keyed by species, gen and UI locale (move short descriptions come back in the viewer's language).
 const cache = new Map<string, SpeciesData>();
 
-export function useSpeciesData(species: string | null | undefined, gen = 9) {
+export function useSpeciesData(species: string | null | undefined, gen = 9, universe: 'standard' | 'national' = 'standard') {
   const locale = useLocale();
-  const cacheKey = species ? `${species}:${gen}:${locale}` : null;
+  const cacheKey = species ? `${species}:${gen}:${locale}:${universe}` : null;
 
   const [data, setData] = useState<SpeciesData | null>(() =>
     cacheKey ? (cache.get(cacheKey) ?? null) : null,
@@ -59,11 +59,11 @@ export function useSpeciesData(species: string | null | undefined, gen = 9) {
 
     Promise.all([
       fetch(
-        `/api/pkmn/species-info?names=${encodeURIComponent(species)}&gen=${gen}`,
+        `/api/pkmn/species-info?names=${encodeURIComponent(species)}&gen=${gen}&universe=${universe}`,
         { signal: controller.signal },
       ).then((r) => r.json()),
       fetch(
-        `/api/pkmn/moves/${encodeURIComponent(species)}?gen=${gen}&lang=${locale}`,
+        `/api/pkmn/moves/${encodeURIComponent(species)}?gen=${gen}&lang=${locale}&universe=${universe}`,
         { signal: controller.signal },
       ).then((r) => r.json()),
     ])
@@ -84,7 +84,7 @@ export function useSpeciesData(species: string | null | undefined, gen = 9) {
       .finally(() => setLoading(false));
 
     return () => controller.abort();
-  }, [species, gen, locale, cacheKey]);
+  }, [species, gen, locale, universe, cacheKey]);
 
   return { data, loading };
 }

@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { listMovesForSpecies, searchMovesForSpecies, checkMoveLegality } from '../dex';
+import { listMovesForSpecies, searchMovesForSpecies, checkMoveLegality, getLegalAbilities, getSpeciesInfoBatch } from '../dex';
 
 describe('dex move legality across generations', () => {
+  it('resolves past species stats, abilities and learnsets in the selected National Dex universe', async () => {
+    const name = 'Rapidash-Galar';
+    expect(getSpeciesInfoBatch([name], 9, 'national')).toEqual([
+      expect.objectContaining({ name, types: ['Psychic', 'Fairy'], baseStats: expect.objectContaining({ spe: 105 }) }),
+    ]);
+    expect(getSpeciesInfoBatch([name], 9)).toEqual([]);
+    expect(getLegalAbilities(name, 9, 'national')).toContainEqual({ name: 'Pastel Veil', slot: '1' });
+    expect(await listMovesForSpecies(name, 9, 'national')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'Psycho Cut' })]),
+    );
+    expect(await listMovesForSpecies(name, 9)).toEqual([]);
+  });
   it('does not include Gen 9-only moves in a Gen 8 move list', async () => {
     const moves = await listMovesForSpecies('Charizard', 8);
     const names = new Set(moves.map((m) => m.name));

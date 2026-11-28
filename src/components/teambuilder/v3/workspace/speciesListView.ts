@@ -1,5 +1,6 @@
 import { tierRank, tierGroupLabel } from '@/lib/pkmn/tier-constants';
 import { localizeSpecies, speciesSearchKeys } from '@/lib/pkmn/i18n/names/species';
+import { toID } from '@/lib/pkmn/i18n/id';
 import { compareDisplayNames, rankedSearch } from '@/lib/pkmn/i18n/search';
 import type { DataLocale } from '@/lib/pkmn/i18n/types';
 import type { UsageListItem } from '@/types/usage';
@@ -166,10 +167,10 @@ export function buildSpeciesListView(
   // Pokémon allowlist replaces the flag altogether: only the listed species are legal.
   if (opts.applyLegality) {
     filtered = filtered.filter((p) => {
-      const lower = p.pokemon_name.toLowerCase();
-      if (opts.allowOnly) return opts.allowOnly.has(lower);
-      if (opts.extraBans?.has(lower)) return false;
-      if (opts.additions?.has(lower)) return true;
+      const id = toID(p.pokemon_name);
+      if (opts.allowOnly) return opts.allowOnly.has(id);
+      if (opts.extraBans?.has(id)) return false;
+      if (opts.additions?.has(id)) return true;
       return p.legal !== false;
     });
   }

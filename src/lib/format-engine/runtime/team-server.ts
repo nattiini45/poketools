@@ -59,7 +59,7 @@ function evolutionClass(nfe: boolean | undefined, tiers: readonly (string | unde
  * The team as the constraints read it, one member per slot (the issues index slots). A set that cannot be read is an
  * empty member: the ruleset check reports it, and it still counts toward the team size.
  */
-export function resolveTeamMembers(pokemon: readonly PokemonSet[], gen: number, national: boolean): TeamMember[] {
+export function resolveTeamMembers(pokemon: readonly (Pick<PokemonSet, 'species'> & Partial<PokemonSet>)[], gen: number, national: boolean): TeamMember[] {
   const members: TeamMember[] = [];
   const speciesOf = national ? getNationalSpecies : getSpecies;
   const itemOf = national ? getNationalItem : getItem;

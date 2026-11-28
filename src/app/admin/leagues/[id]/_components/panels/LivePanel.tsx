@@ -1,4 +1,5 @@
 import Section from '@/components/ui/Section';
+import { CELL, NAME_CELL, ROW, TABLE, TABLE_FRAME, TBODY, TH, THEAD } from '@/components/admin/admin-table';
 import ActionsOverview from '@/components/format-runtime/admin/ActionsOverview';
 import AdjustmentHistory from '@/components/format-runtime/admin/AdjustmentHistory';
 import AdjustmentsPanel from '@/components/format-runtime/admin/AdjustmentsPanel';
@@ -56,6 +57,7 @@ export async function formatLivePanel({ id, playerId, isSiteAdmin, tabLink }: Le
   // missing here is a former player), NOT the form targets: those list the players of a phase only, so a participant
   // who sits in no phase (a late joiner, one taken out of a phase) would be shown as a former player.
   const names = Object.fromEntries(nameMap);
+  const giftProgress = overview.gift_progress;
 
   const ladderPhases: AdminLadderPhase[] = ctx.phases
     .filter((phase) => challengeOf(phase.stage.pairing) !== null)
@@ -92,6 +94,34 @@ export async function formatLivePanel({ id, playerId, isSiteAdmin, tabLink }: Le
       <Section icon="poke-flute" title={t('panel.actionsTitle')}>
         <ActionsOverview seasonId={id} actions={overview.actions} canAdjust={overview.allowed_adjustments.includes('action')} />
       </Section>
+
+      {giftProgress && giftProgress.trainers.length > 0 && (
+        <Section icon="rare-candy" title={t('giftProgress.title')}>
+          <div className={TABLE_FRAME}>
+            <table className={TABLE}>
+              <caption className="sr-only">{t('giftProgress.title')}</caption>
+              <thead className={THEAD}>
+                <tr>
+                  <th scope="col" className={TH}>{t('giftProgress.trainer')}</th>
+                  <th scope="col" className={TH}>{t('giftProgress.progress')}</th>
+                </tr>
+              </thead>
+              <tbody className={TBODY}>
+                {giftProgress.trainers.map(({ name, completed }, index) => (
+                  <tr key={index} className={ROW}>
+                    <th scope="row" className={NAME_CELL}>{name}</th>
+                    <td className={CELL} data-label={t('giftProgress.progress')}>
+                      {completed === null
+                        ? t('giftProgress.hidden')
+                        : t('giftProgress.completed', { completed, required: giftProgress.required })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
 
       {overview.late_joiners.length > 0 && (
         <Section icon="metronome" title={t('lateJoiners.title')} subtitle={t('lateJoiners.subtitle')}>

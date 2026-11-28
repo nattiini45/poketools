@@ -22,7 +22,7 @@ export default {
   },
   speciesPicker: {
     title: 'Choose Pokémon',
-    noUsageData: 'No meta usage data imported for {format} — showing the full dex without Pick%.',
+    noUsageData: 'Pick rates are unavailable for {format}.',
     hideTaken: 'Hide taken',
     showTaken: 'Show taken',
     searchPlaceholder: 'Search Pokémon…',

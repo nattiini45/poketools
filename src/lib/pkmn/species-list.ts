@@ -1,4 +1,4 @@
-import { getGeneration, listNationalSpecies } from './dex';
+import { getGeneration, getNationalSpecies, getRawEntity, getSpecies, listNationalSpecies } from './dex';
 import { getPreset, getTierInfo } from './format-catalog';
 import { parseFormatId } from './format-id';
 import { resolvePresetRules } from './preset-rules.server';
@@ -53,11 +53,12 @@ function toDisplayTier(raw: string | undefined | null, isDoubles: boolean): stri
 export function listSpeciesForFormat(
   gen: number,
   format?: string | null,
+  options?: { national: boolean; ids?: readonly string[]; allowedRawIds?: ReadonlySet<string> },
 ): FormatSpeciesListItem[] {
   const parsed = format ? parseFormatId(format) : null;
   const tierKey = parsed !== null && parsed.key !== '' ? parsed.key : null;
   const preset = format ? getPreset(format) : undefined;
-  const national = preset?.universe === 'national';
+  const national = options?.national ?? preset?.universe === 'national';
 
   // Which @pkmn tier field drives the display tier for this format family: doubles formats read the doubles tier,
   // the National Dex singles formats the National Dex tier.
@@ -70,10 +71,13 @@ export function listSpeciesForFormat(
   const isLegalByRule = (id: string) => (rule.mode === 'allow' ? listed.has(id) : !listed.has(id));
 
   const results: FormatSpeciesListItem[] = [];
-  for (const species of national ? listNationalSpecies(gen) : Array.from(getGeneration(gen).species)) {
-    // Mirror listAllSpeciesRich: skip cosmetic/battle-only and non-standard forms. The National Dex universe is made of
-    // species the generation calls non-standard (Past), so there only the battle-only formes are skipped.
-    if (species.battleOnly || (!national && species.isNonstandard)) continue;
+  // A pinned pool can name cosmetic forms that the dex resolves individually but does not enumerate.
+  const resolve = national ? getNationalSpecies : getSpecies;
+  const candidates = options?.ids
+    ? options.ids.map((id) => resolve(id, gen) ?? (options.allowedRawIds?.has(id) ? getRawEntity('species', id, gen) : undefined))
+    : national ? listNationalSpecies(gen) : Array.from(getGeneration(gen).species);
+  for (const species of candidates) {
+    if (!species || species.battleOnly || (!national && species.isNonstandard && !options?.allowedRawIds?.has(species.id))) continue;
 
     const rawTier = species[tierField] as string | undefined;
     const tier = toDisplayTier(rawTier, isDoubles);

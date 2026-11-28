@@ -50,8 +50,8 @@ export default function MovePicker({
   onSelect,
   onClose,
 }: MovePickerProps) {
-  const { state } = useEditorContext();
-  const { data, loading } = useSpeciesData(species, state.generation);
+  const { state, universe } = useEditorContext();
+  const { data, loading } = useSpeciesData(species, state.generation, universe);
   const usageDetail = useUsageDetail(species, state.format, state.seasonId);
   const t = useT(teambuilderIntelMessages);
   const locale = useLocale();

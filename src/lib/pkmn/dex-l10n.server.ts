@@ -14,7 +14,7 @@ import 'server-only';
  */
 import type { Locale } from '@/i18n/config';
 import * as dex from './dex';
-import type { AbilitySearchResult, ItemSearchResult, MoveSearchResult } from './dex';
+import type { AbilitySearchResult, ItemSearchResult, LegalityUniverse, MoveSearchResult } from './dex';
 import { localizeDesc, type DescKind } from './i18n/descriptions.server';
 import { germanAbility } from './i18n/names/abilities';
 import { germanItem } from './i18n/names/items';
@@ -95,9 +95,12 @@ export async function searchMovesForSpecies(
 export async function listMovesForSpecies(
   speciesName: string,
   gen: number = 9,
-  opts?: DescLangOptions,
+  opts?: DescLangOptions & { universe?: LegalityUniverse },
 ): Promise<WithDescLang<MoveSearchResult>[]> {
-  return localizeRows(await dex.listMovesForSpecies(speciesName, gen), 'move', opts?.lang);
+  const moves = opts?.universe === 'national'
+    ? await dex.listMovesForSpecies(speciesName, gen, 'national')
+    : await dex.listMovesForSpecies(speciesName, gen);
+  return localizeRows(moves, 'move', opts?.lang);
 }
 
 export function searchAbilitiesForSpecies(

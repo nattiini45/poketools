@@ -183,6 +183,13 @@ describe('listSpeciesForFormat: the draft and Little Cup presets', () => {
     expect(byName(list, 'Tapu Koko')?.legal).toBe(true);
   });
 
+  it('resolves a past form and an explicitly listed cosmetic form by their pinned IDs', () => {
+    const list = listSpeciesForFormat(9, 'gen9natdexdraft', { national: true, ids: ['rapidashgalar', 'sawsbuckwinter'] });
+    expect(list.map(({ id, name }) => [id, name])).toEqual([
+      ['rapidashgalar', 'Rapidash-Galar'], ['sawsbuckwinter', 'Sawsbuck-Winter'],
+    ]);
+  });
+
   it('the NatDex LC Draft allows only first stages that have an evolution', () => {
     const list = listSpeciesForFormat(9, 'gen9natdexlcdraft');
     expect(byName(list, 'Pichu')?.legal).toBe(true);

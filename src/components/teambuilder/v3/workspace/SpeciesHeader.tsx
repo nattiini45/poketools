@@ -25,8 +25,8 @@ interface SpeciesHeaderProps {
  * Species selection itself lives in SpeciesPicker.
  */
 export default function SpeciesHeader({ slot, set, onChangeSpecies }: SpeciesHeaderProps) {
-  const { state, dispatch } = useEditorContext();
-  const { data: speciesData } = useSpeciesData(set.species, state.generation);
+  const { state, dispatch, universe } = useEditorContext();
+  const { data: speciesData } = useSpeciesData(set.species, state.generation, universe);
   const t = useT(teambuilderIntelMessages);
   const dl = useDataLocale();
   const speciesName = localizeSpecies(set.species, dl);

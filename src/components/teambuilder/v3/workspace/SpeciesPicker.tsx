@@ -10,7 +10,7 @@ import { teambuilderIntelMessages } from '@/i18n/messages/teambuilder-intel';
 import { localizeStat, localizeType } from '@/lib/pkmn/i18n/names/misc';
 import { localizeSpecies } from '@/lib/pkmn/i18n/names/species';
 import { useEditorContext } from '../editor/EditorContext';
-import { useKitLeagueView } from '../validation/PoolsCard';
+import { toID } from '@/lib/pkmn/i18n/id';
 import { TYPE_NAMES } from '../constants';
 import type { UsageListItem } from '@/types/usage';
 import {
@@ -43,7 +43,7 @@ interface SpeciesPickerProps {
 const listCache = new Map<string, UsageListItem[]>();
 
 /**
- * Ruleset legality overrides (lowercased names), cached per ruleset id. The id is a pinned VERSION (immutable), so a cached
+ * Ruleset legality overrides (species IDs), cached per ruleset id. The id is a pinned VERSION (immutable), so a cached
  * entry never goes stale.
  */
 interface RulesetOverrides {
@@ -64,13 +64,13 @@ async function loadRulesetOverrides(
   const ruleset = res?.success ? res.data : null;
   return {
     extraBans: new Set<string>(
-      (ruleset?.bans?.pokemon ?? []).map((n: string) => n.toLowerCase()),
+      (ruleset?.bans?.pokemon ?? []).map(toID),
     ),
     additions: new Set<string>(
-      (ruleset?.additions?.pokemon ?? []).map((n: string) => n.toLowerCase()),
+      (ruleset?.additions?.pokemon ?? []).map(toID),
     ),
     allowOnly: Array.isArray(ruleset?.allow?.pokemon)
-      ? new Set<string>(ruleset.allow.pokemon.map((n: string) => n.toLowerCase()))
+      ? new Set<string>(ruleset.allow.pokemon.map(toID))
       : null,
   };
 }
@@ -79,6 +79,7 @@ async function loadList(
   format: string,
   generation: number,
   seasonId: string | null,
+  isKit: boolean,
   signal: AbortSignal,
 ): Promise<UsageListItem[]> {
   const usageParams = new URLSearchParams({ format, limit: '200' });
@@ -96,7 +97,7 @@ async function loadList(
     fetch(`/api/usage-stats?${usageParams}`, { signal })
       .then((r) => r.json())
       .catch(() => null),
-    fetch(`/api/pkmn/search?${dexParams}`, { signal })
+    isKit ? null : fetch(`/api/pkmn/search?${dexParams}`, { signal })
       .then((r) => r.json())
       .catch(() => null),
   ]);
@@ -158,11 +159,12 @@ async function loadList(
  * than collapsing, so every value is readable and every header tappable to sort.
  */
 export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps) {
-  const { state } = useEditorContext();
+  const { state, kitSpecies } = useEditorContext();
+  const isKit = kitSpecies != null;
   const t = useT(teambuilderIntelMessages);
   const locale = useLocale();
   const dl = useDataLocale();
-  const cacheKey = `${state.format}:${state.generation}:${state.seasonId ?? ''}`;
+  const cacheKey = `${state.format}:${state.generation}:${state.seasonId ?? ''}:${isKit}`;
 
   const [query, setQuery] = useState('');
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
@@ -192,7 +194,7 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
   useEffect(() => {
     if (listCache.has(cacheKey)) return;
     const controller = new AbortController();
-    loadList(state.format, state.generation, state.seasonId, controller.signal)
+    loadList(state.format, state.generation, state.seasonId, isKit, controller.signal)
       .then((list) => {
         listCache.set(cacheKey, list);
         setPokemonList(list);
@@ -200,7 +202,7 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
       .catch(() => {})
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [cacheKey, state.format, state.generation, state.seasonId]);
+  }, [cacheKey, state.format, state.generation, state.seasonId, isKit]);
 
   // ── Ruleset legality overrides (bans/additions on top of base format) ──
   // Mirrors the list-cache pattern: sync state is adjusted during render on
@@ -217,7 +219,7 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
   }
   useEffect(() => {
     const id = state.rulesetId;
-    if (!id || rulesetOverrideCache.has(id)) return;
+    if (isKit || !id || rulesetOverrideCache.has(id)) return;
     const controller = new AbortController();
     loadRulesetOverrides(id, controller.signal)
       .then((overrides) => {
@@ -226,10 +228,10 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [state.rulesetId]);
+  }, [isKit, state.rulesetId]);
 
   // ── Draft constraints ────────────────────────────────────────────────
-  const draft = state.isDraftLeague ? state.draft : null;
+  const draft = !isKit && state.isDraftLeague ? state.draft : null;
   const poolCosts = useMemo(() => {
     if (!draft) return null;
     const map = new Map<string, number | null>();
@@ -262,25 +264,32 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
   // Apply the format legality filter unless in draft mode (the pool governs
   // availability there). Ruleset-bound teams DO filter — the base-format `legal`
   // flag is refined by the ruleset's own bans/additions below.
-  const applyLegality = !draft;
+  const applyLegality = !isKit && !draft;
   const extraBans = rulesetOverrides?.extraBans;
   const additions = rulesetOverrides?.additions;
-  // A kit league's pools narrow the species list to what the viewer may use right now: the server sends only the
-  // species of the pools they can see, so a still-hidden pool never appears here. Without pools there is no narrowing.
-  const kitView = useKitLeagueView(state.seasonId);
-  const kitPoolSpecies = useMemo(() => {
-    if (!kitView || kitView.pools.length === 0) return null;
-    return new Set(kitView.poolSpecies.map((id) => id.toLowerCase()));
-  }, [kitView]);
-  const rulesetAllowOnly = rulesetOverrides?.allowOnly;
-  const allowOnly = useMemo(() => {
-    if (kitPoolSpecies === null) return rulesetAllowOnly;
-    if (rulesetAllowOnly === null || rulesetAllowOnly === undefined) return kitPoolSpecies;
-    return new Set([...rulesetAllowOnly].filter((id) => kitPoolSpecies.has(id)));
-  }, [rulesetAllowOnly, kitPoolSpecies]);
+  const allowOnly = rulesetOverrides?.allowOnly;
+  // The server resolves the pinned kit roster before rendering. Usage data only enriches its rows.
+  const candidates = useMemo(() => {
+    if (kitSpecies == null) return pokemonList;
+    const byId = new Map(pokemonList.map((row) => [toID(row.pokemon_name), row]));
+    return kitSpecies.map((species): UsageListItem => {
+      const usage = byId.get(species.id);
+      return {
+        ...usage,
+        pokemon_name: species.name,
+        types: species.types,
+        base_stats: species.baseStats,
+        tier: species.tier,
+        legal: true,
+        usage_pct: usage?.usage_pct ?? 0,
+        sprite_id: usage?.sprite_id ?? '',
+        source: usage?.source ?? 'meta',
+      };
+    });
+  }, [kitSpecies, pokemonList]);
   const view = useMemo(
     () =>
-      buildSpeciesListView(pokemonList, {
+      buildSpeciesListView(candidates, {
         query,
         typeFilters,
         sortCriteria,
@@ -296,7 +305,7 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
         teamSpecies,
       }, dl),
     [
-      pokemonList, poolCosts, takenSet, rosterSet, teamSpecies, showTaken,
+      candidates, poolCosts, takenSet, rosterSet, teamSpecies, showTaken,
       query, typeFilters, sortCriteria, groupByTier, applyLegality, extraBans, additions, allowOnly, dl,
     ],
   );
@@ -330,7 +339,7 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
     );
   };
 
-  const hasUsageData = pokemonList.some((p) => p.usage_pct > 0);
+  const hasUsageData = candidates.some((p) => p.usage_pct > 0);
 
   const renderRow = (pokemon: UsageListItem) => {
     const lower = pokemon.pokemon_name.toLowerCase();
@@ -404,7 +413,7 @@ export default function SpeciesPicker({ onSelect, onCancel }: SpeciesPickerProps
       {draft && <BudgetMeter />}
 
       {/* No-meta-data banner */}
-      {!loading && pokemonList.length > 0 && !hasUsageData && (
+      {!loading && candidates.length > 0 && !hasUsageData && (
         <div className="px-4 py-1.5 text-caption text-fg bg-accent-subtle border-b border-hairline shrink-0">
           {t('speciesPicker.noUsageData', { format: state.format })}
         </div>
