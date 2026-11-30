@@ -58,7 +58,8 @@ const FALLBACK = 'Failed to substitute participant';
 async function expireAfterFailedApply(seasonId: string, mode: 'legacy' | 'phase'): Promise<void> {
   try {
     const stages = mode === 'phase' ? await getPhasesBySeasonId(seasonId) : await getStagesBySeasonId(seasonId);
-    expireSeasonReads(seasonId, stages.map((stage) => stage.id));
+    const ids = stages.map((stage) => stage.id);
+    expireSeasonReads(seasonId, mode === 'phase' ? { phaseIds: ids } : ids);
   } catch (expireErr) {
     logger.error('substitute', 'read-cache expiry after a failed apply failed', { error: expireErr });
   }
@@ -159,7 +160,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     if (!dryRun) {
-      expireSeasonReads(seasonId, summary.phases.map((phase) => phase.phase_id));
+      const phaseIds = summary.phases.map((phase) => phase.phase_id);
+      expireSeasonReads(seasonId, mode === 'phase' ? { phaseIds } : phaseIds);
       void logAuditEvent(
         substituteAuditEntry(admin, seasonId, body, {
           phases_updated: summary.phases.length,

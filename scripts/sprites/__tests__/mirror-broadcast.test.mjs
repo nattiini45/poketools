@@ -91,6 +91,15 @@ describe('feed -> stems -> @pkmn ids', () => {
     expect(out.duplicates).toEqual([{ id: 'charizard', kept: '6', dropped: '6-alt' }]);
     expect(out.invalid).toHaveLength(1);
   });
+
+  it('maps cosmetic formes such as Sawsbuck-Winter to their @pkmn id', () => {
+    const out = mapFeedToSpecies(
+      [{ identifier: 'Sawsbuck-Winter', number: 586, form_identifier: 'winter', is_default: false }],
+      Dex,
+    );
+    expect(out.entries).toEqual([{ id: 'sawsbuckwinter', stem: '586-winter' }]);
+    expect(out.unmapped).toEqual([]);
+  });
 });
 
 describe('politeGet', () => {

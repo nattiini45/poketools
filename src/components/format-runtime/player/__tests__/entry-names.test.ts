@@ -17,6 +17,8 @@ describe('speciesDisplayName', () => {
     expect(speciesDisplayName('nidoranf', 'en')).toBe('Nidoran-F');
     expect(speciesDisplayName('mrmimegalar', 'en')).toBe('Mr. Mime-Galar');
     expect(speciesDisplayName('ursalunabloodmoon', 'en')).toBe('Ursaluna-Bloodmoon');
+    expect(speciesDisplayName('sawsbuckwinter', 'en')).toBe('Sawsbuck-Winter');
+    expect(speciesDisplayName('sawsbuckwinter', 'de')).toBe('Kronjuwild (Winter)');
   });
 
   it('leaves a value that is already a name as it is', () => {

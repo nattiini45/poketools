@@ -583,7 +583,11 @@ describe('POST /api/seasons/[id]/participants/substitute', () => {
       vi.mocked(requireOpenPhaseRouteMode).mockResolvedValue('phase');
     });
 
-    it('passes nativeSubstitutionStorage to substituteParticipant in phase mode', async () => {
+    it('passes nativeSubstitutionStorage and expires phase:<id> tags on success in phase mode', async () => {
+      vi.mocked(substituteParticipant).mockResolvedValue({
+        ...previewSummary,
+        phases: [{ phase_id: STAGE_1_ID, phase_name: 'Swiss', seed: null, group: null }],
+      });
       const res = await post(false);
       expect(res.status).toBe(200);
       expect(substituteParticipant).toHaveBeenCalledWith(
@@ -596,16 +600,22 @@ describe('POST /api/seasons/[id]/participants/substitute', () => {
         }),
         nativeSubstitutionStorage,
       );
+      expect(revalidateTag).toHaveBeenCalledWith(`season:${SEASON_ID}`, { expire: 0 });
+      expect(revalidateTag).toHaveBeenCalledWith(`phase:${STAGE_1_ID}`, { expire: 0 });
+      expect(revalidateTag).not.toHaveBeenCalledWith(`tournament:${STAGE_1_ID}`, { expire: 0 });
     });
 
-    it('uses getPhasesBySeasonId (not getStagesBySeasonId) to expire reads after a failed apply in phase mode', async () => {
+    it('uses getPhasesBySeasonId and expires phase:<id> tags after a failed apply in phase mode', async () => {
       vi.mocked(substituteParticipant).mockRejectedValue(slotChangedError());
       const res = await post(false);
       expect(res.status).toBe(409);
       expect(getPhasesBySeasonId).toHaveBeenCalledWith(SEASON_ID);
       expect(getStagesBySeasonId).not.toHaveBeenCalled();
-      expect(revalidateTag).toHaveBeenCalledWith(`tournament:${STAGE_1_ID}`, { expire: 0 });
-      expect(revalidateTag).toHaveBeenCalledWith(`tournament:${STAGE_2_ID}`, { expire: 0 });
+      expect(revalidateTag).toHaveBeenCalledWith(`season:${SEASON_ID}`, { expire: 0 });
+      expect(revalidateTag).toHaveBeenCalledWith(`phase:${STAGE_1_ID}`, { expire: 0 });
+      expect(revalidateTag).toHaveBeenCalledWith(`phase:${STAGE_2_ID}`, { expire: 0 });
+      expect(revalidateTag).not.toHaveBeenCalledWith(`tournament:${STAGE_1_ID}`, { expire: 0 });
+      expect(revalidateTag).not.toHaveBeenCalledWith(`tournament:${STAGE_2_ID}`, { expire: 0 });
     });
 
     it('returns 503 phase_storage_unavailable when phase storage is frozen', async () => {

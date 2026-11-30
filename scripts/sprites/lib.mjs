@@ -70,9 +70,20 @@ export function naiveShowdownSpriteId(name) {
   return `${toID(ascii.slice(0, dash))}-${toID(ascii.slice(dash + 1))}`;
 }
 
-/** Species @pkmn/dex knows that have a sprite: real dex numbers, no CAP. */
+/** Species @pkmn/dex knows that have a sprite: real dex numbers, no CAP, including cosmetic formes. */
 export function spriteSpecies(Dex) {
-  return Dex.species.all().filter((s) => s.exists && s.num > 0 && s.isNonstandard !== 'CAP');
+  const byId = new Map();
+  const add = (species) => {
+    if (!species?.exists || species.num <= 0 || species.isNonstandard === 'CAP') return;
+    if (!byId.has(species.id)) byId.set(species.id, species);
+  };
+  for (const species of Dex.species.all()) {
+    add(species);
+    for (const cosmetic of species.cosmeticFormes ?? []) {
+      add(Dex.species.get(cosmetic));
+    }
+  }
+  return [...byId.values()];
 }
 
 /** JSON with keys sorted at every level and a trailing newline (deterministic output). */
