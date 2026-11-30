@@ -60,6 +60,7 @@ describe('with the installed dex', () => {
     expect(dex.pokemon.get('flabebe')?.normalize('NFC')).toBe('Flabébé'.normalize('NFC'));
     expect(dex.pokemon.get('nidoranf')).toMatch(/^Nidoran/);
     expect(dex.pokemon.get('mewtwomegax')).toBe('Mewtwo-Mega-X');
+    expect(dex.pokemon.get('sawsbuckwinter')).toBe('Sawsbuck-Winter');
     expect(dex.moves.get('pursuit')).toBe('Pursuit');
     expect(dex.items.get('leftovers')).toBe('Leftovers');
     expect(dex.abilities.get('moody')).toBe('Moody');

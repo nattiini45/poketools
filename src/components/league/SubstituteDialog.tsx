@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import type {
+  NativeSubstituteAffectedMatch,
+  SubstituteAffectedMatch,
   SubstituteApplyError,
   SubstitutePartialApply,
-  SubstituteSkippedMatch,
   SubstituteSummary,
 } from '@/lib/season/substitute';
 import type { ApiResponse, ApiResult } from '@/types/api';
@@ -19,6 +20,14 @@ import { useApiErrorText } from '@/i18n/use-api-error';
 import { errorsSeasons } from '@/i18n/messages/errors/seasons';
 import { leagueRosterMessages } from '@/i18n/messages/league-roster';
 import type { LeagueRosterT } from './LeagueRosterManager';
+
+type AnyAffectedMatch = SubstituteAffectedMatch | NativeSubstituteAffectedMatch;
+type AnySubstituteSummary = SubstituteSummary<AnyAffectedMatch>;
+type AnySkippedMatch = AnyAffectedMatch & { reason: 'has_games' | 'changed' };
+
+function affectedMatchPhaseName(match: AnyAffectedMatch): string {
+  return 'phase_name' in match ? match.phase_name : match.tournament_name;
+}
 
 /** English step lines for `describeSubstitutePartial` when no translator is passed (tests). */
 const EN_ROSTER_T: LeagueRosterT = createTranslator(leagueRosterMessages, 'en');
@@ -44,12 +53,12 @@ interface SubstituteDialogProps {
  * preview with no phase to move is rejected by the server (`OUT_NOT_IN_PHASE`);
  * this keeps Confirm off for any preview that would write nothing.
  */
-export function substitutePreviewHasWork(preview: SubstituteSummary): boolean {
+export function substitutePreviewHasWork(preview: AnySubstituteSummary): boolean {
   return preview.roster_swapped || preview.phases.length > 0 || preview.affected_matches.length > 0;
 }
 
 /** A stable description of what a preview would do, to compare two of them. */
-function previewKey(preview: SubstituteSummary): string {
+function previewKey(preview: AnySubstituteSummary): string {
   return JSON.stringify({
     roster: preview.roster_swapped,
     phases: preview.phases.map((phase) => [phase.phase_id, phase.group?.id ?? null]),
@@ -68,8 +77,8 @@ function previewKey(preview: SubstituteSummary): string {
  * these guesses are not used (see `applySubstitute`).
  */
 export function substituteApplyWasPartial(
-  confirmed: SubstituteSummary,
-  recheck: SubstituteSummary,
+  confirmed: AnySubstituteSummary,
+  recheck: AnySubstituteSummary,
 ): boolean {
   return previewKey(confirmed) !== previewKey(recheck);
 }
@@ -86,8 +95,8 @@ export function substituteApplyWasPartial(
  * slot or a match to repair counts as possibly partial.
  */
 export function substituteApplyMayBePartial(
-  confirmed: SubstituteSummary,
-  recheck: SubstituteSummary,
+  confirmed: AnySubstituteSummary,
+  recheck: AnySubstituteSummary,
 ): boolean {
   if (substituteApplyWasPartial(confirmed, recheck)) return false;
   return (
@@ -100,8 +109,8 @@ export type SubstitutePartialState = 'partial' | 'possibly_partial' | null;
 
 /** Classify a failed apply from the preview confirmed and the one checked after the failure. */
 export function substitutePartialState(
-  confirmed: SubstituteSummary,
-  recheck: SubstituteSummary,
+  confirmed: AnySubstituteSummary,
+  recheck: AnySubstituteSummary,
 ): SubstitutePartialState {
   if (substituteApplyWasPartial(confirmed, recheck)) return 'partial';
   if (substituteApplyMayBePartial(confirmed, recheck)) return 'possibly_partial';
@@ -109,7 +118,7 @@ export function substitutePartialState(
 }
 
 /** The apply request's answer: the summary, or the error with its partial signal. */
-export type SubstituteApplyResponse = ApiResponse<SubstituteSummary> | SubstituteApplyError;
+export type SubstituteApplyResponse = ApiResponse<AnySubstituteSummary> | SubstituteApplyError;
 
 /**
  * A failed preview or apply: the server's refusal (shown by its code, in the
@@ -119,7 +128,7 @@ export type SubstituteError = { api: ApiErrorLike } | { key: 'previewFailed' | '
 
 /** What `applySubstitute` ended with. */
 export type SubstituteApplyOutcome =
-  | { ok: true; summary: SubstituteSummary }
+  | { ok: true; summary: AnySubstituteSummary }
   | {
       ok: false;
       error: SubstituteError;
@@ -128,7 +137,7 @@ export type SubstituteApplyOutcome =
       /** The server's exact partial signal; null when it sent none or nothing was written. */
       written: SubstitutePartialApply | null;
       /** The preview checked again after the failure; null when that check failed too. */
-      preview: SubstituteSummary | null;
+      preview: AnySubstituteSummary | null;
     };
 
 /**
@@ -145,9 +154,9 @@ export type SubstituteApplyOutcome =
  * re-check never clears the partial state.
  */
 export async function applySubstitute(
-  confirmed: SubstituteSummary,
+  confirmed: AnySubstituteSummary,
   apply: () => Promise<SubstituteApplyResponse>,
-  recheck: () => Promise<ApiResult<SubstituteSummary>>,
+  recheck: () => Promise<ApiResult<AnySubstituteSummary>>,
 ): Promise<SubstituteApplyOutcome> {
   let error: SubstituteError;
   /** undefined: no answer from the server, so no signal. */
@@ -162,7 +171,7 @@ export async function applySubstitute(
     signal = undefined;
   }
 
-  let preview: SubstituteSummary | null = null;
+  let preview: AnySubstituteSummary | null = null;
   try {
     const json = await recheck();
     if (json.success) preview = json.data;
@@ -183,7 +192,7 @@ export interface SubstituteFailureNotice {
   /** Every exact signal so far, merged; null when none came back. */
   written: SubstitutePartialApply | null;
   /** The first preview confirmed, to name the phases. */
-  confirmed: SubstituteSummary;
+  confirmed: AnySubstituteSummary;
 }
 
 function mergeWritten(
@@ -213,7 +222,7 @@ function mergeWritten(
 export function nextSubstituteFailureNotice(
   previous: SubstituteFailureNotice | null,
   outcome: Extract<SubstituteApplyOutcome, { ok: false }>,
-  confirmed: SubstituteSummary,
+  confirmed: AnySubstituteSummary,
 ): SubstituteFailureNotice | null {
   if (outcome.partial === null) return previous;
   if (!previous) return { partial: outcome.partial, written: outcome.written, confirmed };
@@ -231,7 +240,7 @@ export function nextSubstituteFailureNotice(
  */
 export function describeSubstitutePartial(
   written: SubstitutePartialApply,
-  confirmed: SubstituteSummary | null,
+  confirmed: AnySubstituteSummary | null,
   t: LeagueRosterT = EN_ROSTER_T,
 ): string[] {
   const phaseName = (phaseId: string) =>
@@ -276,7 +285,7 @@ export function SubstitutePartialWarning({
   /** The server's exact signal: lists what was written. */
   written?: SubstitutePartialApply | null;
   /** The preview that was confirmed, to name the phases. */
-  confirmed?: SubstituteSummary | null;
+  confirmed?: AnySubstituteSummary | null;
   /** Whether a fresh preview (what is still open) is shown below. */
   hasPreview?: boolean;
 }) {
@@ -330,7 +339,7 @@ export function SubstituteWarnings({ warnings }: { warnings: SubstituteSummary['
 }
 
 /** What a preview would write. */
-export function SubstitutePreviewView({ preview }: { preview: SubstituteSummary }) {
+export function SubstitutePreviewView({ preview }: { preview: AnySubstituteSummary }) {
   const t = useT(leagueRosterMessages);
   const locale = useLocale();
   const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
@@ -389,7 +398,7 @@ export function SubstitutePreviewView({ preview }: { preview: SubstituteSummary 
           <ul className="max-h-40 overflow-y-auto space-y-1 rounded-poke-md border border-hairline bg-elevated p-2">
             {preview.affected_matches.map((match) => (
               <li key={match.match_id} className="text-fg-muted">
-                <span className="text-fg-muted">{match.tournament_name}:</span>{' '}
+                <span className="text-fg-muted">{affectedMatchPhaseName(match)}:</span>{' '}
                 {t('preview.match', { player1: match.player_1_name, player2: match.player_2_name })}
               </li>
             ))}
@@ -405,7 +414,7 @@ export function SubstitutePreviewView({ preview }: { preview: SubstituteSummary 
 }
 
 /** What an apply left as it was: planned matches it did not repair. */
-export function SubstituteSkippedMatches({ matches }: { matches: readonly SubstituteSkippedMatch[] }) {
+export function SubstituteSkippedMatches({ matches }: { matches: readonly AnySkippedMatch[] }) {
   const t = useT(leagueRosterMessages);
   if (matches.length === 0) return null;
   return (
@@ -415,7 +424,7 @@ export function SubstituteSkippedMatches({ matches }: { matches: readonly Substi
         {matches.map((match) => (
           <li key={match.match_id}>
             {t('skipped.match', {
-              tournament: match.tournament_name,
+              tournament: affectedMatchPhaseName(match),
               player1: match.player_1_name,
               player2: match.player_2_name,
               reason: t(`skipped.reason.${match.reason}`),
@@ -440,7 +449,7 @@ export default function SubstituteDialog({
 }: SubstituteDialogProps) {
   const t = useT(leagueRosterMessages);
   const errorText = useApiErrorText(errorsSeasons);
-  const [preview, setPreview] = useState<SubstituteSummary | null>(null);
+  const [preview, setPreview] = useState<AnySubstituteSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState<SubstituteError | null>(null);
@@ -449,9 +458,9 @@ export default function SubstituteDialog({
   /** A failed apply wrote (or possibly wrote) part of the substitution; kept until one succeeds. */
   const [failure, setFailure] = useState<SubstituteFailureNotice | null>(null);
   /** The last apply succeeded but left planned matches as they were. */
-  const [skipped, setSkipped] = useState<SubstituteSkippedMatch[] | null>(null);
+  const [skipped, setSkipped] = useState<AnySkippedMatch[] | null>(null);
   /** The last apply succeeded with warnings (a format seat that stayed with the outgoing player). */
-  const [doneWarnings, setDoneWarnings] = useState<SubstituteSummary['warnings']>(undefined);
+  const [doneWarnings, setDoneWarnings] = useState<AnySubstituteSummary['warnings']>(undefined);
 
   function requestSubstitute(dryRun: boolean): Promise<SubstituteApplyResponse> {
     return fetch(`/api/seasons/${seasonId}/participants/substitute`, {
@@ -492,7 +501,7 @@ export default function SubstituteDialog({
       }),
     })
       .then((res) => res.json())
-      .then((json: ApiResult<SubstituteSummary>) => {
+      .then((json: ApiResult<AnySubstituteSummary>) => {
         if (cancelled) return;
         if (json.success) {
           setPreview(json.data);

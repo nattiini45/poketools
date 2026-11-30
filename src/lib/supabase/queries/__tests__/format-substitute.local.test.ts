@@ -27,6 +27,7 @@ type RuntimeMod = typeof import('@/lib/supabase/queries/format-runtime');
 let client: ClientMod['supabase'];
 let seat: SubstituteMod;
 let runtime: RuntimeMod;
+let phaseMode = false;
 
 const RUN = randomUUID().slice(0, 8);
 const ids = {
@@ -139,10 +140,20 @@ describe.skipIf(!optIn)('format_substitute_seat (local stack)', () => {
         engine: 'kit',
       }),
     );
+    const modeRes = await client.from('phase_storage_state').select('mode').single();
+    if (modeRes.error) throw new Error(`[seed phase_storage_state] ${JSON.stringify(modeRes.error)}`);
+    phaseMode = modeRes.data.mode === 'phase';
+
     await insertAsSchemaOwner('tournaments', [
       { id: ids.phaseA, name: `Seat ${RUN} A`, season_id: ids.season, stage_order: 0, bracket_type: 'round_robin', ruleset_id: ids.ruleset, status: 'active' },
       { id: ids.phaseB, name: `Seat ${RUN} B`, season_id: ids.season, stage_order: 1, bracket_type: 'round_robin', ruleset_id: ids.ruleset, status: 'active' },
     ]);
+    if (phaseMode) {
+      await run('league_phases', client.from('league_phases').insert([
+        { id: ids.phaseA, name: `Seat ${RUN} A`, season_id: ids.season, stage_order: 0, bracket_type: 'round_robin', ruleset_id: ids.ruleset, status: 'active' },
+        { id: ids.phaseB, name: `Seat ${RUN} B`, season_id: ids.season, stage_order: 1, bracket_type: 'round_robin', ruleset_id: ids.ruleset, status: 'active' },
+      ]));
+    }
   }, 60_000);
 
   afterAll(async () => {
@@ -152,6 +163,10 @@ describe.skipIf(!optIn)('format_substitute_seat (local stack)', () => {
       const { error } = await op;
       if (error) failures.push(`${label}: ${JSON.stringify(error)}`);
     };
+    if (phaseMode) {
+      await del('phase_participants', client.from('phase_participants').delete().in('phase_id', PHASES));
+      await del('league_phases', client.from('league_phases').delete().in('id', PHASES));
+    }
     await del('tournament_participants', client.from('tournament_participants').delete().in('tournament_id', PHASES));
     await del('tournaments', client.from('tournaments').delete().in('id', PHASES));
     await del('seasons', client.from('seasons').delete().in('id', SEASONS));
@@ -167,17 +182,31 @@ describe.skipIf(!optIn)('format_substitute_seat (local stack)', () => {
     ] as const) {
       await run(`reset ${table}`, client.from(table).delete().eq('season_id', ids.season));
     }
-    await run('reset phases', client.from('tournaments').update({ status: 'active' }).in('id', PHASES));
-    await run('reset enrollment', client.from('tournament_participants').delete().in('tournament_id', PHASES));
-    await run(
-      'enroll',
-      client.from('tournament_participants').insert([
-        { tournament_id: ids.phaseA, player_id: ids.out },
-        { tournament_id: ids.phaseA, player_id: ids.peer },
-        { tournament_id: ids.phaseB, player_id: ids.out },
-        { tournament_id: ids.phaseB, player_id: ids.peer2 },
-      ]),
-    );
+    if (phaseMode) {
+      await run('reset phases', client.from('league_phases').update({ status: 'active' }).in('id', PHASES));
+      await run('reset enrollment', client.from('phase_participants').delete().in('phase_id', PHASES));
+      await run(
+        'enroll',
+        client.from('phase_participants').insert([
+          { phase_id: ids.phaseA, player_id: ids.out },
+          { phase_id: ids.phaseA, player_id: ids.peer },
+          { phase_id: ids.phaseB, player_id: ids.out },
+          { phase_id: ids.phaseB, player_id: ids.peer2 },
+        ]),
+      );
+    } else {
+      await run('reset phases', client.from('tournaments').update({ status: 'active' }).in('id', PHASES));
+      await run('reset enrollment', client.from('tournament_participants').delete().in('tournament_id', PHASES));
+      await run(
+        'enroll',
+        client.from('tournament_participants').insert([
+          { tournament_id: ids.phaseA, player_id: ids.out },
+          { tournament_id: ids.phaseA, player_id: ids.peer },
+          { tournament_id: ids.phaseB, player_id: ids.out },
+          { tournament_id: ids.phaseB, player_id: ids.peer2 },
+        ]),
+      );
+    }
   }, 30_000);
 
   /** The seat of `out`: one row in every table the function moves, history rows beside them. */
@@ -321,7 +350,12 @@ describe.skipIf(!optIn)('format_substitute_seat (local stack)', () => {
 
     it('moves them once the other phase is completed (history does not keep a seat), or the player is no longer enrolled there', async () => {
       await seedSeat();
-      await run('complete', client.from('tournaments').update({ status: 'completed' }).eq('id', ids.phaseB));
+      await run(
+        'complete',
+        phaseMode
+          ? client.from('league_phases').update({ status: 'completed' }).eq('id', ids.phaseB)
+          : client.from('tournaments').update({ status: 'completed' }).eq('id', ids.phaseB),
+      );
 
       const result = await move({ leagueScope: false, phaseIds: [ids.phaseA] });
 
@@ -331,7 +365,12 @@ describe.skipIf(!optIn)('format_substitute_seat (local stack)', () => {
 
     it('moves the open challenges of the handed-over phases only', async () => {
       await seedSeat();
-      await run('unenroll', client.from('tournament_participants').delete().eq('tournament_id', ids.phaseB).eq('player_id', ids.out));
+      await run(
+        'unenroll',
+        phaseMode
+          ? client.from('phase_participants').delete().eq('phase_id', ids.phaseB).eq('player_id', ids.out)
+          : client.from('tournament_participants').delete().eq('tournament_id', ids.phaseB).eq('player_id', ids.out),
+      );
 
       const result = await move({ leagueScope: false, phaseIds: [ids.phaseA] });
 

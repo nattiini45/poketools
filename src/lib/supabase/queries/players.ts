@@ -15,6 +15,7 @@ import { UserFacingError } from '@/lib/api/user-facing-error';
 import { ilikeAnyOf } from '@/lib/supabase/postgrest-filter';
 import { DEFAULT_PLAYER_SORT, type PlayerSort } from '@/lib/players/player-sort';
 import { playerStatusMachine } from '@/lib/players/player-status-state';
+import { getPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import { countLeagueTrashForPlayer } from './league-trash';
 
 type PlayerRow = Tables<'players'>;
@@ -584,6 +585,7 @@ export interface PlayerActivityCounts {
 
 /** Count participations/matches/teams for claim-guard checks. */
 export async function getPlayerActivityCounts(playerId: string): Promise<PlayerActivityCounts> {
+  const mode = await getPhaseRouteMode();
   const [
     { count: seasonParticipations, error: seasonError },
     { count: tournamentParticipations, error: tournamentError },
@@ -643,12 +645,41 @@ export async function getPlayerActivityCounts(playerId: string): Promise<PlayerA
   if (wikiError) throw wikiError;
   if (evolutionError) throw evolutionError;
 
+  let phaseParticipations = 0;
+  let phaseMatchCount = 0;
+  let phaseTeamCount = 0;
+  let phaseProposalCount = 0;
+  if (mode === 'phase' || mode === 'frozen_phase') {
+    const [
+      { count: pPart, error: pPartErr },
+      { count: pMatch, error: pMatchErr },
+      { count: pTeam, error: pTeamErr },
+      { count: pProp, error: pPropErr },
+      { count: pResp, error: pRespErr },
+    ] = await Promise.all([
+      supabase.from('phase_participants').select('player_id', { count: 'exact', head: true }).eq('player_id', playerId),
+      supabase.from('phase_matches').select('id', { count: 'exact', head: true }).or(`player_1_id.eq.${playerId},player_2_id.eq.${playerId}`),
+      supabase.from('phase_teams').select('id', { count: 'exact', head: true }).eq('player_id', playerId),
+      supabase.from('phase_match_proposals').select('id', { count: 'exact', head: true }).eq('proposer_id', playerId),
+      supabase.from('phase_match_proposals').select('id', { count: 'exact', head: true }).eq('responder_id', playerId),
+    ]);
+    if (pPartErr) throw pPartErr;
+    if (pMatchErr) throw pMatchErr;
+    if (pTeamErr) throw pTeamErr;
+    if (pPropErr) throw pPropErr;
+    if (pRespErr) throw pRespErr;
+    phaseParticipations = pPart ?? 0;
+    phaseMatchCount = pMatch ?? 0;
+    phaseTeamCount = pTeam ?? 0;
+    phaseProposalCount = (pProp ?? 0) + (pResp ?? 0);
+  }
+
   return {
     seasonParticipations: seasonParticipations ?? 0,
-    tournamentParticipations: tournamentParticipations ?? 0,
-    matchCount: matchCount ?? 0,
-    teamCount: teamCount ?? 0,
-    matchProposals: (matchProposalsAsProposer ?? 0) + (matchProposalsAsResponder ?? 0),
+    tournamentParticipations: (tournamentParticipations ?? 0) + phaseParticipations,
+    matchCount: (matchCount ?? 0) + phaseMatchCount,
+    teamCount: (teamCount ?? 0) + phaseTeamCount,
+    matchProposals: (matchProposalsAsProposer ?? 0) + (matchProposalsAsResponder ?? 0) + phaseProposalCount,
     draftPicks: draftPicks ?? 0,
     wikiNotes: wikiNotes ?? 0,
     evolutionTrackerRows: evolutionTrackerRows ?? 0,

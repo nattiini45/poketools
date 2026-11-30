@@ -8,12 +8,17 @@ import {
   emptySubstituteApplyLog,
   substituteParticipant,
   substitutePartialApply,
+  type NativeSubstituteAffectedMatch,
+  type SubstituteAffectedMatch,
   type SubstituteApplyError,
   type SubstitutePartialApply,
   type SubstituteSummary,
 } from '@/lib/season/substitute';
+import { requireOpenPhaseRouteMode } from '@/lib/league-phase/route-mode';
+import { nativeSubstitutionStorage } from '@/lib/league-phase/substitution-storage';
 import { logAuditEvent, type AuditLogEntry } from '@/lib/audit/log';
 import { expireSeasonReads } from '@/lib/revalidation';
+import { getPhasesBySeasonId } from '@/lib/supabase/queries/league-phases';
 import { getStagesBySeasonId } from '@/lib/supabase/queries/tournaments';
 import type { ApiError, ApiResult } from '@/types/api';
 import { rejectInvalidPathId } from '@/lib/api/invalid-path-id';
@@ -50,10 +55,11 @@ const FALLBACK = 'Failed to substitute participant';
  * serving the pre-write state. The substitution's own error is what the
  * caller gets; a failure here is only logged.
  */
-async function expireAfterFailedApply(seasonId: string): Promise<void> {
+async function expireAfterFailedApply(seasonId: string, mode: 'legacy' | 'phase'): Promise<void> {
   try {
-    const stages = await getStagesBySeasonId(seasonId);
-    expireSeasonReads(seasonId, stages.map((stage) => stage.id));
+    const stages = mode === 'phase' ? await getPhasesBySeasonId(seasonId) : await getStagesBySeasonId(seasonId);
+    const ids = stages.map((stage) => stage.id);
+    expireSeasonReads(seasonId, mode === 'phase' ? { phaseIds: ids } : ids);
   } catch (expireErr) {
     logger.error('substitute', 'read-cache expiry after a failed apply failed', { error: expireErr });
   }
@@ -113,22 +119,26 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
+    const mode = await requireOpenPhaseRouteMode();
     const body = zodResult.data;
     const dryRun = body.dry_run ?? false;
     const log = emptySubstituteApplyLog();
-    let summary: SubstituteSummary;
+    let summary: SubstituteSummary<SubstituteAffectedMatch | NativeSubstituteAffectedMatch>;
     try {
-      summary = await substituteParticipant({
+      const input = {
         seasonId,
         outPlayerId: body.out_player_id,
         inPlayerId: body.in_player_id,
         scope: body.scope,
         dryRun,
         log,
-      });
+      };
+      summary = mode === 'phase'
+        ? await substituteParticipant(input, nativeSubstitutionStorage)
+        : await substituteParticipant(input);
     } catch (err) {
       if (dryRun) throw err;
-      await expireAfterFailedApply(seasonId);
+      await expireAfterFailedApply(seasonId, mode);
       // The steps before the failure have landed and a re-run no longer plans
       // them, so they are recorded now, with the step the apply stopped at (as
       // the group repair records its partial applies), and returned to the
@@ -150,7 +160,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     if (!dryRun) {
-      expireSeasonReads(seasonId, summary.phases.map((phase) => phase.phase_id));
+      const phaseIds = summary.phases.map((phase) => phase.phase_id);
+      expireSeasonReads(seasonId, mode === 'phase' ? { phaseIds } : phaseIds);
       void logAuditEvent(
         substituteAuditEntry(admin, seasonId, body, {
           phases_updated: summary.phases.length,
@@ -166,7 +177,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    return NextResponse.json<ApiResult<SubstituteSummary>>({ success: true, data: summary });
+    return NextResponse.json<ApiResult<SubstituteSummary<SubstituteAffectedMatch | NativeSubstituteAffectedMatch>>>({
+      success: true,
+      data: summary,
+    });
   } catch (err) {
     return safeErrorResponse(err, FALLBACK);
   }

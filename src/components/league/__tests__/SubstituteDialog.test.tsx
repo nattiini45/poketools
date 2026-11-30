@@ -116,6 +116,38 @@ describe('SubstituteSkippedMatches', () => {
   it('renders nothing when every planned match was repaired', () => {
     expect(renderToStaticMarkup(<SubstituteSkippedMatches matches={[]} />)).toBe('');
   });
+
+  it('renders phase_name for native phase matches in both preview and skipped lists', () => {
+    const nativeMatch = {
+      match_id: 'm-native',
+      phase_id: 'phase-1',
+      phase_name: 'Schweizer Runden',
+      round_id: 'r-1',
+      player_1_id: 'p-out',
+      player_2_id: 'p-x',
+      player_1_name: 'Justin',
+      player_2_name: 'Velo',
+    };
+    const previewText = textOf(
+      renderToStaticMarkup(
+        <SubstitutePreviewView
+          preview={{
+            roster_swapped: true,
+            phases: [{ phase_id: 'phase-1', phase_name: 'Schweizer Runden', seed: 1, group: null }],
+            affected_matches: [nativeMatch],
+            matches_repaired: 0,
+            matches_skipped: [],
+          }}
+        />,
+      ),
+    );
+    expect(previewText).toContain('Schweizer Runden: Justin vs Velo');
+
+    const skippedText = textOf(
+      renderToStaticMarkup(<SubstituteSkippedMatches matches={[{ ...nativeMatch, reason: 'changed' }]} />),
+    );
+    expect(skippedText).toContain('Schweizer Runden: Justin vs Velo (the match changed meanwhile)');
+  });
 });
 
 describe('isSubstitutionClosed', () => {

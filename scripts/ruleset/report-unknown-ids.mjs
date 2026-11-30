@@ -83,8 +83,15 @@ export function analyze(rows, names, sqlFold = null) {
 export async function loadDexNames() {
   const { Dex } = await import('@pkmn/dex');
   const collect = (list) => new Map(list.filter((e) => e.exists).map((e) => [e.id, e.name]));
+  const pokemon = collect(Dex.species.all());
+  for (const species of Dex.species.all()) {
+    for (const cosmetic of species.cosmeticFormes ?? []) {
+      const form = Dex.species.get(cosmetic);
+      if (form.exists && !pokemon.has(form.id)) pokemon.set(form.id, form.name);
+    }
+  }
   return {
-    pokemon: collect(Dex.species.all()),
+    pokemon,
     moves: collect(Dex.moves.all()),
     items: collect(Dex.items.all()),
     abilities: collect(Dex.abilities.all()),

@@ -12,6 +12,7 @@ import { phaseMatchMachine, type PhaseMatchActor } from '@/lib/league-phase/phas
 import type { PhaseMatchChildrenEffects } from './phase-match-children';
 import { UserFacingError } from '@/lib/api/user-facing-error';
 import { logger } from '@/lib/logger';
+import type { ScheduledMatchRepair } from './matches';
 type MatchRow = Tables<'phase_matches'>;
 
 function toMatch(row: MatchRow): PhaseMatch {
@@ -499,6 +500,58 @@ export async function repairPhaseMatchPairing(
 
   if (error) throw error;
   return data ? toMatchWithPlayers(data as MatchWithPlayersRow) : null;
+}
+
+export async function getScheduledMatchesForPlayerInPhase(
+  phaseId: string,
+  playerId: string,
+): Promise<PhaseMatchWithPlayers[]> {
+  assertValidUuid(phaseId, 'phaseId');
+  assertValidUuid(playerId, 'playerId');
+  const rows = await readAllPages<MatchWithPlayersRow>((from, to) => supabase
+    .from('phase_matches')
+    .select(MATCH_WITH_PLAYERS_SELECT)
+    .eq('phase_id', phaseId)
+    .eq('status', 'scheduled')
+    .or(`player_1_id.eq.${playerId},player_2_id.eq.${playerId}`)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, to));
+  return rows.map(toMatchWithPlayers);
+}
+
+export async function repairScheduledPhaseMatchPairing(
+  id: string,
+  expected: { player_1_id: string; player_2_id: string },
+  next: { player_1_id: string; player_2_id: string },
+): Promise<ScheduledMatchRepair> {
+  const { count, error: countError } = await supabase
+    .from('phase_games')
+    .select('id', { count: 'exact', head: true })
+    .eq('match_id', id);
+  if (countError) throw countError;
+  if ((count ?? 0) > 0) return 'has_games';
+
+  const { data, error } = await supabase
+    .from('phase_matches')
+    .update({
+      player_1_id: next.player_1_id,
+      player_2_id: next.player_2_id,
+      winner_id: null,
+      submitter_id: null,
+      date_played: null,
+      scheduled_at: null,
+      auto_confirm_at: null,
+      confirmed_at: null,
+    })
+    .eq('id', id)
+    .eq('status', 'scheduled')
+    .eq('player_1_id', expected.player_1_id)
+    .eq('player_2_id', expected.player_2_id)
+    .select('id');
+
+  if (error) throw error;
+  return data.length > 0 ? 'repaired' : 'changed';
 }
 
 export async function updatePhaseMatchSchedule(

@@ -132,3 +132,28 @@ describe('every player column of the format_* tables', () => {
     }
   });
 });
+
+describe('20261130120000_phase_substitute_seat_and_claim_disposable.sql', () => {
+  const followup = strip(read('20261130120000_phase_substitute_seat_and_claim_disposable.sql'));
+  const fStart = followup.indexOf('CREATE OR REPLACE FUNCTION public.format_substitute_seat(');
+  const fEnd = followup.indexOf('END $$;', fStart);
+  const fBody = followup.slice(fStart, fEnd);
+
+  it('branches phase-scope kept-phase checks on phase_storage_mode() for native league_phases and legacy tournaments', () => {
+    expect(fStart).toBeGreaterThan(-1);
+    expect(fBody).toContain('public.phase_storage_mode()');
+    expect(fBody).toContain('FROM public.league_phases p');
+    expect(fBody).toContain('FROM public.phase_participants pp');
+    expect(fBody).toContain('FROM public.tournaments t');
+    expect(fBody).toContain('FROM public.tournament_participants tp');
+    expect(fBody).toContain("RAISE EXCEPTION 'phase_storage_not_ready'");
+  });
+
+  it('keeps format_substitute_seat service-role only and registers native/push disposable claim refs', () => {
+    expect(fBody).not.toMatch(/SECURITY DEFINER/i);
+    expect(followup).toContain(`REVOKE ALL ON FUNCTION ${SIGNATURE} FROM PUBLIC, anon, authenticated;`);
+    expect(followup).toContain(`GRANT EXECUTE ON FUNCTION ${SIGNATURE} TO service_role;`);
+    expect(followup).toContain("'public.phase_epb_animation_views'::regclass");
+    expect(followup).toContain("'public.push_subscriptions'::regclass");
+  });
+});

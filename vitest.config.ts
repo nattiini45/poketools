@@ -85,7 +85,10 @@ const LEGACY_FORMAT_SUITES = [
   'src/lib/supabase/queries/__tests__/format-runtime-attach.local.test.ts',
 ];
 /** Suites that run in the legacy pass and again in the phase pass, each time against the shape the mode allows. */
-const BOTH_FORMAT_SUITES = ['src/lib/league-trash/__tests__/league-trash.local.test.ts'];
+const BOTH_FORMAT_SUITES = [
+  'src/lib/league-trash/__tests__/league-trash.local.test.ts',
+  'src/lib/supabase/queries/__tests__/format-substitute.local.test.ts',
+];
 const FROZEN_FORMAT_SUITES = [
   'src/lib/league-phase/__tests__/legacy-format-freeze.local.test.ts',
   'src/lib/league-phase/__tests__/legacy-write-freeze.local.test.ts',
