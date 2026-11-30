@@ -10,18 +10,21 @@ vi.mock('@/lib/supabase/queries/tournament-groups', () => ({ getGroupMemberships
 vi.mock('@/lib/supabase/queries/season-groups', () => ({ getSeasonGroupOfPlayer: vi.fn(), seasonGroupHasDraftingPool: vi.fn() }));
 vi.mock('@/lib/supabase/queries/drafts', () => ({ seasonHasLiveLegacyDraft: vi.fn() }));
 vi.mock('@/lib/supabase/queries/matches', () => ({ getScheduledMatchesForPlayerInTournament: vi.fn(), repairScheduledMatchPairing: vi.fn() }));
-vi.mock('@/lib/supabase/queries/match-proposals', () => ({ cancelPendingMatchProposalsForMatch: vi.fn() }));
+vi.mock('@/lib/supabase/queries/match-proposals', () => ({ cancelPendingMatchProposalsForMatch: vi.fn(), cancelPendingPhaseMatchProposalsForMatch: vi.fn() }));
+vi.mock('@/lib/supabase/queries/phase-matches', () => ({ getScheduledMatchesForPlayerInPhase: vi.fn(), repairScheduledPhaseMatchPairing: vi.fn() }));
 vi.mock('@/lib/supabase/queries/format-substitute', () => ({ moveFormatSeat: vi.fn() }));
 vi.mock('@/lib/supabase/queries/league-phases', () => ({ getPhasesBySeasonId: vi.fn(), getPhaseParticipants: vi.fn(), swapPhaseParticipant: vi.fn() }));
 vi.mock('@/lib/supabase/queries/phase-groups', () => ({ getGroupMembershipsInPhase: vi.fn(), swapGroupMemberInPhase: vi.fn() }));
 
-import { createNativeSubstitutionStorage } from '@/lib/league-phase/substitution-storage';
+import { createNativeSubstitutionStorage, nativeSubstitutionStorage } from '@/lib/league-phase/substitution-storage';
 import { emptySubstituteApplyLog, substituteParticipant, substitutePartialApply } from '../substitute';
-import { getSeasonById } from '@/lib/supabase/queries/seasons';
+import { getSeasonById, getSeasonParticipantRow, swapSeasonParticipant } from '@/lib/supabase/queries/seasons';
 import { getPlayerById } from '@/lib/supabase/queries/players';
 import { getPhasesBySeasonId, getPhaseParticipants, swapPhaseParticipant } from '@/lib/supabase/queries/league-phases';
 import { getGroupMembershipsInPhase, swapGroupMemberInPhase } from '@/lib/supabase/queries/phase-groups';
 import { getParticipants, getStagesBySeasonId } from '@/lib/supabase/queries/tournaments';
+import { getScheduledMatchesForPlayerInPhase, repairScheduledPhaseMatchPairing } from '@/lib/supabase/queries/phase-matches';
+import { cancelPendingPhaseMatchProposalsForMatch } from '@/lib/supabase/queries/match-proposals';
 import { moveFormatSeat } from '@/lib/supabase/queries/format-substitute';
 
 const input = { seasonId: 'league', outPlayerId: 'out', inPlayerId: 'in', scope: 'phase', dryRun: false };
@@ -59,6 +62,59 @@ describe('native substitution persistence', () => {
     expect(getStagesBySeasonId).not.toHaveBeenCalled();
     expect(moveFormatSeat).not.toHaveBeenCalled();
     expect(operations.repairMatch).toHaveBeenCalledWith('match', { player_1_id: 'out', player_2_id: 'other' }, { player_1_id: 'in', player_2_id: 'other' });
+  });
+
+  it('nativeSubstitutionStorage moves phase enrollment, repairs native matches, cancels native proposals, and moves format seat', async () => {
+    vi.mocked(getSeasonParticipantRow).mockImplementation(async (_s, playerId) => (playerId === 'out' ? { player_id: 'out' } as never : null));
+    vi.mocked(swapSeasonParticipant).mockResolvedValue(undefined);
+    vi.mocked(getScheduledMatchesForPlayerInPhase).mockResolvedValue([
+      {
+        id: 'match-1',
+        phase_id: 'phase',
+        round_id: 'round',
+        player_1_id: 'out',
+        player_2_id: 'other',
+        player_1_name: 'Justin',
+        player_2_name: 'Velo',
+        status: 'scheduled',
+        games: [],
+      } as never,
+    ]);
+    vi.mocked(cancelPendingPhaseMatchProposalsForMatch).mockResolvedValue([{ id: 'prop-1' } as never]);
+    vi.mocked(repairScheduledPhaseMatchPairing).mockResolvedValue('repaired');
+    vi.mocked(moveFormatSeat).mockResolvedValue({
+      attached: true,
+      moved: true,
+      total: 2,
+      rows: { relation_links: 2, resource_items: 0, action_submissions: 0, player_attrs: 0, track_progress: 0, challenges: 0 },
+      kept_phase_ids: [],
+    });
+
+    const result = await substituteParticipant(
+      { seasonId: 'league', outPlayerId: 'out', inPlayerId: 'in', scope: 'league', dryRun: false },
+      nativeSubstitutionStorage,
+    );
+
+    expect(result.roster_swapped).toBe(true);
+    expect(result.phases).toEqual([{ phase_id: 'phase', phase_name: 'Group stage', seed: 4, group: { id: 'group', name: 'Group A' } }]);
+    expect(result.matches_repaired).toBe(1);
+    expect(moveFormatSeat).toHaveBeenCalledWith({
+      seasonId: 'league',
+      outPlayerId: 'out',
+      inPlayerId: 'in',
+      leagueScope: true,
+      phaseIds: ['phase'],
+      dryRun: false,
+    });
+    expect(cancelPendingPhaseMatchProposalsForMatch).toHaveBeenCalledWith('match-1');
+    expect(repairScheduledPhaseMatchPairing).toHaveBeenCalledWith(
+      'match-1',
+      { player_1_id: 'out', player_2_id: 'other' },
+      { player_1_id: 'in', player_2_id: 'other' },
+    );
+    expect(swapPhaseParticipant).toHaveBeenCalledWith('phase', 'out', 'in');
+    expect(swapSeasonParticipant).toHaveBeenCalledWith('league', 'out', 'in');
+    expect(getStagesBySeasonId).not.toHaveBeenCalled();
   });
 
   it('previews through explicit callbacks without handing over the slot', async () => {

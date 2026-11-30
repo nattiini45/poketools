@@ -29,6 +29,7 @@ vi.mock('@/lib/utils/uuid', () => ({
 import {
   acceptMatchProposal,
   cancelPendingMatchProposalsForMatch,
+  cancelPendingPhaseMatchProposalsForMatch,
   countOpenPhaseMatchProposals,
   createMatchProposal,
   expireOverdueMatchProposals,
@@ -182,6 +183,18 @@ describe('queries/match-proposals', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].status).toBe('cancelled');
+    expect(mockBuilder.eq).toHaveBeenCalledWith('match_id', 'match-1');
+    expect(mockBuilder.eq).toHaveBeenCalledWith('status', 'pending');
+  });
+
+  it('cancels pending native phase proposals for a repaired phase match', async () => {
+    mockBuilder.select.mockReturnValue({ data: [{ ...proposalRow, status: 'cancelled', responded_at: 'now' }], error: null });
+
+    const result = await cancelPendingPhaseMatchProposalsForMatch('match-1');
+
+    expect(result).toHaveLength(1);
+    expect(result[0].status).toBe('cancelled');
+    expect(mockBuilder.from).toHaveBeenCalledWith('phase_match_proposals');
     expect(mockBuilder.eq).toHaveBeenCalledWith('match_id', 'match-1');
     expect(mockBuilder.eq).toHaveBeenCalledWith('status', 'pending');
   });

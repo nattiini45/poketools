@@ -4,6 +4,7 @@ import { readBoundedPages } from '../read-bounded-pages';
 import { UserFacingError } from '@/lib/api/user-facing-error';
 import { toDraftRuleError } from '@/lib/draft/rpc-errors';
 import { mapFormatDbError } from '@/lib/format-studio/errors';
+import { getPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import { DEFAULT_CONTENT_LOCALE, isLocale } from '@/i18n/config';
 import {
   CoreNotInPoolError,
@@ -595,8 +596,25 @@ export async function getSeasonParticipantRow(
  * promoted by a phase-scope substitution is enrolled without being on the roster. A completed phase does not count: a
  * substitution leaves it as it was, so a player who was replaced would otherwise stay a member through their old enrollment.
  */
-export async function isSeasonPlayer(seasonId: string, playerId: string): Promise<boolean> {
+export async function isSeasonPlayer(
+  seasonId: string,
+  playerId: string,
+  storage?: 'legacy' | 'phase',
+): Promise<boolean> {
   if ((await getSeasonParticipantRow(seasonId, playerId)) !== null) return true;
+  const mode = storage ?? (await getPhaseRouteMode());
+  if (mode === 'phase' || mode === 'frozen_phase') {
+    const { data, error } = await supabase
+      .from('phase_participants')
+      .select('player_id, league_phases!inner ( season_id, status )')
+      .eq('player_id', playerId)
+      .eq('league_phases.season_id', seasonId)
+      .in('league_phases.status', ['upcoming', 'active'])
+      .limit(1);
+
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
   const { data, error } = await supabase
     .from('tournament_participants')
     .select('player_id, tournaments!inner ( season_id, status )')

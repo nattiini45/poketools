@@ -42,6 +42,8 @@ import { localizeType } from '@/lib/pkmn/i18n/names/misc';
 import { isSeasonClosed } from '@/lib/season/season-state';
 import { cn } from '@/lib/utils/cn';
 
+const EMPTY_PLAYER_IDS: ReadonlySet<string> = new Set();
+
 interface LeagueRosterManagerProps {
   seasonId: string;
   /**
@@ -282,6 +284,7 @@ export default function LeagueRosterManager({
   const [linkGuest, setLinkGuest] = useState<SeasonParticipant | null>(null);
   const [linkSource, setLinkSource] = useState<PlayerSearchHit | null>(null);
   const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState<RosterError | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -359,14 +362,21 @@ export default function LeagueRosterManager({
   // Add picker: anyone not already on the roster or staged.
   const addSearch = usePlayerSearch(seasonId, (hit) => unavailableForAdd(hit, participantIds, pendingIdSet));
 
-  // Replacements come from outside the roster; for one phase, not from
-  // players already enrolled there.
+  // Replacements in league scope come from outside the roster; in phase scope,
+  // anyone not already enrolled in that phase (including roster players not in
+  // the phase, such as when repairing a split roster/phase seat or substituting
+  // inside a mirrored league group).
   const enrolledInScope = useMemo(
     () => new Set((substituteScope === 'league' ? [] : phaseEnrollment[substituteScope] ?? []).map((p) => p.id)),
     [phaseEnrollment, substituteScope],
   );
   const substituteSearch = usePlayerSearch(seasonId, (hit) =>
-    unavailableForSubstitute(hit, substituteOut?.id, participantIds, enrolledInScope),
+    unavailableForSubstitute(
+      hit,
+      substituteOut?.id,
+      substituteScope === 'league' ? participantIds : EMPTY_PLAYER_IDS,
+      enrolledInScope,
+    ),
   );
 
   // Link candidates: a registered (non-guest, with a Discord or email login),
@@ -501,7 +511,7 @@ export default function LeagueRosterManager({
   async function linkAccount() {
     if (!linkGuest || !linkSource) return;
     setLinking(true);
-    setError(null);
+    setLinkError(null);
     try {
       const res = await fetch(`/api/players/${linkGuest.id}/claim`, {
         method: 'POST',
@@ -510,14 +520,15 @@ export default function LeagueRosterManager({
       });
       const json: ApiResult<Player> = await res.json();
       if (!json.success) {
-        setError({ api: toApiErrorLike(json) });
+        setLinkError({ api: toApiErrorLike(json) });
         return;
       }
       setLinkGuest(null);
       setLinkSource(null);
+      setLinkError(null);
       await loadData();
     } catch {
-      setError({ key: 'linkFailed' });
+      setLinkError({ key: 'linkFailed' });
     } finally {
       setLinking(false);
     }
@@ -598,6 +609,7 @@ export default function LeagueRosterManager({
                         onClick={() => {
                           setLinkGuest(p);
                           setLinkSource(null);
+                          setLinkError(null);
                           linkSearch.reset();
                         }}
                         className={cn(ROW_ACTION, 'text-accent-ink')}
@@ -806,16 +818,27 @@ export default function LeagueRosterManager({
       {linkGuest && (
         <Modal
           open
-          onClose={() => setLinkGuest(null)}
+          onClose={() => {
+            setLinkGuest(null);
+            setLinkError(null);
+          }}
           title={t('link.title', { name: linkGuest.name })}
         >
           <div className="space-y-4">
             <p className="text-body text-fg-muted">{t('link.hint')}</p>
+            {linkError && (
+              <Alert variant="error">
+                {'api' in linkError ? errorText(linkError.api) : t(`roster.errors.${linkError.key}`)}
+              </Alert>
+            )}
             <div className="space-y-1">
               <Combobox
                 mode="async"
                 value={linkSource?.name ?? ''}
-                onChange={(id) => setLinkSource(linkSearch.select(id))}
+                onChange={(id) => {
+                  setLinkSource(linkSearch.select(id));
+                  setLinkError(null);
+                }}
                 placeholder={t('link.selectAccount')}
                 fetchUrl={linkSearch.fetchUrl}
                 transformResults={linkSearch.transformResults}
@@ -826,7 +849,14 @@ export default function LeagueRosterManager({
               <PlayerSearchNotes search={linkSearch} errorText={errorText} t={t} />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setLinkGuest(null)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setLinkGuest(null);
+                  setLinkError(null);
+                }}
+              >
                 {t('roster.cancel')}
               </Button>
               <Button

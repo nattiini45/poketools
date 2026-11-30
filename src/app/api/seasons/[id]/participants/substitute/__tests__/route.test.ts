@@ -29,11 +29,20 @@ vi.mock('@/lib/audit/log', () => ({
 vi.mock('@/lib/supabase/queries/tournaments', () => ({
   getStagesBySeasonId: vi.fn(),
 }));
+vi.mock('@/lib/supabase/queries/league-phases', () => ({
+  getPhasesBySeasonId: vi.fn(),
+}));
+vi.mock('@/lib/league-phase/route-mode', () => ({
+  requireOpenPhaseRouteMode: vi.fn(),
+}));
 
 import { POST } from '../route';
 import { requireResourceAdmin } from '@/lib/auth/helpers';
 import { substituteParticipant, type SubstituteInput } from '@/lib/season/substitute';
+import { requireOpenPhaseRouteMode } from '@/lib/league-phase/route-mode';
+import { nativeSubstitutionStorage } from '@/lib/league-phase/substitution-storage';
 import { logAuditEvent } from '@/lib/audit/log';
+import { getPhasesBySeasonId } from '@/lib/supabase/queries/league-phases';
 import { getStagesBySeasonId } from '@/lib/supabase/queries/tournaments';
 import { UserFacingError } from '@/lib/api/user-facing-error';
 import { makeRequest, makeParams } from '@/lib/__tests__/helpers/api-request';
@@ -92,8 +101,13 @@ describe('POST /api/seasons/[id]/participants/substitute', () => {
       playerId: 'admin-1',
       name: 'Admin',
     } as never);
+    vi.mocked(requireOpenPhaseRouteMode).mockResolvedValue('legacy');
     vi.mocked(substituteParticipant).mockResolvedValue(previewSummary);
     vi.mocked(getStagesBySeasonId).mockResolvedValue([
+      { id: STAGE_1_ID },
+      { id: STAGE_2_ID },
+    ] as never);
+    vi.mocked(getPhasesBySeasonId).mockResolvedValue([
       { id: STAGE_1_ID },
       { id: STAGE_2_ID },
     ] as never);
@@ -562,5 +576,50 @@ describe('POST /api/seasons/[id]/participants/substitute', () => {
     // Rejected before the substitution ran: no partial field.
     expect(json).not.toHaveProperty('partial');
     expect(substituteParticipant).not.toHaveBeenCalled();
+  });
+
+  describe('native phase storage mode', () => {
+    beforeEach(() => {
+      vi.mocked(requireOpenPhaseRouteMode).mockResolvedValue('phase');
+    });
+
+    it('passes nativeSubstitutionStorage to substituteParticipant in phase mode', async () => {
+      const res = await post(false);
+      expect(res.status).toBe(200);
+      expect(substituteParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          seasonId: SEASON_ID,
+          outPlayerId: OUT_ID,
+          inPlayerId: IN_ID,
+          scope: 'league',
+          dryRun: false,
+        }),
+        nativeSubstitutionStorage,
+      );
+    });
+
+    it('uses getPhasesBySeasonId (not getStagesBySeasonId) to expire reads after a failed apply in phase mode', async () => {
+      vi.mocked(substituteParticipant).mockRejectedValue(slotChangedError());
+      const res = await post(false);
+      expect(res.status).toBe(409);
+      expect(getPhasesBySeasonId).toHaveBeenCalledWith(SEASON_ID);
+      expect(getStagesBySeasonId).not.toHaveBeenCalled();
+      expect(revalidateTag).toHaveBeenCalledWith(`tournament:${STAGE_1_ID}`, { expire: 0 });
+      expect(revalidateTag).toHaveBeenCalledWith(`tournament:${STAGE_2_ID}`, { expire: 0 });
+    });
+
+    it('returns 503 phase_storage_unavailable when phase storage is frozen', async () => {
+      vi.mocked(requireOpenPhaseRouteMode).mockRejectedValue(
+        new UserFacingError('League phases are temporarily unavailable during maintenance.', {
+          code: 'phase_storage_unavailable',
+          status: 503,
+        }),
+      );
+      const res = await post(false);
+      const json = await res.json();
+      expect(res.status).toBe(503);
+      expect(json.code).toBe('phase_storage_unavailable');
+      expect(substituteParticipant).not.toHaveBeenCalled();
+    });
   });
 });

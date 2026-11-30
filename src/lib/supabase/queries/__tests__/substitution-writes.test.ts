@@ -187,6 +187,74 @@ describe('repairScheduledMatchPairing', () => {
   });
 });
 
+describe('repairScheduledPhaseMatchPairing & getScheduledMatchesForPlayerInPhase', () => {
+  const expected = { player_1_id: 'p-out', player_2_id: 'p-x' };
+  const next = { player_1_id: 'p-in', player_2_id: 'p-x' };
+
+  it('re-pairs a native phase match only while scheduled with zero phase_games between expected players', async () => {
+    const { repairScheduledPhaseMatchPairing } = await import('../phase-matches');
+    queue('phase_games', { count: 0, error: null });
+    queue('phase_matches', { data: [{ id: 'pm1' }], error: null });
+
+    expect(await repairScheduledPhaseMatchPairing('pm1', expected, next)).toBe('repaired');
+
+    const [update] = queriesOn('phase_matches');
+    expect(callsOf(update, 'update')[0][0]).toMatchObject({ player_1_id: 'p-in', player_2_id: 'p-x' });
+    expect(callsOf(update, 'eq')).toEqual([
+      ['id', 'pm1'],
+      ['status', 'scheduled'],
+      ['player_1_id', 'p-out'],
+      ['player_2_id', 'p-x'],
+    ]);
+  });
+
+  it('writes nothing when the native phase match has phase_games', async () => {
+    const { repairScheduledPhaseMatchPairing } = await import('../phase-matches');
+    queue('phase_games', { count: 1, error: null });
+
+    expect(await repairScheduledPhaseMatchPairing('pm1', expected, next)).toBe('has_games');
+    expect(queriesOn('phase_matches')).toHaveLength(0);
+  });
+
+  it('reads scheduled native phase matches for a player', async () => {
+    const { getScheduledMatchesForPlayerInPhase } = await import('../phase-matches');
+    queue('phase_matches', {
+      data: [{
+        id: 'pm1',
+        phase_id: 'phase-1',
+        round_id: 'r1',
+        player_1_id: 'p-out',
+        player_2_id: 'p-x',
+        winner_id: null,
+        status: 'scheduled',
+        submitter_id: null,
+        date_played: null,
+        scheduled_at: null,
+        auto_confirm_at: null,
+        confirmed_at: null,
+        notes: '',
+        social_image_url: null,
+        bracket_side: null,
+        bracket_pos: null,
+        created_at: '2026-11-30T00:00:00Z',
+        updated_at: '2026-11-30T00:00:00Z',
+        player_1: { name: 'Justin', avatar_url: null },
+        player_2: { name: 'Velo', avatar_url: null },
+        winner: null,
+        games: [],
+        round: { status: 'active', round_number: 1 },
+      }],
+      error: null,
+    }, { data: [], error: null });
+
+    const matches = await getScheduledMatchesForPlayerInPhase('phase-1', 'p-out');
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({ id: 'pm1', phase_id: 'phase-1', player_1_name: 'Justin', player_2_name: 'Velo' });
+    const [select] = queriesOn('phase_matches');
+    expect(callsOf(select, 'eq')).toEqual([['phase_id', 'phase-1'], ['status', 'scheduled']]);
+  });
+});
+
 describe('handOverGroupRow', () => {
   const groups = { data: [{ id: 'g1', name: 'Group A', group_number: 1 }, { id: 'g2', name: 'Group B', group_number: 2 }], error: null };
 

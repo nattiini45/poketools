@@ -97,6 +97,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       activity.evolutionTrackerRows > 0;
 
     if (hasActivity) {
+      logger.warn('players', 'guest claim blocked by source account activity counts', {
+        guestId,
+        sourcePlayerId,
+        activity,
+      });
       throw new UserFacingError(
         'Source account has existing activity — use substitute instead',
         { code: 'SOURCE_HAS_ACTIVITY', status: 409 },

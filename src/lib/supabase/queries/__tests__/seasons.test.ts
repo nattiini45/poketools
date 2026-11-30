@@ -45,6 +45,7 @@ import {
   getSeasonsByPlayer,
   getSeasonParticipants,
   addSeasonParticipant,
+  isSeasonPlayer,
   swapSeasonParticipant,
   updateParticipantGymType,
   updateParticipantCoreTypes,
@@ -657,6 +658,27 @@ describe('seasons', () => {
         code: 'IN_ALREADY_ON_ROSTER',
         statusCode: 409,
       });
+    });
+  });
+
+  // ── isSeasonPlayer ──────────────────────────────────────────────
+  describe('isSeasonPlayer', () => {
+    it('checks phase_participants and league_phases in phase storage mode', async () => {
+      mockBuilder.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+      mockBuilder.limit.mockResolvedValueOnce({ data: [{ player_id: 'p1' }], error: null });
+
+      expect(await isSeasonPlayer('s1', 'p1', 'phase')).toBe(true);
+      expect(mockBuilder.from).toHaveBeenCalledWith('phase_participants');
+      expect(mockBuilder.eq).toHaveBeenCalledWith('league_phases.season_id', 's1');
+    });
+
+    it('checks tournament_participants and tournaments in legacy storage mode', async () => {
+      mockBuilder.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+      mockBuilder.limit.mockResolvedValueOnce({ data: [{ player_id: 'p1' }], error: null });
+
+      expect(await isSeasonPlayer('s1', 'p1', 'legacy')).toBe(true);
+      expect(mockBuilder.from).toHaveBeenCalledWith('tournament_participants');
+      expect(mockBuilder.eq).toHaveBeenCalledWith('tournaments.season_id', 's1');
     });
   });
 
