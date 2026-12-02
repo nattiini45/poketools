@@ -1,6 +1,7 @@
 /**
- * Copyable Pokémon Showdown challenge rules for a frozen ruleset. Pure and client-safe: resolved rules store dex ids,
- * and Showdown applies the same id folding to custom-rule entries. Allowlists first rule out the whole category.
+ * Copyable Pokémon Showdown challenge rules and server format entries for a frozen ruleset. Pure and client-safe:
+ * resolved rules store dex ids, and Showdown applies the same id folding to custom-rule entries. Allowlists first rule
+ * out the whole category.
  *
  * Three facts about Showdown's custom-rule parser shape the output:
  *  - an id that names more than one kind of entry is refused ("More than one thing matches ... use something like
@@ -17,6 +18,9 @@
  */
 import { clauseName } from './clauses';
 import type { ResolvedList, ResolvedRules, RulesetCategory } from '@/lib/ruleset-kit/types';
+
+export const PLC_FORMAT_PREFIX = '[PLC] ';
+export const PLC_FORMAT_ID_PREFIX = 'plc';
 
 const ALL: Record<RulesetCategory, string> = {
   pokemon: 'All Pokemon',
@@ -44,9 +48,42 @@ export interface ChallengeSpeciesInfo {
 /** The dex lookup a caller with the dex supplies; null for an id the dex does not know. */
 export type ChallengeSpeciesLookup = (id: string) => ChallengeSpeciesInfo | null;
 
+/** Structured decomposition of a frozen ruleset into PS format/challenge pieces. */
+export interface ShowdownRulePieces {
+  baseFormat: string;
+  mod: string;
+  gameType: 'singles' | 'doubles';
+  clauses: string[];
+  /** Entries to ban, without leading `-`. Includes `All <Category>` and closed formes for allowlists. */
+  banlist: string[];
+  /** Entries to unban, without leading `+`. */
+  unbanlist: string[];
+  /** Restricted entries without leading `*` (currently empty; reserved for future rules). */
+  restricted: string[];
+  /** Exact ordered rule strings for `toShowdownChallenge` (`-`/`+` prefixed + clauses). */
+  challengeRules: string[];
+}
+
+/** Pokémon Showdown `config/formats.ts` entry shape produced by `toShowdownFormatEntry`. */
+export interface ShowdownFormatEntry {
+  name: string;
+  mod: string;
+  gameType: 'singles' | 'doubles';
+  ruleset: string[];
+  banlist: string[];
+  unbanlist: string[];
+  restricted: string[];
+}
+
 const entry = (category: RulesetCategory, id: string): string => `${KIND[category]}:${id}`;
 
-function allowRules(list: ResolvedList, lookup: ChallengeSpeciesLookup | undefined): string[] {
+interface CategoryPieces {
+  bans: string[];
+  unbans: string[];
+  challengeRules: string[];
+}
+
+function allowPokemonPieces(list: ResolvedList, lookup: ChallengeSpeciesLookup | undefined): CategoryPieces {
   const allowed = new Set(list.ids);
   const allow = new Set<string>();
   const forbidden = new Set<string>();
@@ -56,16 +93,35 @@ function allowRules(list: ResolvedList, lookup: ChallengeSpeciesLookup | undefin
     // A base-species rule opens every forme: close the ones the ruleset does not list.
     for (const forme of info?.formes ?? []) if (!allowed.has(forme)) forbidden.add(entry('pokemon', forme));
   }
-  return [`-${ALL.pokemon}`, ...[...allow].map((rule) => `+${rule}`), ...[...forbidden].map((rule) => `-${rule}`)];
+  const unbans = [...allow];
+  const closedFormes = [...forbidden];
+  return {
+    bans: [ALL.pokemon, ...closedFormes],
+    unbans,
+    challengeRules: [`-${ALL.pokemon}`, ...unbans.map((rule) => `+${rule}`), ...closedFormes.map((rule) => `-${rule}`)],
+  };
 }
 
-function listRules(category: RulesetCategory, list: ResolvedList, lookup: ChallengeSpeciesLookup | undefined): string[] {
+function listPieces(
+  category: RulesetCategory,
+  list: ResolvedList,
+  lookup: ChallengeSpeciesLookup | undefined,
+): CategoryPieces {
   if (list.mode === 'allow') {
-    return category === 'pokemon'
-      ? allowRules(list, lookup)
-      : [`-${ALL[category]}`, ...list.ids.map((id) => `+${entry(category, id)}`)];
+    if (category === 'pokemon') return allowPokemonPieces(list, lookup);
+    const unbans = list.ids.map((id) => entry(category, id));
+    return {
+      bans: [ALL[category]],
+      unbans,
+      challengeRules: [`-${ALL[category]}`, ...unbans.map((rule) => `+${rule}`)],
+    };
   }
-  return list.ids.map((id) => `-${entry(category, id)}`);
+  const bans = list.ids.map((id) => entry(category, id));
+  return {
+    bans,
+    unbans: [],
+    challengeRules: bans.map((rule) => `-${rule}`),
+  };
 }
 
 /**
@@ -80,9 +136,98 @@ export function showdownChallengeFormat(rules: Pick<ResolvedRules, 'gen' | 'univ
   return `gen${gen}${doubles ? 'doubles' : ''}customgame`;
 }
 
+/** Canonical PokéTools format display name on our Showdown server (`[PLC] <ruleset name> v<version>`). */
+export function showdownFormatName(rulesetName: string, versionNo: number): string {
+  const clean = rulesetName.replace(/[\r\n|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return `${PLC_FORMAT_PREFIX}${clean} v${versionNo}`;
+}
+
+/** Derive Pokémon Showdown's canonical format id (`toID(name)`). */
+export function toShowdownFormatId(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** Extract structured rule pieces shared by `toShowdownChallenge` and `toShowdownFormatEntry`. */
+export function buildShowdownRulePieces(
+  resolved: ResolvedRules,
+  lookup?: ChallengeSpeciesLookup,
+): ShowdownRulePieces {
+  const baseFormat = showdownChallengeFormat(resolved);
+  const banlist: string[] = [];
+  const unbanlist: string[] = [];
+  const challengeRules: string[] = [];
+
+  for (const category of ['pokemon', 'moves', 'items', 'abilities'] as const) {
+    const pieces = listPieces(category, resolved[category], lookup);
+    banlist.push(...pieces.bans);
+    unbanlist.push(...pieces.unbans);
+    challengeRules.push(...pieces.challengeRules);
+  }
+
+  const clauses = resolved.clauses.map(clauseName);
+  challengeRules.push(...clauses);
+
+  return {
+    baseFormat,
+    mod: `gen${resolved.gen}`,
+    gameType: resolved.doubles ? 'doubles' : 'singles',
+    clauses,
+    banlist,
+    unbanlist,
+    restricted: [],
+    challengeRules,
+  };
+}
+
+/**
+ * Clauses already implied by `Standard AG` (used by `gen*anythinggoes` and `gen9nationaldexag`).
+ * Upstream PS's `DexFormats.getRuleTable` throws if a format's `ruleset` repeats a rule already
+ * inherited from its base format, so `toShowdownFormatEntry` omits them when inheriting AG.
+ */
+const STANDARD_AG_IMPLIED_CLAUSES = new Set(['Endless Battle Clause']);
+
+function formatClauseForServer(clause: string, baseFormat: string): string | null {
+  if (clause === 'Item Clause') return 'Item Clause = 1';
+  if ((baseFormat.endsWith('anythinggoes') || baseFormat === 'gen9nationaldexag') && STANDARD_AG_IMPLIED_CLAUSES.has(clause)) {
+    return null;
+  }
+  return clause;
+}
+
+/**
+ * Build a Pokémon Showdown `config/formats.ts` entry for a frozen ruleset version.
+ * Keeps exact semantic parity with `toShowdownChallenge`.
+ */
+export function toShowdownFormatEntry(
+  name: string,
+  resolved: ResolvedRules,
+  lookup?: ChallengeSpeciesLookup,
+): ShowdownFormatEntry {
+  const pieces = buildShowdownRulePieces(resolved, lookup);
+  const ruleset: string[] = [pieces.baseFormat];
+  const seenClauses = new Set<string>(ruleset);
+
+  for (const clause of pieces.clauses) {
+    const serverClause = formatClauseForServer(clause, pieces.baseFormat);
+    if (serverClause && !seenClauses.has(serverClause)) {
+      seenClauses.add(serverClause);
+      ruleset.push(serverClause);
+    }
+  }
+
+  return {
+    name,
+    mod: pieces.mod,
+    gameType: pieces.gameType,
+    ruleset,
+    banlist: pieces.banlist,
+    unbanlist: pieces.unbanlist,
+    restricted: pieces.restricted,
+  };
+}
+
 /** `gen9nationaldexag @@@ …`, with deterministic comma-separated custom rules. */
 export function toShowdownChallenge(resolved: ResolvedRules, lookup?: ChallengeSpeciesLookup): string {
-  const rules = (['pokemon', 'moves', 'items', 'abilities'] as const).flatMap((category) => listRules(category, resolved[category], lookup));
-  rules.push(...resolved.clauses.map(clauseName));
-  return `${showdownChallengeFormat(resolved)} @@@ ${rules.join(', ')}`;
+  const pieces = buildShowdownRulePieces(resolved, lookup);
+  return `${pieces.baseFormat} @@@ ${pieces.challengeRules.join(', ')}`;
 }

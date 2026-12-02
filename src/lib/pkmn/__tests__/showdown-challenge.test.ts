@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { showdownChallengeFormat, toShowdownChallenge, type ChallengeSpeciesLookup } from '../showdown-challenge';
+import {
+  showdownChallengeFormat,
+  showdownFormatName,
+  toShowdownChallenge,
+  toShowdownFormatEntry,
+  type ChallengeSpeciesLookup,
+} from '../showdown-challenge';
 import { rulesFromBans } from '@/lib/ruleset-kit/effective';
 
 describe('toShowdownChallenge', () => {
@@ -74,5 +80,79 @@ describe('showdownChallengeFormat', () => {
   it('starts the challenge with the ruleset format, not a fixed one', () => {
     const resolved = rulesFromBans({ gen: 7, universe: 'standard' });
     expect(toShowdownChallenge(resolved).startsWith('gen7anythinggoes @@@')).toBe(true);
+  });
+});
+
+describe('toShowdownFormatEntry parity with toShowdownChallenge (Step 3.1)', () => {
+  function joinEntryLikePs(entry: ReturnType<typeof toShowdownFormatEntry>): {
+    baseFormat: string;
+    clauses: string[];
+    bans: string[];
+    unbans: string[];
+  } {
+    const [baseFormat, ...clauses] = entry.ruleset;
+    return {
+      baseFormat,
+      clauses: clauses.map((c) => (c === 'Item Clause = 1' ? 'Item Clause' : c)),
+      bans: entry.banlist.map((b) => `-${b}`),
+      unbans: entry.unbanlist.map((u) => `+${u}`),
+    };
+  }
+
+  it('matches toShowdownChallenge rule-for-rule across NatDex allowlists, blocklists, doubles, and AG clauses', () => {
+    const lookup: ChallengeSpeciesLookup = (id) => {
+      if (id === 'rayquaza') return { cosmeticOf: null, formes: ['rayquazamega'] };
+      if (id === 'vivillonicysnow') return { cosmeticOf: 'vivillon', formes: [] };
+      return null;
+    };
+
+    const fixtures = [
+      rulesFromBans({
+        gen: 9,
+        universe: 'national',
+        allow: { pokemon: ['Pikachu', 'Rayquaza', 'Vivillon-Icy-Snow'] },
+        bans: { items: ['Light Clay', 'Metronome'], moves: ['Metronome'], abilities: ['Moody'] },
+        clauses: ['Species Clause', 'Item Clause', 'Terastal Clause', 'Endless Battle Clause'],
+      }),
+      rulesFromBans({
+        gen: 9,
+        universe: 'standard',
+        doubles: true,
+        bans: { pokemon: ['Miraidon', 'Koraidon'], moves: ['Dark Void'] },
+        clauses: ['Species Clause', 'Item Clause'],
+      }),
+      rulesFromBans({
+        gen: 7,
+        universe: 'standard',
+        bans: { pokemon: ['Garchomp'] },
+        allow: { moves: ['Thunder Shock'] },
+      }),
+    ];
+
+    for (const [idx, resolved] of fixtures.entries()) {
+      const challenge = toShowdownChallenge(resolved, lookup);
+      const [challengeBase, challengeRuleStr] = challenge.split(' @@@ ');
+      const challengeRules = challengeRuleStr ? challengeRuleStr.split(', ').filter(Boolean) : [];
+
+      const entry = toShowdownFormatEntry(showdownFormatName(`Fixture ${idx}`, 1), resolved, lookup);
+      expect(entry.name).toBe(`[PLC] Fixture ${idx} v1`);
+      expect(entry.mod).toBe(`gen${resolved.gen}`);
+      expect(entry.gameType).toBe(resolved.doubles ? 'doubles' : 'singles');
+
+      const joined = joinEntryLikePs(entry);
+      expect(joined.baseFormat).toBe(challengeBase);
+      expect(new Set(joined.bans)).toEqual(new Set(challengeRules.filter((r) => r.startsWith('-'))));
+      expect(new Set(joined.unbans)).toEqual(new Set(challengeRules.filter((r) => r.startsWith('+'))));
+
+      const challengeClauses = challengeRules.filter((r) => !r.startsWith('-') && !r.startsWith('+'));
+      const expectedClauses = challengeClauses.filter(
+        (c) =>
+          !(
+            c === 'Endless Battle Clause' &&
+            (challengeBase.endsWith('anythinggoes') || challengeBase === 'gen9nationaldexag')
+          ),
+      );
+      expect(joined.clauses).toEqual(expectedClauses);
+    }
   });
 });
