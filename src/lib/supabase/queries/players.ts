@@ -17,6 +17,8 @@ import { DEFAULT_PLAYER_SORT, type PlayerSort } from '@/lib/players/player-sort'
 import { playerStatusMachine } from '@/lib/players/player-status-state';
 import { getPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import { countLeagueTrashForPlayer } from './league-trash';
+import { readAllPages } from '@/lib/supabase/read-all-pages';
+import { toShowdownId } from '@/lib/showdown/assertion';
 
 type PlayerRow = Tables<'players'>;
 
@@ -288,6 +290,30 @@ export async function getPlayerByPsUsername(psUsername: string): Promise<Player 
 
   if (error) throw error;
   return data ? toPlayer(data) : null;
+}
+
+/**
+ * Defense-in-depth collision check for Showdown SSO and battle-result ingest:
+ * returns true if another active player shares the same canonical PS userid (`toID(ps_username)`).
+ */
+export async function hasActivePsUsernameCollision(
+  psUsernameId: string,
+  excludePlayerId: string,
+): Promise<boolean> {
+  if (!psUsernameId) return false;
+
+  const rows = await readAllPages<{ id: string; ps_username: string }>((from, to) =>
+    supabase
+      .from('players')
+      .select('id, ps_username')
+      .eq('status', 'active')
+      .neq('id', excludePlayerId)
+      .neq('ps_username', '')
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+
+  return rows.some((row) => toShowdownId(row.ps_username) === psUsernameId);
 }
 
 /**

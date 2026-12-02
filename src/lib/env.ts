@@ -97,6 +97,28 @@ export const socialEnvSchema = z.object({
 });
 
 /**
+ * Self-hosted Pokémon Showdown login assertion bridge (docs/showdown/README.md).
+ * Optional when Showdown is not configured on a deployment; `readShowdownAssertionConfig()`
+ * returns null if unset so the route refuses cleanly with 503 `showdown_not_configured`.
+ */
+export const showdownAssertionEnvSchema = z.object({
+  SHOWDOWN_ASSERTION_PRIVATE_KEY: optionalTrimmed(z.string()),
+  SHOWDOWN_ASSERTION_KEY_ID: optionalTrimmed(z.string()),
+  SHOWDOWN_CLIENT_ORIGIN: optionalTrimmed(z.string()),
+  SHOWDOWN_SERVER_HOST: optionalTrimmed(z.string()),
+});
+
+/** Bearer secret authenticating server-to-server staff/format sync reads from the Showdown VPS. */
+export const showdownSyncEnvSchema = z.object({
+  SHOWDOWN_SYNC_SECRET: optionalTrimmed(z.string()),
+});
+
+/** HMAC-SHA256 shared secret authenticating battle-result webhooks from the Showdown VPS. */
+export const showdownWebhookEnvSchema = z.object({
+  SHOWDOWN_WEBHOOK_SECRET: optionalTrimmed(z.string()),
+});
+
+/**
  * The optional variables whose INVALID value must stop the server at boot
  * (lead ruling round 5): `src/instrumentation.ts` runs `assertBootEnv()` when
  * a Node.js server instance starts, so a bad value fails the deployment once,
