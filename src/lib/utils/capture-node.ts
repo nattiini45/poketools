@@ -19,10 +19,11 @@ export async function captureNodeAsDataUrl(
   const padding = options?.padding ?? 24;
 
   // Wrap node with padded container for rounded corners / shadow visibility
+  const width = node.getBoundingClientRect().width;
   const parent = node.parentNode!;
   const next = node.nextSibling;
   const wrapper = document.createElement('div');
-  wrapper.style.cssText = `padding:${padding}px;display:inline-block;`;
+  wrapper.style.cssText = `padding:${padding}px;display:inline-block;box-sizing:content-box;width:${width}px;`;
   parent.insertBefore(wrapper, next);
   wrapper.appendChild(node);
 
