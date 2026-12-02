@@ -2129,7 +2129,7 @@ describe('rules panel', () => {
       clauses: ['Species Clause', 'Sleep Clause Mod'],
       bans: { pokemon: ['Koraidon'], moves: [], items: [], abilities: [] },
     });
-    const rendered = renderHub({ panel: { tab: 'rules', ruleset } });
+    const rendered = renderHub({ panel: { tab: 'rules', ruleset, formatRules: null } });
     const text = squash(rendered.panel);
     expect(findAll(rendered.panel, tag('h4')).map(squash)).toContain('Ruleset · Spring OU Rules');
     expect(text).toContain(getFormatName('gen9ou'));
@@ -2145,12 +2145,12 @@ describe('rules panel', () => {
       bans: { pokemon: ['Koraidon'], moves: ['Baton Pass'], items: [], abilities: [] },
       custom_rules_string: 'No legendaries.',
     });
-    expectNoSection(renderHub({ panel: { tab: 'rules', ruleset } }));
+    expectNoSection(renderHub({ panel: { tab: 'rules', ruleset, formatRules: null } }));
   });
 
   it('prints custom rules on the themed surface, wrapping and keeping line breaks', () => {
     const custom = 'No legendaries.\nItem clause: one of each.';
-    const rendered = renderHub({ panel: { tab: 'rules', ruleset: makeRuleset({ custom_rules_string: custom, formatRules: null }) } });
+    const rendered = renderHub({ panel: { tab: 'rules', ruleset: makeRuleset({ custom_rules_string: custom }), formatRules: null } });
     const pre = findOne(rendered.panel, tag('pre'), 'custom rules');
     const classes = classList(pre);
     expect(classes).toEqual(
@@ -2170,7 +2170,7 @@ describe('rules panel', () => {
       additions: { pokemon: ['Pikachu'] },
       min_shared_type_pct: 50,
     });
-    const rendered = renderHub({ panel: { tab: 'rules', ruleset } });
+    const rendered = renderHub({ panel: { tab: 'rules', ruleset, formatRules: null } });
     const chip = (text: string) =>
       findOne(rendered.panel, (el) => el.tag === 'span' && squash(el).startsWith(text), `chip ${text}`);
     const expected: [string, string][] = [
@@ -2435,12 +2435,12 @@ describe('German plaza: the shared components the hub embeds', () => {
       bans: { pokemon: ['Koraidon'], moves: ['Baton Pass'], items: ['Choice Band', 'Kings Rock'], abilities: [] },
     });
     const participants = [makeParticipant('p1', { core_types: ['Fire', 'Water', 'Grass'] })];
-    const de = squash(renderHub({ locale: 'de', participants, panel: { tab: 'rules', ruleset } }).panel);
+    const de = squash(renderHub({ locale: 'de', participants, panel: { tab: 'rules', ruleset, formatRules: null } }).panel);
     for (const label of ['Klauseln', 'Gebannte Pokémon (1)', 'Gebannte Attacken (1)', 'Gebannte Items (2)', 'Core-Liga-Typen']) {
       expect(de).toContain(label);
     }
     for (const english of ['Clauses', 'Banned', 'Core Liga assignments']) expect(de).not.toContain(english);
-    const en = squash(renderHub({ participants, panel: { tab: 'rules', ruleset } }).panel);
+    const en = squash(renderHub({ participants, panel: { tab: 'rules', ruleset, formatRules: null } }).panel);
     for (const label of ['Clauses', 'Banned Pokémon (1)', 'Banned Moves (1)', 'Banned Items (2)', 'Core Liga assignments']) {
       expect(en).toContain(label);
     }
