@@ -17,4 +17,8 @@ export default {
   showdown_webhook_stale: 'Showdown webhook timestamp is outside the allowed window.',
   showdown_webhook_payload_too_large: 'Showdown battle log exceeds the maximum allowed size.',
   showdown_webhook_failed: 'Failed to process Showdown battle result',
+  showdown_battle_webhook_invalid: 'Invalid Showdown battle webhook payload.',
+  showdown_battle_not_found: 'Showdown battle record not found.',
+  showdown_battle_invalid_state: 'Showdown battle cannot transition from its current state.',
+  showdown_battle_assign_invalid: 'Invalid match assignment for this Showdown battle.',
 } as const;

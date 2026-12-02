@@ -186,6 +186,9 @@ export default defineDe<typeof en>()({
     agent__draft__write: 'Assistent hat einen Entwurf gespeichert',
     agent__budget__block: 'Assistent durch sein Nutzungslimit gestoppt',
     agent__model__refusal: 'Anfrage des Assistenten vom Modell abgelehnt',
+    showdown__battle_ingest: 'Showdown-Kampfergebnis eingespielt',
+    showdown__battle_retry: 'Showdown-Kampf neu ausgewertet',
+    showdown__battle_assign: 'Showdown-Kampf einem Spiel zugeordnet',
   },
   error: {
     title: 'Fehler im Adminbereich',

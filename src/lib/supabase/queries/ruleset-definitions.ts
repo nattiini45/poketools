@@ -691,7 +691,7 @@ const LIVE_PIN_VERSION_CAP = 200;
  * Used by Showdown format export (`GET /api/showdown/formats`) and battle-result ingest.
  */
 export async function listPinnedLiveRulesetVersions(): Promise<LivePinnedRulesetVersion[]> {
-  const [seasonPins, tournamentPins] = await Promise.all([
+  const [seasonPins, tournamentPins, phasePins] = await Promise.all([
     readBoundedPages<{ id: string; ruleset_id: string | null }>(
       (from, to) =>
         supabase
@@ -716,11 +716,24 @@ export async function listPinnedLiveRulesetVersions(): Promise<LivePinnedRuleset
           .range(from, to),
       { label: 'listPinnedLiveRulesetVersions:tournaments' },
     ),
+    readBoundedPages<{ id: string; ruleset_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from('league_phases')
+          .select('id, ruleset_id')
+          .neq('status', 'completed')
+          .eq('archived', false)
+          .eq('legacy', false)
+          .not('ruleset_id', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { label: 'listPinnedLiveRulesetVersions:league_phases' },
+    ),
   ]);
 
   const versionIds = [
     ...new Set(
-      [...seasonPins.rows, ...tournamentPins.rows]
+      [...seasonPins.rows, ...tournamentPins.rows, ...phasePins.rows]
         .map((row) => row.ruleset_id)
         .filter((id): id is string => typeof id === 'string' && isKnownIdShape(id)),
     ),
