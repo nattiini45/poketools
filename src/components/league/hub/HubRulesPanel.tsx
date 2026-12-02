@@ -3,16 +3,17 @@ import CoreLigaParticipants from '@/components/league/CoreLigaParticipants';
 import { HUB_INSET as PANEL_INSET, HUB_SUBHEADING } from './hub-style';
 import type { LeagueHubCopy } from '@/lib/league-hub/copy';
 import type { CoreTriple } from '@/types/season';
+import type { ReactNode } from 'react';
 import type { Ruleset } from '@/types/ruleset';
-import { HubLink, HubNotice } from './HubBits';
+import { HubNotice } from './HubBits';
 
 interface HubRulesPanelProps {
   description: string | null;
   ruleset: Ruleset | null;
   /** Core Liga assignments; only formats with type cores pass them. */
   coreParticipants?: { id: string; name: string; coreTypes: CoreTriple | null }[];
-  /** Anchor of the world's format-rules plaque, for formats that have one. */
-  formatRulesHref?: string;
+  /** The format's own rulebook (Evolution Point Buy), rendered under the ruleset. */
+  formatRulebook?: ReactNode;
   copy: LeagueHubCopy;
   /** The ruleset detail's words in another language; absent keeps its English. */
   rulesetLabels?: RulesetDetailLabels;
@@ -26,7 +27,7 @@ export default function HubRulesPanel({
   description,
   ruleset,
   coreParticipants,
-  formatRulesHref,
+  formatRulebook,
   copy,
   rulesetLabels,
 }: HubRulesPanelProps) {
@@ -46,7 +47,6 @@ export default function HubRulesPanel({
             {copy.ruleset}
             {ruleset ? ` · ${ruleset.name}` : ''}
           </h4>
-          {formatRulesHref && <HubLink href={formatRulesHref}>{copy.formatRulesLink}</HubLink>}
         </div>
         {ruleset ? (
           <RulesetDetail ruleset={ruleset} blockTag="div" labels={rulesetLabels} />
@@ -54,6 +54,12 @@ export default function HubRulesPanel({
           <HubNotice>{copy.noRuleset}</HubNotice>
         )}
       </div>
+      {formatRulebook && (
+        <div className="space-y-2" data-hub-format-rules="">
+          <h4 className={HUB_SUBHEADING}>{copy.formatRulesLink}</h4>
+          {formatRulebook}
+        </div>
+      )}
       {coreParticipants && <CoreLigaParticipants participants={coreParticipants} heading={copy.coreLiga} />}
     </div>
   );

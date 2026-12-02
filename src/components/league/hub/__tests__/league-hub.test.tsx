@@ -543,7 +543,7 @@ describe('LeagueHub root', () => {
     'carries the league-hub class and data-league-hub=%s for the active tab',
     (active) => {
       const panel: LeagueHubPanelData =
-        active === 'standings' ? STANDINGS_PANEL : { tab: 'rules', ruleset: null };
+        active === 'standings' ? STANDINGS_PANEL : { tab: 'rules', ruleset: null, formatRules: null };
       const { hub } = renderHub({ panel });
       expect(hub.tag).toBe('div');
       expect(classList(hub)).toContain('league-hub');
@@ -756,7 +756,7 @@ describe('LeagueHub tab bar', () => {
   it('draws the focus ring inset on every tab link (the scrolling tab strip clips an outset ring)', () => {
     const tabs = availableLeagueHubTabs(ALL_STAGES, { reports: true });
     for (const active of ['standings', 'rules'] as const) {
-      const panel: LeagueHubPanelData = active === 'standings' ? STANDINGS_PANEL : { tab: 'rules', ruleset: null };
+      const panel: LeagueHubPanelData = active === 'standings' ? STANDINGS_PANEL : { tab: 'rules', ruleset: null, formatRules: null };
       const { hub } = renderHub({ stages: ALL_STAGES, tabs, panel });
       const links = tabLinks(hub);
       expect(links).toHaveLength(tabs.length);
@@ -2102,7 +2102,7 @@ describe('rules panel', () => {
   it('shows the league description when it has text', () => {
     const rendered = renderHub({
       league: makeLeague({ description: 'Weekly games, Sunday deadline.' }),
-      panel: { tab: 'rules', ruleset: null },
+      panel: { tab: 'rules', ruleset: null, formatRules: null },
     });
     const text = squash(rendered.panel);
     expect(text).toContain('About this league');
@@ -2110,17 +2110,17 @@ describe('rules panel', () => {
   });
 
   it('hides the description block when the description is blank', () => {
-    const rendered = renderHub({ league: makeLeague({ description: '   ' }), panel: { tab: 'rules', ruleset: null } });
+    const rendered = renderHub({ league: makeLeague({ description: '   ' }), panel: { tab: 'rules', ruleset: null, formatRules: null } });
     expect(squash(rendered.panel)).not.toContain('About this league');
   });
 
   it('says "No ruleset assigned." without a ruleset', () => {
-    const rendered = renderHub({ panel: { tab: 'rules', ruleset: null } });
+    const rendered = renderHub({ panel: { tab: 'rules', ruleset: null, formatRules: null } });
     const text = squash(rendered.panel);
     expect(text).toContain('Ruleset');
     expect(text).toContain('No ruleset assigned.');
     expectNoSection(rendered);
-    const de = renderHub({ locale: 'de', panel: { tab: 'rules', ruleset: null } });
+    const de = renderHub({ locale: 'de', panel: { tab: 'rules', ruleset: null, formatRules: null } });
     expect(squash(de.panel)).toContain('Kein Regelwerk zugewiesen.');
   });
 
@@ -2150,7 +2150,7 @@ describe('rules panel', () => {
 
   it('prints custom rules on the themed surface, wrapping and keeping line breaks', () => {
     const custom = 'No legendaries.\nItem clause: one of each.';
-    const rendered = renderHub({ panel: { tab: 'rules', ruleset: makeRuleset({ custom_rules_string: custom }) } });
+    const rendered = renderHub({ panel: { tab: 'rules', ruleset: makeRuleset({ custom_rules_string: custom, formatRules: null }) } });
     const pre = findOne(rendered.panel, tag('pre'), 'custom rules');
     const classes = classList(pre);
     expect(classes).toEqual(
@@ -2193,7 +2193,7 @@ describe('rules panel', () => {
 
   it('shows the Core Liga block for a type-core format when participants have cores', () => {
     const participants = [makeParticipant('p1', { core_types: CORES }), makeParticipant('p2')];
-    const rendered = renderHub({ participants, panel: { tab: 'rules', ruleset: null } });
+    const rendered = renderHub({ participants, panel: { tab: 'rules', ruleset: null, formatRules: null } });
     const text = squash(rendered.panel);
     expect(text).toContain('Core Liga assignments');
     expect(text).toContain('Ash');
@@ -2201,7 +2201,7 @@ describe('rules panel', () => {
   });
 
   it('hides the Core Liga block when no participant has a core', () => {
-    const rendered = renderHub({ panel: { tab: 'rules', ruleset: null } });
+    const rendered = renderHub({ panel: { tab: 'rules', ruleset: null, formatRules: null } });
     expect(squash(rendered.panel)).not.toContain('Core Liga');
   });
 
@@ -2210,22 +2210,23 @@ describe('rules panel', () => {
     const rendered = renderHub({
       participants,
       league: makeLeague({ format_type: 'evolution_point_buy' }),
-      panel: { tab: 'rules', ruleset: null },
+      panel: { tab: 'rules', ruleset: null, formatRules: null },
     });
     expect(squash(rendered.panel)).not.toContain('Core Liga');
   });
 
-  it('links the format rules plaque only for EPB', () => {
+  it('renders the format rulebook in the tab only for EPB, with no #rules link', () => {
     const epb = renderHub({
       locale: 'de',
       league: makeLeague({ format_type: 'evolution_point_buy' }),
-      panel: { tab: 'rules', ruleset: null },
+      panel: { tab: 'rules', ruleset: null, formatRules: null },
     });
-    const link = findOne(epb.panel, (el) => el.tag === 'a' && el.attrs.href === '#rules', 'format rules link');
-    expect(squash(link)).toBe('Formatregeln');
+    const block = findOne(epb.panel, (el) => 'data-hub-format-rules' in el.attrs, 'format rules block');
+    expect(squash(block)).toContain('Formatregeln');
+    expect(findAll(epb.panel, (el) => el.tag === 'a' && el.attrs.href === '#rules')).toHaveLength(0);
     for (const format of ['singles', 'doubles', 'draft'] as const) {
-      const other = renderHub({ league: makeLeague({ format_type: format }), panel: { tab: 'rules', ruleset: null } });
-      expect(findAll(other.panel, (el) => el.tag === 'a' && el.attrs.href === '#rules')).toHaveLength(0);
+      const other = renderHub({ league: makeLeague({ format_type: format }), panel: { tab: 'rules', ruleset: null, formatRules: null } });
+      expect(findAll(other.panel, (el) => 'data-hub-format-rules' in el.attrs)).toHaveLength(0);
       expect(squash(other.panel)).not.toContain('Format rules');
     }
   });
@@ -2286,7 +2287,7 @@ describe('hub markup inside the world', () => {
     { tab: 'playoffs', stages: [] },
     { tab: 'phases', phases: [] },
     { tab: 'insights', usageRows: [], killRanking: [], isDoubles: true },
-    { tab: 'rules', ruleset: null },
+    { tab: 'rules', ruleset: null, formatRules: null },
     { tab: 'reports', reports: [] },
   ];
 

@@ -84,6 +84,24 @@ export default function RulesSection({
     );
   }
 
+  return (
+    <SectionShell id="rules" heading={createTranslator(worldEvoligaMessages, locale)('rules.heading')}>
+      <EpbRulebook formatRules={formatRules} rulesetName={rulesetName} locale={locale} dataLocale={dataLocale} />
+    </SectionShell>
+  );
+}
+
+/**
+ * The Evolution Point Buy rulebook body: draft budget, tokens, evolution and
+ * tera, redraft, tiebreakers and bans, from the league's format rules (the
+ * pack defaults when unset). Rendered by `#rules` and by the league hub's Rules tab.
+ */
+export function EpbRulebook({
+  formatRules,
+  rulesetName,
+  locale,
+  dataLocale = locale,
+}: Pick<RulesSectionProps, 'formatRules' | 'rulesetName' | 'locale' | 'dataLocale'>) {
   const t = createTranslator(worldEvoligaMessages, locale);
   const glossary = createTranslator(glossaryMessages, locale);
   const enums = createTranslator(enumMessages, locale);
@@ -103,7 +121,7 @@ export default function RulesSection({
   const nameList = (names: readonly string[]) => (names.length > 0 ? names.join(', ') : t('rules.none'));
 
   return (
-    <SectionShell id="rules" heading={t('rules.heading')}>
+    <>
       {!formatRules && (
         <p className="mb-4 rounded-lg border border-arena-border bg-arena-elevated p-3 text-xs text-arena-ink-secondary">
           {t('rules.noFormatRules')}
@@ -189,7 +207,7 @@ export default function RulesSection({
           {rulesetName && <p className="mt-1">{t.rich('rules.underlying', { b: strong, name: rulesetName })}</p>}
         </section>
       </div>
-    </SectionShell>
+    </>
   );
 }
 

@@ -24,6 +24,7 @@ import HubPlayoffsPanel from './HubPlayoffsPanel';
 import HubPhasesPanel from './HubPhasesPanel';
 import HubInsightsPanel from './HubInsightsPanel';
 import HubRulesPanel from './HubRulesPanel';
+import { EpbRulebook } from '@/components/world/evoliga/RulesSection';
 import HubReportsPanel from './HubReportsPanel';
 
 export interface LeagueHubProps {
@@ -82,6 +83,7 @@ function Panel({
   participants,
   copy,
   shared,
+  locale,
 }: {
   panel: LeagueHubPanelData;
   league: SeasonWithDetails;
@@ -90,6 +92,7 @@ function Panel({
   copy: LeagueHubCopy;
   /** German labels for the shared components the panels embed; null in English (their defaults). */
   shared: HubSharedLabels | null;
+  locale: Locale;
 }) {
   switch (panel.tab) {
     case 'standings': {
@@ -214,7 +217,11 @@ function Panel({
                 }))
               : undefined
           }
-          formatRulesHref={isEvolutionPointBuy(league.format_type) ? '#rules' : undefined}
+          formatRulebook={
+            isEvolutionPointBuy(league.format_type) ? (
+              <EpbRulebook formatRules={panel.formatRules} rulesetName={panel.ruleset?.name ?? null} locale={locale} />
+            ) : undefined
+          }
           copy={copy}
           rulesetLabels={shared?.ruleset}
         />
@@ -359,6 +366,7 @@ export default function LeagueHub({
           participants={participants}
           copy={copy}
           shared={hubSharedLabels(locale)}
+          locale={locale}
         />
       </div>
     </div>
