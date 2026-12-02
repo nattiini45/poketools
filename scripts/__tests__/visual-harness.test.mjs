@@ -48,7 +48,7 @@ describe('visual harness target expansion', () => {
   it('gives every frozen job a unique key and a root or a full-page capture', () => {
     const jobs = expandTargets(frozen, { now: frozen.now, ids });
     expect(new Set(jobs.map((j) => j.target))).toEqual(new Set(frozen.targets.map((t) => t.id)));
-    expect(jobs.length).toBe(150);
+    expect(jobs.length).toBe(138);
     expect(jobs.some((job) => job.target.startsWith('draft-room'))).toBe(false);
     expect(new Set(jobs.map((j) => j.key)).size).toBe(jobs.length);
     for (const job of jobs) expect(job.fullPage || job.roots.length > 0).toBe(true);

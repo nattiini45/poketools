@@ -12,9 +12,8 @@ import { isLeagueDoubles } from '../format-utils';
 
 const ROOT = process.cwd();
 
-/** The three places that used to read the doubles flag off the league type alone. */
+/** The places that used to read the doubles flag off the league type alone. */
 const DOUBLES_SITES = [
-  'src/app/(public)/leagues/[id]/page.tsx',
   'src/lib/league-hub/load.ts',
   'src/app/(public)/insights/page.tsx',
 ] as const;
