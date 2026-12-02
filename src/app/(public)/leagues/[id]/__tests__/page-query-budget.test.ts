@@ -117,10 +117,13 @@ function findByName(element: AnyElement, name: string): AnyElement | undefined {
   );
 }
 
-async function renderPage(seasonId: string): Promise<AnyElement> {
+/** The scene's debug override: mounts the route world for an anonymous viewer and reads nothing more. */
+const SCENE = { tier: 'route' };
+
+async function renderPage(seasonId: string, query: Record<string, string> = {}): Promise<AnyElement> {
   return (await LeagueDetailPage({
     params: Promise.resolve({ id: seasonId }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(query),
   })) as AnyElement;
 }
 
@@ -231,7 +234,7 @@ describe('league page — native storage budget', () => {
     fake.current = createFakeSupabase(tables);
     vi.mocked(getSessionPlayer).mockResolvedValue(null);
 
-    const page = await renderPage(seasonId);
+    const page = await renderPage(seasonId, SCENE);
     const data = findByName(page, worldName)?.props.data as WorldRouteData;
     const queries = fake.current.queries.map((q) => q.table);
     expect(queries).toHaveLength(budget);
@@ -256,7 +259,7 @@ describe('league page — native storage budget', () => {
     const tables = nativeTables('frozen_legacy');
     fake.current = createFakeSupabase(tables);
     vi.mocked(getSessionPlayer).mockResolvedValue(null);
-    const load = async () => findByName(await renderPage(SAKURA_SEASON_ID), 'SakuraWorld')?.props.data as WorldRouteData;
+    const load = async () => findByName(await renderPage(SAKURA_SEASON_ID, SCENE), 'SakuraWorld')?.props.data as WorldRouteData;
 
     expect((await load()).fixtures[0]?.match).toHaveProperty('tournament_id');
     tables.phase_storage_state[0].mode = 'frozen_phase';
@@ -271,21 +274,20 @@ describe('league page — native storage budget', () => {
     fake.current = createFakeSupabase(nativeTables('frozen_legacy'));
     vi.mocked(getSessionPlayer).mockResolvedValue(null);
 
-    const page = await renderPage(EPB_SEASON_ID);
+    const page = await renderPage(EPB_SEASON_ID, SCENE);
     expect((findByName(page, 'EvoligaWorld')?.props.data as WorldRouteData).hasDraftPool).toBe(true);
     expect(fake.current.queries).toHaveLength(WORLD_BRANCH_BUDGET);
     expect(fake.current.queries.map((q) => q.table)).toContain('phase_storage_state');
     expect(fake.current.queries.map((q) => q.table)).not.toContain('phase_matches');
   });
 
-  it('the fallback uses native phases, fixtures, groups, reports, and insights', async () => {
+  it('an unregistered world renders the hub from native phases, with the route-world reads only', async () => {
     const actual = await vi.importActual<typeof import('@/lib/worlds/registry')>('@/lib/worlds/registry');
     vi.mocked(resolveViewerWorld).mockImplementationOnce((season, override) => ({
       ...actual.resolveViewerWorld(season, override),
       id: 'unregistered-theme',
     }));
     const tables = nativeTables('phase');
-    const stage = tables.league_phases.find((row) => row.season_id === SAKURA_SEASON_ID)!;
     fake.current = createFakeSupabase({
       ...tables,
       phase_groups: [],
@@ -298,16 +300,14 @@ describe('league page — native storage budget', () => {
     });
     vi.mocked(getSessionPlayer).mockResolvedValue(null);
 
-    const fallback = findByName(await renderPage(SAKURA_SEASON_ID), 'DefaultWorld');
-    expect(fallback?.props).toMatchObject({
-      storage: 'phase',
-      stageGroups: [{ stage: { id: stage.id }, groups: [] }],
-      fixtures: expect.arrayContaining([expect.objectContaining({ match: expect.objectContaining({ phase_id: stage.id }) })]),
-      killRanking: [expect.objectContaining({ pokemon_name: 'Dragonite', kos_dealt: 2 })],
-    });
+    const page = await renderPage(SAKURA_SEASON_ID);
+    expect(findByName(page, 'DefaultWorld')).toBeUndefined();
+    expect(findByName(page, 'SakuraWorld')).toBeUndefined();
+    const top = childrenOf(page).find((child) => 'data-league-top' in child.props)!;
+    expect(findByName(top, 'LeagueHub')?.props).toMatchObject({ storage: 'phase', activeTab: 'standings' });
     const reads = fake.current.queries.map((q) => q.table);
-    expect(reads).toEqual(expect.arrayContaining(['phase_games', 'phase_battle_stats', 'phase_groups', 'phase_reports', 'aggregates']));
-    for (const table of ['tournaments', 'matches', 'battle_stats']) expect(reads).not.toContain(table);
+    expect(reads).toHaveLength(10);
+    for (const table of ['tournaments', 'matches', 'battle_stats', 'aggregates', 'phase_games', 'phase_battle_stats', 'phase_groups', 'phase_reports']) expect(reads).not.toContain(table);
     expect(getTotalGamesInScope).not.toHaveBeenCalled();
   });
 });
@@ -357,7 +357,8 @@ describe('league page — route-world branch query budget', () => {
       'tournaments',
     ]);
     expectNoStatsReads();
-    expect(findByName(page, 'EvoligaWorld')).toBeDefined();
+    // No 3D scene for a signed-out viewer: the hero and the hub are the page.
+    expect(findByName(page, 'EvoligaWorld')).toBeUndefined();
   });
 
   it(`non-EPB (sakura), anonymous: ≤ ${WORLD_BRANCH_BUDGET} queries and no stats-tab reads`, async () => {
@@ -366,7 +367,7 @@ describe('league page — route-world branch query budget', () => {
     expect(fake.current!.queries.length).toBeLessThanOrEqual(WORLD_BRANCH_BUDGET);
     expect(fake.current!.queries).toHaveLength(10);
     expectNoStatsReads();
-    expect(findByName(page, 'SakuraWorld')).toBeDefined();
+    expect(findByName(page, 'SakuraWorld')).toBeUndefined();
   });
 
   it('non-EPB with a Swiss stage: the stored byes cost ONE extra rounds read, within the budget', async () => {
@@ -424,7 +425,7 @@ describe('league page — route-world branch query budget', () => {
 
 describe('league page — the world payload is public-only', () => {
   it.each([EPB_SEASON_ID, SAKURA_SEASON_ID])('season %s: no private player field or value', async (seasonId) => {
-    const page = await renderPage(seasonId);
+    const page = await renderPage(seasonId, SCENE);
     const world = findByName(page, 'EvoligaWorld') ?? findByName(page, 'SakuraWorld');
 
     expect(world).toBeDefined();
@@ -439,13 +440,20 @@ describe('league page — the world payload is public-only', () => {
 });
 
 describe('league page — the 3D world is opt-in (DEFAULT_WORLD_EXPERIENCE)', () => {
-  it.each([EPB_SEASON_ID, SAKURA_SEASON_ID])('season %s, anonymous: the world gets the default off', async (seasonId) => {
+  it.each([EPB_SEASON_ID, SAKURA_SEASON_ID])('season %s, anonymous: no world renders under the hub', async (seasonId) => {
     vi.mocked(getSessionPlayer).mockResolvedValue(null);
     const page = await renderPage(seasonId);
+
+    expect(findByName(page, 'EvoligaWorld') ?? findByName(page, 'SakuraWorld')).toBeUndefined();
+  });
+
+  it.each([EPB_SEASON_ID, SAKURA_SEASON_ID])('season %s, anonymous with ?tier=route: the scene only, default off', async (seasonId) => {
+    vi.mocked(getSessionPlayer).mockResolvedValue(null);
+    const page = await renderPage(seasonId, SCENE);
     const world = findByName(page, 'EvoligaWorld') ?? findByName(page, 'SakuraWorld');
 
-    expect(world).toBeDefined();
     expect(world!.props.worldExperience).toBe('off');
+    expect(world!.props.stationsOnly).toBe(true);
   });
 
   it('signed in: the stored choice is threaded, not the default', async () => {
@@ -453,13 +461,14 @@ describe('league page — the 3D world is opt-in (DEFAULT_WORLD_EXPERIENCE)', ()
     const page = await renderPage(EPB_SEASON_ID);
     const world = findByName(page, 'EvoligaWorld');
 
-    // The fixture row stores 'auto' (world-fixture-db.ts).
+    // The fixture row stores 'auto' (world-fixture-db.ts): the scene mounts, without the old sections.
     expect(world!.props.worldExperience).toBe('auto');
+    expect(world!.props.stationsOnly).toBe(true);
   });
 });
 
-describe('league page — DefaultWorld fallback branch', () => {
-  it('reads the stats tab data, with aggregate counters only', async () => {
+describe('league page — an unregistered world falls back to the hub', () => {
+  it('renders the hero and the hub with the route-world reads, and no stats-tab read', async () => {
     const actual = await vi.importActual<typeof import('@/lib/worlds/registry')>('@/lib/worlds/registry');
     vi.mocked(resolveViewerWorld).mockImplementationOnce((season, override) => ({
       ...actual.resolveViewerWorld(season, override),
@@ -468,21 +477,11 @@ describe('league page — DefaultWorld fallback branch', () => {
 
     const page = await renderPage(EPB_SEASON_ID);
 
-    const fallback = findByName(page, 'DefaultWorld');
-    expect(fallback).toBeDefined();
-    expect(getAggregatesSummary).toHaveBeenCalledWith('league', EPB_SEASON_ID);
-    expect(getAggregates).not.toHaveBeenCalled();
-    expect(getBattleStatsForSeason).toHaveBeenCalledWith(EPB_SEASON_ID);
-    expect(getTotalGamesInScope).toHaveBeenCalledWith('league', EPB_SEASON_ID);
-
-    const aggregateRead = fake.current!.queries.find((q) => q.table === 'aggregates')!;
-    expect(aggregateRead.select).not.toContain('move_counts');
-    const usageRows = fallback!.props.usageRows as { pokemon_name: string; usage_percent: number }[];
-    expect(usageRows).toEqual([expect.objectContaining({ pokemon_name: 'Charizard', usage_percent: (4 / 7) * 100 })]);
-    // The schedule reuses the stages and participants the page already read.
-    expect(fake.current!.queries.filter((q) => q.table === 'season_participants')).toHaveLength(1);
-    expect(fake.current!.queries.filter((q) => q.table === 'matches')).toHaveLength(1);
-    expectNoPrivatePlayerData(fallback!.props.typeCoreParticipants ?? []);
+    expect(findByName(page, 'DefaultWorld')).toBeUndefined();
+    const top = childrenOf(page).find((child) => 'data-league-top' in child.props)!;
+    expect(findByName(top, 'LeagueHub')).toBeDefined();
+    expect(fake.current!.queries.length).toBeLessThanOrEqual(WORLD_BRANCH_BUDGET);
+    expectNoStatsReads();
   });
 });
 
@@ -515,8 +514,8 @@ describe('league page — public read cache (D36 fix 5)', () => {
   });
 
   it('the warm world payload is still public-only', async () => {
-    await renderPage(EPB_SEASON_ID);
-    const page = await renderPage(EPB_SEASON_ID);
+    await renderPage(EPB_SEASON_ID, SCENE);
+    const page = await renderPage(EPB_SEASON_ID, SCENE);
 
     const world = findByName(page, 'EvoligaWorld');
     expect(world).toBeDefined();

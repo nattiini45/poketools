@@ -458,18 +458,35 @@ async function renderPage(seasonId: string, query: SearchQuery = {}): Promise<An
   })) as AnyElement;
 }
 
+/** The opt-in 3D scene under the hub; anonymous viewers get none unless `?tier=route` forces it. */
+function sceneOf(page: AnyElement): AnyElement | null {
+  return childrenOf(page).find((child) => WORLD_NAMES.includes(componentName(child) ?? '')) ?? null;
+}
+
 function worldOf(page: AnyElement): AnyElement {
-  const world = childrenOf(page).find((child) => WORLD_NAMES.includes(componentName(child) ?? ''));
+  const world = sceneOf(page);
   if (!world) throw new Error('the page rendered no route world');
+  expect(world.props.stationsOnly).toBe(true);
   return world;
 }
+
+/** The world the page resolved, as the hero themes it. */
+function worldIdOf(page: AnyElement): string {
+  const top = childrenOf(page).find((child) => 'data-league-top' in child.props);
+  const hero = top ? childrenOf(top).find((child) => componentName(child) === 'LeagueHero') : undefined;
+  if (!hero) throw new Error('the page rendered no hero');
+  return hero.props.worldId as string;
+}
+
+/** The scene's debug override: mounts the route world for an anonymous viewer and reads nothing more. */
+const SCENE: SearchQuery = { tier: 'route' };
 
 function hubOf(page: AnyElement): HubElement {
   // The hub sits above the world (redesign B2): the page's top column holds the hero, then the hub.
   const top = childrenOf(page).find((child) => 'data-league-top' in child.props);
   const hub = top ? (childrenOf(top).find((child) => child.type === LeagueHub) as HubElement | undefined) : undefined;
   if (!hub) throw new Error('the page rendered no hub above the world');
-  expect(worldOf(page).props.hub).toBeUndefined();
+  expect(sceneOf(page)?.props.hub).toBeUndefined();
   return hub;
 }
 
@@ -595,7 +612,8 @@ describe('league hub — the default tab keeps the bare league budget', () => {
     expectNoStatsReads();
 
     const hub = hubOf(page);
-    expect(componentName(worldOf(page))).toBe('EvoligaWorld');
+    expect(worldIdOf(page)).toBe('evoliga');
+    expect(sceneOf(page)).toBeNull();
     expect(hub.props.activeTab).toBe('standings');
     expect(hub.props.tabs).toEqual(EPB_TABS);
     // The hub follows the viewer, not the world: no language cookie = English, even on the plaza.
@@ -603,7 +621,7 @@ describe('league hub — the default tab keeps the bare league budget', () => {
   });
 
   it('EPB: the added elimination stage costs the default render nothing (one stages read, one batched matches read)', async () => {
-    const page = await renderPage(EPB_SEASON_ID);
+    const page = await renderPage(EPB_SEASON_ID, SCENE);
 
     const stageReads = fake.current!.queries.filter((q) => q.table === 'tournaments');
     const matchReads = fake.current!.queries.filter((q) => q.table === 'matches');
@@ -621,8 +639,8 @@ describe('league hub — the default tab keeps the bare league budget', () => {
     [EPB_SEASON_ID, true],
     [SAKURA_SEASON_ID, false],
   ])('season %s: ?tab=standings issues exactly the reads of the bare URL', async (seasonId, epb) => {
-    const bare = await coldRender(seasonId);
-    const standings = await coldRender(seasonId, { tab: 'standings' });
+    const bare = await coldRender(seasonId, SCENE);
+    const standings = await coldRender(seasonId, { ...SCENE, tab: 'standings' });
 
     expect(readShapes(standings.queries)).toEqual(readShapes(bare.queries));
     expect(standings.queries.length).toBeLessThanOrEqual(WORLD_BRANCH_BUDGET);
@@ -647,15 +665,15 @@ describe('league hub — the default tab keeps the bare league budget', () => {
     expect(fake.current!.queries).toHaveLength(11);
     expect(tablesRead().filter((table) => table === 'rounds')).toHaveLength(1);
     expectNoStatsReads();
-    expect(componentName(worldOf(page))).toBe('SakuraWorld');
+    expect(worldIdOf(page)).toBe('sakura');
     const hub = hubOf(page);
     expect(hub.props.tabs).toEqual(SAKURA_TABS);
     expect(hub.props.locale).toBe('en');
   });
 
   it.each([
-    [EPB_SEASON_ID, 'EvoligaWorld'],
-    [SAKURA_SEASON_ID, 'SakuraWorld'],
+    [EPB_SEASON_ID, 'evoliga'],
+    [SAKURA_SEASON_ID, 'sakura'],
   ])(
     'season %s: a German viewer (plc_locale=de) gets a German hub in any world, for the same reads',
     async (seasonId, worldName) => {
@@ -665,7 +683,7 @@ describe('league hub — the default tab keeps the bare league budget', () => {
 
       expect(readShapes(german.queries)).toEqual(readShapes(english.queries));
       expect(german.queries.length).toBeLessThanOrEqual(WORLD_BRANCH_BUDGET);
-      expect(componentName(worldOf(german.page))).toBe(worldName);
+      expect(worldIdOf(german.page)).toBe(worldName);
       expect(hubOf(english.page).props.locale).toBe('en');
       expect(hubOf(german.page).props.locale).toBe('de');
     },
@@ -1095,7 +1113,7 @@ describe('league hub — tab links keep ?world= and every other param', () => {
     const query: SearchQuery = { world: 'mountain', tab: 'playoffs', focus: 'm8', debug: ['a', 'b'] };
     const page = await renderPage(EPB_SEASON_ID, query);
 
-    expect(componentName(worldOf(page))).toBe('MountainWorld');
+    expect(worldIdOf(page)).toBe('mountain');
     const hub = hubOf(page);
     expect(hub.props.query).toEqual(query);
     expect(hub.props.activeTab).toBe('playoffs');
@@ -1183,7 +1201,7 @@ describe('league hub — the hub props are public-only', () => {
       expect(Object.keys(participant).sort()).toEqual(['avatar_url', 'core_types', 'gym_type', 'id', 'name']);
     }
     expectNoPrivatePlayerData(hub.props);
-    expectNoPrivatePlayerData(worldOf(page).props);
+    expect(sceneOf(page)).toBeNull();
     // The cached entries behind the panel hold public shapes only, too.
     for (const entry of fakeNextCache.entries.values()) expectNoPrivatePlayerData(JSON.parse(entry.body));
   });

@@ -15,6 +15,7 @@ import type { PublicSeasonParticipant, PublicTournamentParticipant } from '@/lib
 import { worldStandingsContext, type WorldRouteData } from '@/lib/worlds/route-data';
 import type { KillRankingRow, PokemonUsageRow } from '@/types/game';
 import type { PublicCompetitionMatch } from '@/lib/match/public-match';
+import type { FormatRules } from '@/types/format-rules';
 import type { Ruleset } from '@/types/ruleset';
 import type { SeasonWithDetails } from '@/types/season';
 import type { TournamentReport } from '@/types/tournament-report';
@@ -109,7 +110,7 @@ export type LeagueHubPanelData =
   | { tab: 'playoffs'; stages: HubBracketStage[] }
   | { tab: 'phases'; phases: HubPhase[] }
   | { tab: 'insights'; usageRows: PokemonUsageRow[]; killRanking: KillRankingRow[]; isDoubles: boolean }
-  | { tab: 'rules'; ruleset: Ruleset | null }
+  | { tab: 'rules'; ruleset: Ruleset | null; formatRules: FormatRules | null }
   | { tab: 'reports'; reports: HubStageReports[] }
   /** The selected tab's reads failed (logged); the hub shows a notice in its place. */
   | { tab: 'unavailable'; requested: LeagueHubTab };
@@ -376,9 +377,13 @@ export async function loadLeagueHubPanel(
       // The season's ruleset, else the first phase's (the world's rulesetName
       // follows the same fallback). Read live: ruleset edits expire no tag.
       const rulesetId = league.ruleset_id ?? stages[0]?.ruleset_id ?? null;
-      const ruleset = rulesetId ? await tabRead(tab, getRulesetById(rulesetId)) : null;
+      // The format rules come from the world payload the page already reads (no extra query).
+      const [ruleset, data] = await Promise.all([
+        rulesetId ? tabRead(tab, getRulesetById(rulesetId)) : null,
+        ctx.routeData,
+      ]);
       if (ruleset === READ_FAILED) return unavailable;
-      return { tab, ruleset };
+      return { tab, ruleset, formatRules: data?.formatRules ?? null };
     }
 
     case 'reports': {

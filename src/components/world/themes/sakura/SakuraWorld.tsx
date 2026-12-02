@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import WorldShell from '@/components/world/WorldShell';
 import WorldNav from '@/components/world/WorldNav';
+import WorldStations from '@/components/world/WorldStations';
 import RouteDataProvider from '@/components/world/route/RouteDataProvider';
 import RouteDebugOverlay from '@/components/world/route/RouteDebugOverlay';
 import FocusUrlSync from '@/components/world/route/focus/FocusUrlSync';
@@ -38,12 +39,15 @@ export default async function SakuraWorld({
   data,
   worldExperience,
   hub,
+  stationsOnly = false,
 }: {
   world: SeasonWorld;
   data: WorldRouteData;
   worldExperience?: WorldExperience;
   /** The league hub (built by the league page), rendered inside #pulse under the masthead. */
   hub?: ReactNode;
+  /** League pages: empty scroll stations for the 3D scene instead of the painted sections and the lite tab strip. */
+  stationsOnly?: boolean;
 }) {
   const view = toSakuraRouteData(data);
   if (!view) return null;
@@ -58,18 +62,24 @@ export default async function SakuraWorld({
         <SakuraRouteWorld />
       </RouteDataProvider>
       <HideHtmlOnRoute />
-      <WorldNav sections={world.sections} label={t('nav.sakura.label')} brand={t('nav.sakura.brand')} />
-      <PulseSection data={view} locale={locale}>
-        {hub}
-      </PulseSection>
-      {world.sections.some(({ id }) => id === 'roster') && (
-        <RosterSection data={view} locale={locale} dataLocale={dataLocale} />
+      <WorldNav sections={world.sections} label={t('nav.sakura.label')} brand={t('nav.sakura.brand')} routeOnly={stationsOnly} />
+      {stationsOnly ? (
+        <WorldStations sections={world.sections} />
+      ) : (
+        <>
+          <PulseSection data={view} locale={locale}>
+            {hub}
+          </PulseSection>
+          {world.sections.some(({ id }) => id === 'roster') && (
+            <RosterSection data={view} locale={locale} dataLocale={dataLocale} />
+          )}
+          {world.sections.some(({ id }) => id === 'teams') && (
+            <TeamsSection data={view} locale={locale} dataLocale={dataLocale} />
+          )}
+          <ScheduleSection data={view} locale={locale} />
+          <RulesSection data={view} locale={locale} />
+        </>
       )}
-      {world.sections.some(({ id }) => id === 'teams') && (
-        <TeamsSection data={view} locale={locale} dataLocale={dataLocale} />
-      )}
-      <ScheduleSection data={view} locale={locale} />
-      <RulesSection data={view} locale={locale} />
       {world.routeThemeId && !world.liteOnly && <ThemeOverlays
         data={view}
         locale={locale}

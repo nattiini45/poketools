@@ -24,6 +24,8 @@ interface WorldNavProps {
    * a floating pill would hover over readable content.
    */
   variant?: 'auto' | 'lite';
+  /** Render only the route-tier HUD (league pages); nothing on the lite tier. */
+  routeOnly?: boolean;
 }
 
 /**
@@ -58,7 +60,7 @@ function navHighlightIndex(
  * (C-031); the nav landmark keeps its 56 px band (the capture harness stamps
  * it). Lite: the arena sticky bar.
  */
-export default function WorldNav({ sections, label, brand, variant = 'auto' }: WorldNavProps) {
+export default function WorldNav({ sections, label, brand, variant = 'auto', routeOnly = false }: WorldNavProps) {
   const { conductor, tier } = useWorldState();
   // The world follows the viewer (i18n D11): chrome and registry labels in the UI language.
   const t = useT(worldClientMessages);
@@ -124,7 +126,7 @@ export default function WorldNav({ sections, label, brand, variant = 'auto' }: W
     };
   }, [route, activeChip, reduced]);
 
-  if (sections.length === 0) return null;
+  if (sections.length === 0 || (routeOnly && !route)) return null;
 
   const highlightIndex = route
     ? routeStation

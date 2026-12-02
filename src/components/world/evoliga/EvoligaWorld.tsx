@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import WorldShell from '@/components/world/WorldShell';
 import WorldNav from '@/components/world/WorldNav';
+import WorldStations from '@/components/world/WorldStations';
 import RouteDataProvider from '@/components/world/route/RouteDataProvider';
 import RouteDebugOverlay from '@/components/world/route/RouteDebugOverlay';
 import FocusUrlSync from '@/components/world/route/focus/FocusUrlSync';
@@ -41,12 +42,15 @@ export default async function EvoligaWorld({
   data,
   worldExperience,
   hub,
+  stationsOnly = false,
 }: {
   world: SeasonWorld;
   data: WorldRouteData;
   worldExperience?: WorldExperience;
   /** The league hub (built by the league page), rendered inside #pulse under the pulse panels. */
   hub?: ReactNode;
+  /** League pages: empty scroll stations for the 3D scene instead of the painted sections and the lite tab strip. */
+  stationsOnly?: boolean;
 }) {
   // The evoliga world is season-scoped: a payload without a league row has
   // no rendering here, and the page decides what a standalone tournament
@@ -77,34 +81,40 @@ export default async function EvoligaWorld({
         <EvoligaRouteWorld />
       </RouteDataProvider>
       <HideHtmlOnRoute />
-      <WorldNav sections={world.sections} label={nav('nav.evoligaSections')} brand="EvoLiga" />
-      <PulseSection
-        league={league}
-        stages={stages}
-        standings={standings}
-        fixtures={fixtures}
-        hasDraftPool={hasDraftPool}
-        locale={locale}
-      >
-        {hub}
-      </PulseSection>
-      {world.sections.some(({ id }) => id === 'roster') && (
-        <RosterSection entries={entries} hasListBound={league.point_buy_list_id !== null} locale={locale} />
+      <WorldNav sections={world.sections} label={nav('nav.evoligaSections')} brand="EvoLiga" routeOnly={stationsOnly} />
+      {stationsOnly ? (
+        <WorldStations sections={world.sections} />
+      ) : (
+        <>
+          <PulseSection
+            league={league}
+            stages={stages}
+            standings={standings}
+            fixtures={fixtures}
+            hasDraftPool={hasDraftPool}
+            locale={locale}
+          >
+            {hub}
+          </PulseSection>
+          {world.sections.some(({ id }) => id === 'roster') && (
+            <RosterSection entries={entries} hasListBound={league.point_buy_list_id !== null} locale={locale} />
+          )}
+          {world.sections.some(({ id }) => id === 'teams') && (
+            <TeamsSection participants={participants} trackers={trackers} entries={entries} locale={locale} dataLocale={dataLocale} />
+          )}
+          <ScheduleSection stages={stages} fixtures={fixtures} standings={standings} locale={locale} />
+          {/* The contract's rulesetName: the season's, else the first stage's.
+              The league's format (not the row) picks the body. */}
+          <RulesSection
+            formatRules={formatRules}
+            rulesetName={data.rulesetName}
+            context={rulesCopyContext({ league, stages })}
+            leagueId={league.id}
+            locale={locale}
+            dataLocale={dataLocale}
+          />
+        </>
       )}
-      {world.sections.some(({ id }) => id === 'teams') && (
-        <TeamsSection participants={participants} trackers={trackers} entries={entries} locale={locale} dataLocale={dataLocale} />
-      )}
-      <ScheduleSection stages={stages} fixtures={fixtures} standings={standings} locale={locale} />
-      {/* The contract's rulesetName: the season's, else the first stage's.
-          The league's format (not the row) picks the body. */}
-      <RulesSection
-        formatRules={formatRules}
-        rulesetName={data.rulesetName}
-        context={rulesCopyContext({ league, stages })}
-        leagueId={league.id}
-        locale={locale}
-        dataLocale={dataLocale}
-      />
       {world.routeThemeId && !world.liteOnly && <EvoligaOverlays
         league={league}
         stages={stages}

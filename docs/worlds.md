@@ -29,15 +29,14 @@ Four 3D route-themed worlds are registered:
   through an explicit admin pin or a viewer override.
 - **`clouds`** — the sky-island chain; matches NO format, pin/override only.
 
-The public page of a `custom` league uses the selected theme's DOM sections for Pulse, Schedule and Rules. It omits the classic roster and Teams anchors and keeps the fixed-station 3D scene off.
+**League pages (`/leagues/[id]`).** The page is the league hero and the league hub, in every world and format. The worlds' painted DOM sections (Pulse, Roster, Teams, Schedule, Rules) and their lite tab strip no longer render there: they duplicated the hub. A route world mounts below the hub only as the opt-in 3D scene, for a viewer whose `players.world_experience` is not `off` (or under the `?tier=route` / `?routeDebug=1` override), with the roots' `stationsOnly` prop: empty `<section>` stations (`WorldStations`) that the scroll conductor measures, the scene's overlays, and the route-tier HUD nav, which carries the world switcher (`WorldNav`'s `routeOnly`; it renders nothing on the lite tier). Signed-out visitors get no world. `/route-preview` and the tournament pages still render the full sections. A `custom` league keeps the fixed-station 3D scene off, so its page has no world.
 
 A DOM-only **`default`** world (anchored sections `#pulse #phases #reports
 #stats #rules`, no route theme) remains as the fallback for a league pinned to
 an unregistered theme id. It is deliberately **not exported**;
-`getDefaultWorld()` returns the sakura world. The classic DOM tabbed league
-page no longer exists — non-EPB leagues render the sakura park, and the
-DOM-only fallback renders `DefaultWorld`
-(`src/components/world/default/DefaultWorld.tsx`, anchored sections, not tabs).
+`getDefaultWorld()` returns the sakura world. On a league page that fallback
+renders the hero and the hub like every other world; `DefaultWorld`
+(`src/components/world/default/DefaultWorld.tsx`) is used by tournament pages only.
 
 **EvoLiga `#roster` price groups.** The point-buy list on the EvoLiga roster
 section is filtered by price group: `PriceGroupBar`
@@ -49,10 +48,10 @@ the filter, a group without lines is disabled unless it is the selected one, and
 the selected pill keeps an ink ring so the state never rides on colour alone. The
 filter composes with the search and the sort (`filterAndSortRosterEntries`).
 
-**League hub.** The world keeps its anchored sections; the league overview
-(standings, matches, group tables, playoff brackets, phases, insights, rules,
-and Kale reports behind `ENABLE_KALE_CABBAGE`) is a tabbed panel INSIDE
-`#pulse`, under the masthead. The four route-world roots (`EvoligaWorld`,
+**League hub.** The league overview (standings, matches, group tables,
+playoff brackets, phases, insights, rules, and Kale reports behind
+`ENABLE_KALE_CABBAGE`) renders above the world, under the hero (see "League
+pages" above). The `hub` slot described next is legacy: no page passes it. The four route-world roots (`EvoligaWorld`,
 `SakuraWorld`, `MountainWorld`, `CloudsWorld`) take an optional `hub?: ReactNode`
 prop and pass it as `children` to their `PulseSection` (the sakura, mountain
 and clouds wrappers forward it to the shared

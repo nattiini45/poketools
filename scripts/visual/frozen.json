@@ -102,48 +102,6 @@
       "settleMs": 1500
     },
     {
-      "id": "league-world-sakura",
-      "url": "/leagues/{leagueSakura}?tier=lite",
-      "needs": [
-        "leagueSakura"
-      ],
-      "viewports": [
-        "desktop",
-        "mobile"
-      ],
-      "roots": [
-        "[data-world]"
-      ]
-    },
-    {
-      "id": "league-world-mountain",
-      "url": "/leagues/{leagueMountain}?tier=lite",
-      "needs": [
-        "leagueMountain"
-      ],
-      "viewports": [
-        "desktop",
-        "mobile"
-      ],
-      "roots": [
-        "[data-world]"
-      ]
-    },
-    {
-      "id": "league-world-clouds",
-      "url": "/leagues/{leagueClouds}?tier=lite",
-      "needs": [
-        "leagueClouds"
-      ],
-      "viewports": [
-        "desktop",
-        "mobile"
-      ],
-      "roots": [
-        "[data-world]"
-      ]
-    },
-    {
       "id": "broadcast-match-results",
       "url": "/broadcast/match/{matchCompletedBo3}/results?theme={theme}&lang=en",
       "needs": [
