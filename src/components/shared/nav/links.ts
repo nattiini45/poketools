@@ -56,7 +56,7 @@ export function showdownNavLink(
 ): SiteNavLink | null {
   const url = getShowdownPublicUrl(enabled, rawUrl);
   if (!url) return null;
-  return { href: url, labelKey: 'showdown', icon: 'vs-seeker', external: true };
+  return { href: '/showdown', labelKey: 'showdown', icon: 'vs-seeker' };
 }
 
 /** The pack's History page gets its approved icon; any other extension page the map. */

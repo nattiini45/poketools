@@ -39,6 +39,35 @@ export const PROXY_SKIPPED_SOURCES = [
 ];
 
 const NONCE_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
+const ORIGIN_PATTERN = /^https?:\/\/[A-Za-z0-9.:\-[\]]+$/;
+
+/**
+ * Resolve the self-hosted Showdown origin for CSP `frame-src` when both `NEXT_PUBLIC_ENABLE_SHOWDOWN=true`
+ * and a valid `NEXT_PUBLIC_SHOWDOWN_URL` are set. Returns `null` otherwise (so `frame-src` is omitted).
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function showdownFrameOrigin(env = process.env) {
+  if ((env.NEXT_PUBLIC_ENABLE_SHOWDOWN ?? '').trim() !== 'true') return null;
+  const raw = (env.NEXT_PUBLIC_SHOWDOWN_URL ?? '').trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    const isHttps = parsed.protocol === 'https:';
+    const isLocalHttp =
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]');
+    if (!isHttps && !isLocalHttp) return null;
+    if (!ORIGIN_PATTERN.test(parsed.origin)) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {string} origin */
+function assertFrameOrigin(origin) {
+  if (!ORIGIN_PATTERN.test(origin)) throw new Error('CSP frame-src origin is invalid');
+}
 const FALSE_VALUES = new Set(['', '0', 'false', 'off', 'no']);
 
 /** The Vercel preview toolbar script host (`/_next-live/feedback/feedback.js`). */
@@ -89,9 +118,10 @@ const VERCEL_SCRIPTS = 'https://va.vercel-scripts.com';
 /**
  * Every directive except `script-src`. `upgrade-insecure-requests` is only valid in an enforced policy: a browser
  * logs a console error for it in a report-only one.
- * @param {{ dev: boolean, enforced: boolean }} options
+ * @param {{ dev: boolean, enforced: boolean, frameSrc?: string | null }} options
  */
-function commonDirectives({ dev, enforced }) {
+function commonDirectives({ dev, enforced, frameSrc }) {
+  if (frameSrc) assertFrameOrigin(frameSrc);
   return [
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline'",
@@ -99,6 +129,7 @@ function commonDirectives({ dev, enforced }) {
     "font-src 'self'",
     "worker-src 'self' blob:",
     `connect-src 'self' blob: https://cdn.jsdelivr.net https://fonts.gstatic.com https://*.supabase.co wss://*.supabase.co ${VERCEL_SCRIPTS}`,
+    ...(frameSrc ? [`frame-src 'self' ${frameSrc}`] : []),
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -133,16 +164,16 @@ function withScriptSrc(directives, scriptSrc) {
  * reads `default-src`, where the nonce goes. A nonce in `default-src` changes nothing for the directives that fall back
  * to it (`frame-src`, `media-src`, ...): a nonce-source only ever matches scripts and styles, and both have their own
  * directive here.
- * @param {{ dev: boolean, nonce?: string, previewToolbar?: boolean }} options `previewToolbar`: also allow the Vercel
- *   preview toolbar script (`isVercelPreview()`); never set in production.
+ * @param {{ dev: boolean, nonce?: string, previewToolbar?: boolean, frameSrc?: string | null }} options `previewToolbar`: also allow the Vercel
+ *   preview toolbar script (`isVercelPreview()`); never set in production. `frameSrc`: optional Showdown iframe origin.
  */
-export function buildStaticPolicy({ dev, nonce, previewToolbar = false }) {
+export function buildStaticPolicy({ dev, nonce, previewToolbar = false, frameSrc = null }) {
   // Next.js + React 19 dev mode (Fast Refresh, error overlay, stack reconstruction) needs eval(); production does not.
   const sources =
     (dev
       ? `'self' 'unsafe-inline' 'unsafe-eval' blob: ${VERCEL_SCRIPTS}`
       : `'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: ${VERCEL_SCRIPTS}`) + (previewToolbar ? ` ${VERCEL_LIVE}` : '');
-  const directives = commonDirectives({ dev, enforced: true });
+  const directives = commonDirectives({ dev, enforced: true, frameSrc });
   if (nonce === undefined) return withScriptSrc(directives, `script-src ${sources}`);
   assertNonce(nonce);
   const [, ...rest] = directives;
@@ -152,11 +183,11 @@ export function buildStaticPolicy({ dev, nonce, previewToolbar = false }) {
 /**
  * The per-request policy: scripts run only with this request's nonce, or when a nonced script loaded them.
  * 'self' and the Vercel host stay for browsers that do not know 'strict-dynamic' (it makes the others ignore host lists).
- * @param {{ nonce: string, dev: boolean, enforce?: boolean, previewToolbar?: boolean }} options `enforce`: the policy is
+ * @param {{ nonce: string, dev: boolean, enforce?: boolean, previewToolbar?: boolean, frameSrc?: string | null }} options `enforce`: the policy is
  *   sent as the enforced header (`CSP_ENFORCE`), not as report-only. `previewToolbar`: see `buildStaticPolicy`.
  */
-export function buildNoncePolicy({ nonce, dev, enforce = false, previewToolbar = false }) {
+export function buildNoncePolicy({ nonce, dev, enforce = false, previewToolbar = false, frameSrc = null }) {
   assertNonce(nonce);
   const scriptSrc = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ''} ${VERCEL_SCRIPTS}${previewToolbar ? ` ${VERCEL_LIVE}` : ''}`;
-  return withScriptSrc(commonDirectives({ dev, enforced: enforce }), scriptSrc);
+  return withScriptSrc(commonDirectives({ dev, enforced: enforce, frameSrc }), scriptSrc);
 }

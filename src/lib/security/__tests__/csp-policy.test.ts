@@ -7,6 +7,7 @@ import {
   cspEnforced,
   isVercelPreview,
   newNonce,
+  showdownFrameOrigin,
 } from '../csp-policy.mjs';
 
 /** Directive values by name: `script-src 'self' 'nonce-x'` becomes `{ 'script-src': ["'self'", "'nonce-x'"] }`. */
@@ -197,5 +198,30 @@ describe('cspEnforced', () => {
     for (const value of ['1', 'true', 'TRUE', 'on', 'yes', ' 1 ']) {
       expect(cspEnforced({ CSP_ENFORCE: value }), value).toBe(true);
     }
+  });
+});
+
+describe('Showdown iframe frame-src (Step 2.6)', () => {
+  it('resolves showdownFrameOrigin only when ENABLE_SHOWDOWN=true and URL is valid', () => {
+    expect(showdownFrameOrigin({})).toBeNull();
+    expect(showdownFrameOrigin({ NEXT_PUBLIC_ENABLE_SHOWDOWN: 'false', NEXT_PUBLIC_SHOWDOWN_URL: 'https://showdown.plc-toolkit.com' })).toBeNull();
+    expect(showdownFrameOrigin({ NEXT_PUBLIC_ENABLE_SHOWDOWN: 'true', NEXT_PUBLIC_SHOWDOWN_URL: 'javascript:alert(1)' })).toBeNull();
+    expect(showdownFrameOrigin({ NEXT_PUBLIC_ENABLE_SHOWDOWN: 'true', NEXT_PUBLIC_SHOWDOWN_URL: 'http://showdown.plc-toolkit.com' })).toBeNull();
+    expect(showdownFrameOrigin({ NEXT_PUBLIC_ENABLE_SHOWDOWN: 'true', NEXT_PUBLIC_SHOWDOWN_URL: 'http://localhost:8000/path' })).toBe('http://localhost:8000');
+    expect(showdownFrameOrigin({ NEXT_PUBLIC_ENABLE_SHOWDOWN: 'true', NEXT_PUBLIC_SHOWDOWN_URL: 'https://showdown.plc-toolkit.com/extra?x=1' })).toBe('https://showdown.plc-toolkit.com');
+  });
+
+  it('omits frame-src when frameSrc is unset and includes frame-src only when set', () => {
+    expect(directives(buildStaticPolicy({ dev: false }))).not.toHaveProperty('frame-src');
+    expect(directives(buildNoncePolicy({ nonce: NONCE, dev: false }))).not.toHaveProperty('frame-src');
+
+    const withStatic = directives(buildStaticPolicy({ dev: false, frameSrc: 'https://showdown.plc-toolkit.com' }));
+    const withNonce = directives(buildNoncePolicy({ nonce: NONCE, dev: false, frameSrc: 'https://showdown.plc-toolkit.com' }));
+    expect(withStatic['frame-src']).toEqual(["'self'", 'https://showdown.plc-toolkit.com']);
+    expect(withNonce['frame-src']).toEqual(["'self'", 'https://showdown.plc-toolkit.com']);
+  });
+
+  it('refuses a frameSrc value that could inject directives', () => {
+    expect(() => buildStaticPolicy({ dev: false, frameSrc: "https://a.example; script-src *" })).toThrow(/frame-src/);
   });
 });
