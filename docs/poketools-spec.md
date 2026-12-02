@@ -470,6 +470,7 @@ Every table in schema `public`, grouped by domain. All have RLS enabled and are 
 | `phase_match_outcomes` | Dormant phase-owned match outcomes; see [Phase-owned storage](./phase-separation.md) |
 | `phase_games` | Dormant phase-owned games; see [Phase-owned storage](./phase-separation.md) |
 | `phase_battle_stats` | Dormant phase-owned battle stats; see [Phase-owned storage](./phase-separation.md) |
+| `showdown_battles` | Self-hosted Pokémon Showdown battle-end webhooks, raw public logs, ingest status (`showdown.battle`), and optional match/game links (`20261202120000`; service-role only; `docs/showdown.md`) |
 | `phase_match_analyses` | Dormant phase-owned match analyses; see [Phase-owned storage](./phase-separation.md) |
 | `phase_match_prep_analyses` | Dormant phase-owned match prep analyses; see [Phase-owned storage](./phase-separation.md) |
 | `phase_match_prep_teams` | Dormant phase-owned match prep teams; see [Phase-owned storage](./phase-separation.md) |
@@ -743,6 +744,18 @@ This is the provenance set of §18.6: a staged write may name only ids found her
 
 **Retention.** Message `content` is nulled 180 days after the conversation's last message (rows are kept). Proposals, ledger and usage are kept 2 years as audit evidence. `approved_ip_hash` and `approved_user_agent` are purged at 90 days. Snapshots expire at 30 days. A player-erasure scrub runs in the same job, because player names sit in transcripts.
 
+**`showdown_battles`** (service-role only; self-hosted Pokémon Showdown battle-end webhooks)
+| Field | Type | Notes |
+|---|---|---|
+| battle_id | Text PK | PS battle room id (idempotency key) |
+| format_id | Text | Normalized PS format id (`plc*`) |
+| p1_userid, p2_userid, winner_userid | Text | Normalized PS userids (`toID`) |
+| ended_at, received_at, updated_at | Timestamp | Battle end and webhook timestamps |
+| raw_log | Text | Public spectator Showdown battle log (stored log viewer; not uploaded to `replay.pokemonshowdown.com`) |
+| status | Text | State machine `showdown.battle`: `received` / `recorded` / `unmatched` / `ambiguous` / `roster_violation` / `failed` |
+| match_id, game_id | UUID (nullable) | Linked tournament `matches`/`games` row (`ON DELETE SET NULL`, relinked by `league_trash`) |
+| phase_match_id, phase_game_id | UUID (nullable) | Linked native `phase_matches`/`phase_games` row (`ON DELETE SET NULL`, relinked by `league_trash`) |
+| error_code, error_detail, payload_meta | Text, Text, JSONB | Diagnostic code/summary and candidate-match / roster-violation metadata |
 ---
 
 ## 5. Route Map
@@ -1280,6 +1293,22 @@ The admin navigation gets one item in the Competitions group, not `siteAdminOnly
 
 **Stream events** carry data, never HTML: `text.delta`, `tool.start`, `tool.end`, `card`, `plan.updated`, `proposal` (id, hash and preview, never the token), `action.updated`, `usage`, `error` (always a catalogued code) and `done`.
 
+### Self-hosted Showdown routes (gated by `NEXT_PUBLIC_ENABLE_SHOWDOWN` + env secrets)
+
+```text
+/showdown                                           (player)  Authenticated iframe host for the self-hosted PS client
+/admin/showdown                                     (admin)   Site-admin Showdown battle inbox (retry / assign)
+```
+
+```text
+POST /api/showdown/assertion                        (player)  Sign RSA-SHA256 PS login assertion (strict Origin CORS)
+GET  /api/showdown/staff                            (service) Bearer SHOWDOWN_SYNC_SECRET: active staff ranks (~ / @ / %)
+GET  /api/showdown/formats                          (service) Bearer SHOWDOWN_SYNC_SECRET: [PLC] formats for pinned live competitions
+POST /api/showdown/battle-result                    (webhook) HMAC-SHA256 (SHOWDOWN_WEBHOOK_SECRET, ±10m, 1 MiB cap): battle ingest
+GET  /api/admin/showdown/battles                    (admin)   Site-admin paged inbox of showdown_battles (omits raw_log)
+POST /api/admin/showdown/battles/[battleId]/retry   (admin)   Reset unresolved/failed battle to received and re-evaluate
+POST /api/admin/showdown/battles/[battleId]/assign  (admin)   Assign unresolved battle to an open match (site or resource admin)
+```
 ---
 
 ## 6. Data Flows
@@ -2053,6 +2082,17 @@ These ship with P0 and P1 (§18). All are optional and **off by default**: with 
 
 The cost caps, rate limits, per-turn limits and proposal lifetimes of §18.6 and §18.10 are also environment-overridable (proposal lifetime bounded to 5-240 minutes); their variable names are fixed in P0 together with the parse. Every `ADMIN_AGENT_*` value is parsed with a zod schema: an unset or invalid value means off (or the safe default), the string `"false"` is off, and a boot assertion beside `assertBootEnv` reports a bad value by name. The flag row also goes into `src/lib/__tests__/feature-flags.test.ts` and `docs/feature-flags.md`.
 
+### Self-hosted Pokémon Showdown (optional, off by default)
+
+| Variable | Default | Effect |
+|---|---|---|
+| `NEXT_PUBLIC_ENABLE_SHOWDOWN` | `false` | Shows the Showdown nav link and `/showdown` iframe when set to `true` with `NEXT_PUBLIC_SHOWDOWN_URL` |
+| `NEXT_PUBLIC_SHOWDOWN_URL` | unset | Origin of the self-hosted PS client (also added to CSP `frame-src`) |
+| `SHOWDOWN_CLIENT_ORIGIN` | unset | Exact allowed `Origin` for `POST /api/showdown/assertion` CORS |
+| `SHOWDOWN_ASSERTION_KEY_ID` | unset | Numeric PS loginserver key id (e.g. `101`) |
+| `SHOWDOWN_ASSERTION_PRIVATE_KEY` | unset | Base64-encoded RSA-2048 private key PEM for signing PS login assertions |
+| `SHOWDOWN_SYNC_SECRET` | unset | Shared Bearer secret for `GET /api/showdown/staff` and `GET /api/showdown/formats` |
+| `SHOWDOWN_WEBHOOK_SECRET` | unset | Shared HMAC-SHA256 secret for `POST /api/showdown/battle-result` |
 ---
 
 ## 14. Database Query Strategy
