@@ -317,6 +317,24 @@ export async function hasActivePsUsernameCollision(
 }
 
 /**
+ * Read active players with a linked `ps_username` for Showdown staff sync.
+ * Returns only the narrow fields needed to compute `{ userid, group }` and detect collisions.
+ */
+export async function listActivePlayersForShowdownStaff(): Promise<
+  Array<{ id: string; ps_username: string; is_admin: boolean; discord_id: string | null; status: string }>
+> {
+  return readAllPages((from, to) =>
+    supabase
+      .from('players')
+      .select('id, ps_username, is_admin, discord_id, status')
+      .eq('status', 'active')
+      .neq('ps_username', '')
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+}
+
+/**
  * Batch-fetch multiple players by ID in a single query.
  * Returns a Map keyed by player ID for O(1) lookup.
  */
