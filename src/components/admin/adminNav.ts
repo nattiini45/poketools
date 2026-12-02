@@ -102,6 +102,7 @@ export const ADMIN_NAV: readonly AdminNavGroup[] = [
       { href: '/admin/data', labelKey: 'data', siteAdminOnly: true },
       { href: '/admin/meta-data', labelKey: 'metaData', siteAdminOnly: true },
       { href: '/admin/audit', labelKey: 'audit', siteAdminOnly: true },
+      { href: '/admin/showdown', labelKey: 'showdown', siteAdminOnly: true },
       { href: '/admin/test-players', labelKey: 'testPlayers', siteAdminOnly: true },
       { href: '/admin/assistant', labelKey: 'assistant', assistant: true },
       {

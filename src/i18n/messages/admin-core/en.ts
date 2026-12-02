@@ -155,6 +155,9 @@ const auditActions = {
   agent__draft__write: 'Assistant saved a draft',
   agent__budget__block: 'Assistant stopped by its usage limit',
   agent__model__refusal: 'Assistant request declined by the model',
+  showdown__battle_ingest: 'Showdown battle result ingested',
+  showdown__battle_retry: 'Showdown battle re-evaluated',
+  showdown__battle_assign: 'Showdown battle assigned to match',
 } as const satisfies Record<AuditActionKey, string>;
 
 export default {

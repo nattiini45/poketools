@@ -16,4 +16,8 @@ export default defineDe<typeof en>()({
   showdown_webhook_stale: 'Der Zeitstempel des Showdown-Webhooks liegt außerhalb des erlaubten Zeitfensters.',
   showdown_webhook_payload_too_large: 'Das Showdown-Kampflog überschreitet die maximal zulässige Größe.',
   showdown_webhook_failed: 'Das Showdown-Kampfergebnis konnte nicht verarbeitet werden.',
+  showdown_battle_webhook_invalid: 'Ungültige Showdown-Kampf-Webhook-Nutzlast.',
+  showdown_battle_not_found: 'Showdown-Kampfeintrag nicht gefunden.',
+  showdown_battle_invalid_state: 'Der Showdown-Kampf kann aus seinem aktuellen Status nicht überführt werden.',
+  showdown_battle_assign_invalid: 'Ungültige Spielzuordnung für diesen Showdown-Kampf.',
 });

@@ -79,6 +79,7 @@ export default {
       data: 'Data tools',
       metaData: 'Meta data',
       audit: 'Audit log',
+      showdown: 'Showdown battles',
       testPlayers: 'Test players',
       kale: 'Kale console',
     },
