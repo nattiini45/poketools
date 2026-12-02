@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { computeEffective } from '@/lib/ruleset-kit/effective';
 import { newRulesetDocument } from '@/lib/ruleset-studio/document';
 import { resolvePresetRules } from '../preset-rules.server';
-import { toShowdownChallenge } from '../showdown-challenge';
+import { toShowdownChallenge, toShowdownFormatEntry } from '../showdown-challenge';
 import { challengeSpeciesLookup } from '../showdown-challenge.server';
 
 // Real dex, no mocks. The forme facts are read from the installed @pkmn/dex.
@@ -73,5 +73,20 @@ describe('the Wichtelcup example challenge', () => {
 
   it('has no duplicate rule', () => {
     expect(new Set(rules).size).toBe(rules.length);
+  });
+
+  it('produces a toShowdownFormatEntry with exact banlist/unbanlist/clause parity', () => {
+    const entry = toShowdownFormatEntry('[PLC] Wichtelcup v1', resolved, challengeSpeciesLookup(resolved.gen));
+    expect(entry.mod).toBe('gen9');
+    expect(entry.gameType).toBe('singles');
+    expect(entry.ruleset[0]).toBe('gen9nationaldexag');
+    expect(new Set(entry.banlist.map((b) => `-${b}`))).toEqual(new Set(rules.filter((r) => r.startsWith('-'))));
+    expect(new Set(entry.unbanlist.map((u) => `+${u}`))).toEqual(new Set(rules.filter((r) => r.startsWith('+'))));
+    expect(entry.ruleset.slice(1)).toEqual(
+      rules
+        .filter((r) => !r.startsWith('-') && !r.startsWith('+'))
+        .map((c) => (c === 'Item Clause' ? 'Item Clause = 1' : c))
+        .filter((c) => c !== 'Endless Battle Clause'),
+    );
   });
 });
