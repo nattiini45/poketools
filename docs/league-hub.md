@@ -1,6 +1,6 @@
 # League hub
 
-The tabbed league overview at the top of a league page (`/leagues/[id]`): standings, matches, group tables, playoff bracket, phases, insights and rules, plus the flag-gated Kale reports. The active tab lives in the URL (`?tab=`), so every view is one link away, shareable, and rendered on the server — and the page reads ONLY the selected tab's data. The components live in `src/components/league/hub/`; the hub renders inside a route world's `#pulse` ([Worlds](./worlds.md)).
+The tabbed league overview at the top of a league page (`/leagues/[id]`): standings, matches, group tables, playoff bracket, phases, insights and rules, plus the flag-gated Kale reports. The active tab lives in the URL (`?tab=`), so every view is one link away, shareable, and rendered on the server — and the page reads ONLY the selected tab's data. The components live in `src/components/league/hub/`; the hub renders under the league hero, and is the page's only content layer; a route world mounts below it only as the opt-in 3D scene ([Worlds](./worlds.md), "League pages").
 
 ## File Structure
 
