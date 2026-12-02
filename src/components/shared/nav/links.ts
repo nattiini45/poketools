@@ -1,5 +1,6 @@
 import type { ItemIconId } from '@/lib/pkmn/item-icons';
 import type { navMessages } from '@/i18n/messages/nav';
+import { getShowdownPublicUrl } from '@/lib/showdown/public-url';
 
 /** A key of `navMessages.links`; the label is translated where the link renders. */
 export type NavLabelKey = keyof typeof navMessages.en.links;
@@ -11,6 +12,8 @@ export interface SiteNavLink {
   icon: ItemIconId;
   /** Other path roots that light this link. */
   also?: readonly string[];
+  /** Open in a new tab (used for Phase 1 external Showdown host link). */
+  external?: boolean;
 }
 
 const HOME: SiteNavLink = { href: '/dashboard', labelKey: 'home', icon: 'exp-share' };
@@ -44,6 +47,16 @@ const under = (pathname: string, root: string) => pathname === root || pathname.
 export function isNavPathActive(pathname: string | null, href: string, also: readonly string[] = []): boolean {
   if (!pathname) return false;
   return [href, ...also].some((root) => under(pathname, root));
+}
+
+/** Optional Showdown link shown only when both ENABLE_SHOWDOWN and NEXT_PUBLIC_SHOWDOWN_URL are set. */
+export function showdownNavLink(
+  enabled: boolean = process.env.NEXT_PUBLIC_ENABLE_SHOWDOWN === 'true',
+  rawUrl: string | undefined = process.env.NEXT_PUBLIC_SHOWDOWN_URL,
+): SiteNavLink | null {
+  const url = getShowdownPublicUrl(enabled, rawUrl);
+  if (!url) return null;
+  return { href: url, labelKey: 'showdown', icon: 'vs-seeker', external: true };
 }
 
 /** The pack's History page gets its approved icon; any other extension page the map. */

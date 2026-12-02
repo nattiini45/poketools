@@ -11,6 +11,7 @@ export default defineDe<typeof en>()({
     wiki: 'Wiki',
     players: 'Spieler',
     teams: 'Teams',
+    showdown: 'Showdown',
     more: 'Mehr',
     creator: 'Creator-Hub',
     admin: 'Admin',

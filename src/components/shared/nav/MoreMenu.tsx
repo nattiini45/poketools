@@ -8,7 +8,7 @@ import { useT } from '@/i18n/client';
 import { navMessages } from '@/i18n/messages/nav';
 import { useRegisterFluidHoverItem } from '@/hooks/fluid/use-fluid-hover';
 import { cn } from '@/lib/utils/cn';
-import { MORE_NAV_LINKS, extensionLinkIcon, isNavPathActive } from './links';
+import { MORE_NAV_LINKS, extensionLinkIcon, isNavPathActive, showdownNavLink } from './links';
 import NavMenuLink from './NavMenuLink';
 import { useNavDisclosure } from './use-nav-disclosure';
 
@@ -28,9 +28,11 @@ export default function MoreMenu({
   const t = useT(navMessages);
   const pathname = usePathname();
   const { open, setOpen, panelId, wrapperRef, triggerRef } = useNavDisclosure();
+  const showdown = showdownNavLink();
   const links = [
-    ...MORE_NAV_LINKS.map((link) => ({ href: link.href, label: t(`links.${link.labelKey}`), icon: link.icon, also: link.also })),
-    ...extraLinks.map((link) => ({ href: link.href, label: link.label, icon: extensionLinkIcon(link.href), also: undefined })),
+    ...MORE_NAV_LINKS.map((link) => ({ href: link.href, label: t(`links.${link.labelKey}`), icon: link.icon, also: link.also, external: link.external })),
+    ...(showdown ? [{ href: showdown.href, label: t(`links.${showdown.labelKey}`), icon: showdown.icon, also: showdown.also, external: showdown.external }] : []),
+    ...extraLinks.map((link) => ({ href: link.href, label: link.label, icon: extensionLinkIcon(link.href), also: undefined, external: false })),
   ];
   useRegisterFluidHoverItem(registerHover, hoverIndex, triggerRef);
   const active = links.some((link) => isNavPathActive(pathname, link.href, link.also));
@@ -68,7 +70,8 @@ export default function MoreMenu({
               key={link.href}
               href={link.href}
               icon={<ItemIcon item={link.icon} />}
-              active={isNavPathActive(pathname, link.href, link.also)}
+              active={!link.external && isNavPathActive(pathname, link.href, link.also)}
+              external={link.external}
               onNavigate={() => setOpen(false)}
             >
               {link.label}

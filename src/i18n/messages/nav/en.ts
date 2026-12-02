@@ -9,6 +9,7 @@ export default {
     wiki: 'Wiki',
     players: 'Players',
     teams: 'Teams',
+    showdown: 'Showdown',
     more: 'More',
     creator: 'Creator Hub',
     admin: 'Admin',

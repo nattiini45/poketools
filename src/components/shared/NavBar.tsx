@@ -19,7 +19,7 @@ import { LanguagePickerSection } from './LanguagePicker';
 import PwaInstallPrompt from './PwaInstallPrompt';
 import AccountMenu from './nav/AccountMenu';
 import AppearanceSettings, { MENU_LEGEND } from './nav/AppearanceSettings';
-import { MORE_NAV_LINKS, extensionLinkIcon, isNavPathActive, primaryNavLinks } from './nav/links';
+import { MORE_NAV_LINKS, extensionLinkIcon, isNavPathActive, primaryNavLinks, showdownNavLink } from './nav/links';
 import MoreMenu from './nav/MoreMenu';
 import NavMenuLink from './nav/NavMenuLink';
 import SiteSearch from './nav/SiteSearch';
@@ -252,12 +252,13 @@ export default function NavBar({
               {/* One scroll region: the links and the settings scroll together; the sign-in footer stays put. */}
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className="flex flex-col gap-0.5 p-3">
-                  {[...links, ...MORE_NAV_LINKS].map((link) => (
+                  {[...links, ...MORE_NAV_LINKS, ...(showdownNavLink() ? [showdownNavLink()!] : [])].map((link) => (
                     <NavMenuLink
                       key={link.href}
                       href={link.href}
                       icon={<ItemIcon item={link.icon} />}
-                      active={isNavPathActive(pathname, link.href, link.also)}
+                      active={!link.external && isNavPathActive(pathname, link.href, link.also)}
+                      external={link.external}
                       onNavigate={closeDrawer}
                     >
                       {t(`links.${link.labelKey}`)}

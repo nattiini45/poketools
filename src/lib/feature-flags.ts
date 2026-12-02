@@ -44,3 +44,9 @@ export const ENABLE_ADMIN_ASSISTANT =
  * registers the push-only worker instead.
  */
 export const ENABLE_PWA = process.env.NEXT_PUBLIC_PWA_ENABLED === 'true';
+
+/**
+ * Show the self-hosted Pokémon Showdown integration (nav item and `/showdown` page).
+ * Default disabled; also requires `NEXT_PUBLIC_SHOWDOWN_URL` to be a valid http(s) URL.
+ */
+export const ENABLE_SHOWDOWN = process.env.NEXT_PUBLIC_ENABLE_SHOWDOWN === 'true';
