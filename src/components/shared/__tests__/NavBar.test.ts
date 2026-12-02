@@ -75,14 +75,13 @@ describe('isNavPathActive', () => {
     expect(isNavPathActive(null, '/leagues')).toBe(false);
   });
 
-  it('returns the Showdown external nav link only when both ENABLE_SHOWDOWN and URL are set', () => {
+  it('returns the Showdown /showdown nav link only when both ENABLE_SHOWDOWN and URL are set', () => {
     expect(showdownNavLink(false, 'https://showdown.plc-toolkit.com')).toBeNull();
     expect(showdownNavLink(true, '')).toBeNull();
     expect(showdownNavLink(true, 'https://showdown.plc-toolkit.com/')).toEqual({
-      href: 'https://showdown.plc-toolkit.com',
+      href: '/showdown',
       labelKey: 'showdown',
       icon: 'vs-seeker',
-      external: true,
     });
     expect(navMessages.en.links.showdown).toBe('Showdown');
     expect(navMessages.de.links.showdown).toBe('Showdown');

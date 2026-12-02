@@ -7,7 +7,7 @@
  * Only the cookie's absence decides here. A request with any session cookie, valid or not, reaches the guard, which
  * stays the authority; the proxy never reads the session.
  */
-const GATED_PREFIXES = ['/dashboard', '/teambuilder', '/admin', '/creator/studio', '/draft-room/trainer-creator'];
+const GATED_PREFIXES = ['/dashboard', '/teambuilder', '/showdown', '/admin', '/creator/studio', '/draft-room/trainer-creator'];
 
 // Auth.js names (and the pre-v5 names) of the session JWT cookie, chunked or not, with or without the secure prefix.
 const SESSION_COOKIE = /^(?:__Secure-)?(?:authjs|next-auth)\.session-token(?:\.\d+)?$/;

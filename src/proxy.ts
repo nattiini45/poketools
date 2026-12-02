@@ -6,7 +6,7 @@ import { hasSessionCookie, isSignInGatedPath } from '@/lib/auth/sign-in-gate';
 import { pageGate, type PageGateResult } from '@/lib/seo/page-gate';
 import { phasePageGate } from '@/lib/seo/phase-page-gate';
 import { formatShareLimitMark, isRouterPrefetch, SHARE_LIMIT_HEADER } from '@/lib/seo/share-limit-marker';
-import { buildNoncePolicy, buildStaticPolicy, cspEnforced, isVercelPreview, newNonce } from '@/lib/security/csp-policy.mjs';
+import { buildNoncePolicy, buildStaticPolicy, cspEnforced, isVercelPreview, newNonce, showdownFrameOrigin } from '@/lib/security/csp-policy.mjs';
 
 const TRANSPARENT_404_DOCUMENT =
   '<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>html,body{background:transparent}</style></head><body></body></html>';
@@ -99,7 +99,8 @@ export async function proxy(request: NextRequest) {
 
   const nonce = newNonce();
   const enforce = cspEnforced();
-  const policy = buildNoncePolicy({ nonce, dev, enforce, previewToolbar });
+  const frameSrc = showdownFrameOrigin();
+  const policy = buildNoncePolicy({ nonce, dev, enforce, previewToolbar, frameSrc });
 
   // `set` and `delete` replace whatever the client sent, so a guard or the layout only ever sees values made here.
   const requestHeaders = new Headers(request.headers);
@@ -127,7 +128,7 @@ export async function proxy(request: NextRequest) {
   } else {
     // The enforced header carries the nonce too (see `buildStaticPolicy`): the platform may hand the render this
     // response header, and Next.js prefers it to the report-only one.
-    response.headers.set('content-security-policy', buildStaticPolicy({ nonce, dev, previewToolbar }));
+    response.headers.set('content-security-policy', buildStaticPolicy({ nonce, dev, previewToolbar, frameSrc }));
     response.headers.set('content-security-policy-report-only', policy);
   }
   return response;
