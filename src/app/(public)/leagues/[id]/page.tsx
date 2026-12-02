@@ -39,15 +39,16 @@ import { getLocale } from '@/i18n/server';
  * component refs). The generic data contract is C-093's; every arm consumes
  * `WorldRouteData` and adapts it inside its own root.
  */
-const ROUTE_WORLDS: Record<
+const ROUTE_WORLDS: Partial<Record<
   string,
   (props: {
     world: SeasonWorld;
     data: WorldRouteData;
     worldExperience?: WorldExperience;
     hub?: ReactNode;
+    stationsOnly?: boolean;
   }) => ReactNode
-> = {
+>> = {
   evoliga: EvoligaWorld,
   sakura: SakuraWorld,
   mountain: MountainWorld,
