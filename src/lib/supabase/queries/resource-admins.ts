@@ -1,4 +1,5 @@
 import { supabase } from '../client';
+import { readAllPages } from '@/lib/supabase/read-all-pages';
 import type { AdminResourceType, ResourceAdmin, ResourceAdminWithPlayer } from '@/types/resource-admin';
 
 /**
@@ -213,4 +214,16 @@ export async function removeResourceAdmin(
     .eq('resource_id', resourceId);
 
   if (error) throw error;
+}
+
+/** Return the set of all player IDs holding any resource_admins assignment (used by Showdown staff sync). */
+export async function listAllResourceAdminPlayerIds(): Promise<Set<string>> {
+  const rows = await readAllPages<{ id: string; player_id: string }>((from, to) =>
+    supabase
+      .from('resource_admins')
+      .select('id, player_id')
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+  return new Set(rows.map((row) => row.player_id));
 }
