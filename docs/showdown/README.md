@@ -1,0 +1,190 @@
+# Self-hosted Pokémon Showdown integration
+
+> Build handoff and spec. Nothing described here exists yet: every file named in **bold** is new and is written by the build agent; files in backticks exist today. Entry point for the agent that builds it: [AGENT-START.md](./AGENT-START.md). Ordered steps: [build-plan.md](./build-plan.md). Server runbook: [ops.md](./ops.md).
+
+## Goal
+
+Players of a PokéTools deployment play their league and tournament battles on the deployment's own Pokémon Showdown (PS) server, reached from a "Showdown" page inside PokéTools, logged in with their existing PokéTools (Discord) identity, in formats generated from the league's pinned ruleset version, and the finished battle flows back into PokéTools as a game result through the same paths a replay import uses.
+
+For plc-toolkit.com the PS host is **showdown.plc-toolkit.com**. Every other deployment substitutes its own subdomain.
+
+## Decisions
+
+These were taken by the owner (PawCommit Studio) on 2026-12-02. They are fixed inputs; a build agent does not revisit them.
+
+| ID | Decision | Consequence for the build |
+|---|---|---|
+| D1 | Host the PS server on its **own small VPS** (2 shared vCPU, 2 GB RAM, 60 GB SSD class), never on the forge/CI box. | Measured need for at most 6 parallel battles is about 300 to 400 MB RAM with every subprocess pool trimmed to 1, negligible CPU, about 220 MB disk. The client is **built off the box** (CI or a dev machine) and only artifacts are shipped, because 2 GB is tight for a client build. |
+| D2 | **Full account integration**: the Discord login of PokéTools logs the player into PS. | A PokéTools endpoint behind the live guards signs PS login assertions with our own RSA key for the player's Showdown name; the PS server trusts our public key; the client's `getassertion` call goes to our endpoint; PS staff ranks derive from PokéTools roles. No passwords anywhere, no loginserver of our own. |
+| D3 | The modified client is AGPLv3; login gating is allowed, but the source must be offered to every user. | A **public** GitHub fork of pokemon-showdown-client with a visible "Source" link in the client UI. The server fork (MIT) may stay private. No AGPL client code enters this repository or the private companion. |
+| D4 | Sprites and audio are **hotlinked from play.pokemonshowdown.com**. | The client build keeps PS main's asset URLs; nothing is self-hosted; CSP and image config allowlist that origin where needed. |
+| D5 | All three phases are in scope now. | Phase 1 MVP, phase 2 same-site iframe and SSO, phase 3 automatic format export and battle-result feedback. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    P[plc-toolkit.com/showdown<br/>Next page, full-height iframe]
+    C[PS client<br/>showdown.plc-toolkit.com]
+  end
+  subgraph Vercel[PokéTools on Vercel]
+    A[POST /api/showdown/assertion<br/>live guard, RSA sign]
+    F[GET /api/showdown/formats<br/>bearer secret]
+    S[GET /api/showdown/staff<br/>bearer secret]
+    W[POST /api/showdown/battle-result<br/>HMAC webhook]
+    DB[(Supabase)]
+  end
+  subgraph VPS[Own VPS]
+    RP[Caddy reverse proxy, TLS<br/>static client + /showdown socket]
+    PS[PS server process<br/>config.js, formats, plugins]
+  end
+  P -- iframe --> C
+  C -- HTTPS static files --> RP
+  C -- WebSocket / SockJS --> RP --> PS
+  C -- getassertion with session cookie --> A
+  C -- sprites, audio --> PSMain[play.pokemonshowdown.com]
+  PS -- deploy-time pull --> F
+  PS -- periodic pull --> S
+  PS -- battle end --> W
+  A & F & S & W --> DB
+```
+
+Why this shape (evidence in the doability study, summarised):
+
+- **No Vercel rewrite of the socket.** A rewrite to an external origin is an HTTP request/response proxy; it does not upgrade WebSockets, and SockJS long-polling through it would turn every poll into a metered request. The client therefore connects directly to showdown.plc-toolkit.com; PokéTools only frames it.
+- **Iframe of a same-site subdomain.** plc-toolkit.com and showdown.plc-toolkit.com share a registrable domain, so they are same-site: the PokéTools session cookie (SameSite=Lax) is sent on the client's credentialed `fetch` to plc-toolkit.com, which is what makes the assertion bridge work without third-party cookies.
+- **PS stays an untouched product boundary.** PokéTools never talks to the PS process over its socket. The PS server pulls formats and staff lists from PokéTools and pushes finished battles to it, each over an authenticated HTTPS endpoint.
+
+## Repositories
+
+| Repository | Visibility | Licence | Holds |
+|---|---|---|---|
+| Server fork of smogon/pokemon-showdown | private (allowed) | MIT | `config/config.js` (no secrets: the public key only), the **plc** formats section loader, the **plc** mod, the chat plugin **plc-bridge** (battle-end webhook, staff sync), deploy scripts. Secrets live in an env file on the VPS. |
+| Client fork of smogon/pokemon-showdown-client | **public** (required by AGPLv3) | AGPLv3 | `config/config.js` pointing at showdown.plc-toolkit.com, the `getassertion` patch, the auto-login patch, the "Source" link, CI that builds the static artifact. |
+| nattiini45/poketools (this repo) | public | the repo's own | The /showdown page, nav item, CSP change, the four endpoints, the format generator, the result ingest, migrations, i18n, tests, docs. Never AGPL code. |
+| Private companion | private | — | Nothing Showdown-specific. Generated formats are never committed anywhere public (see [Export generator](#export-generator)). |
+
+Upstream baselines checked for this spec (2026-12-02): server `fa76963dc18f29769c412915476caec2864aff5a`, client `815e2eb90fc6b31e3993a6a4018ddcb0763c84a5`. Line numbers below refer to those commits; re-check them before patching.
+
+## Login assertion bridge
+
+### How PS verifies a login (upstream, verified)
+
+1. On connect the server sends `|challstr|<keyid>|<challenge>`, where `keyid` is `Config.loginserverpublickeyid` and `challenge` is 128 random bytes in hex (server `server/users.ts` around line 1674).
+2. The client asks its loginserver for an assertion: new client `PSLoginServer.rawQuery('getassertion', { userid, challstr })` (client `play.pokemonshowdown.com/src/client-main.ts` line 742, request built in `play.pokemonshowdown.com/src/client-connection.ts` lines 452-470, URL `/~~<serverid>/action.php`); old client posts `act=getassertion` to `getActionPHP()` (`play.pokemonshowdown.com/src/oldclient/client.js` lines 219-227 and 291-297).
+3. The client sends `/trn <name>,0,<assertion>`. The server's `validateToken` (`server/users.ts` lines 642-715) splits the assertion at the first `;` into data and signature, splits data on `,` into `challenge, userid, userType, date, hostname`, and rejects when: fewer than 5 fields; `hostname` not in `Config.legalhosts` (when set); `userid` differs from the requested name's id; `challenge` differs from the connection's; `|date - now| > Config.tokenexpiry` (default 25 h); or the signature fails `crypto.createVerify(Config.loginserverkeyalgo).verify(Config.loginserverpublickey, sig, 'hex')` (`server/verifier.ts`).
+4. `userType` sets the session: `1` unregistered, `2` registered, `3` sysop (with `Config.backdoor` it grants console rights), `4` autoconfirmed, `5` locked, `6` semilocked (`server/users.ts` around line 830). Upstream's loginserver builds data as `<userid>,<userType>,<unix seconds>,<serverHost>` and prefixes the challenge (client `api/src/user.ts` `getAssertion`, lines 225-345). The assertion PS main returns for errors starts with `;` (`;;message` shows the message).
+
+### Keys
+
+- One RSA key pair, 2048 bit, generated once on the owner's machine (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`). PKCS#8 PEM private key, SPKI PEM public key.
+- Algorithm `RSA-SHA1`: that is what `exports.loginserverkeyalgo` names upstream and what the client-side tooling expects. PS's verifier calls `crypto.createVerify(Config.loginserverkeyalgo)`, so `RSA-SHA256` also works if the server config names it; the build uses **RSA-SHA256** on both ends (no SHA-1 signatures) and records that choice in the server config comment. Signature encoding: lowercase hex.
+- Key id: a small positive integer of our own, default **101** (upstream uses 4; any value works because our endpoint and our server agree). Rotation = new pair, new id, both ends updated in the same window; old assertions die within `tokenexpiry`.
+- Private key: Vercel env **SHOWDOWN_ASSERTION_PRIVATE_KEY** (PEM, newlines as `\n`) and **SHOWDOWN_ASSERTION_KEY_ID**, read through the env schema in `src/lib/env.ts`, server-only. Public key: `exports.loginserverpublickey` in the server fork's config (public by nature, may be committed).
+
+### Endpoint contract: POST /api/showdown/assertion
+
+Route **src/app/api/showdown/assertion/route.ts**, signing logic in **src/lib/showdown/assertion.ts** (pure, unit-tested with a throwaway key).
+
+- Guard: `requirePlayer()` first (live status read: a banned or suspended player gets no assertion on the next call). Rate limit with `checkRateLimit` (bucket `showdown-assertion`, e.g. 30 per 10 minutes per player).
+- CORS: only origin `https://showdown.plc-toolkit.com` (from env **SHOWDOWN_CLIENT_ORIGIN**), `Access-Control-Allow-Credentials: true`, methods POST and OPTIONS. Any other Origin header: 403 without signing. This also blocks CSRF: a third-party page cannot read the response and cannot get the cookie sent cross-site.
+- Request body (JSON, bounded, zod-validated): `{ challstr: string }` where challstr is `<keyid>|<hex challenge>` as the client received it (also accept `;` and `%7C` as separators, as upstream does), and optional `userid`. Reject a key id that is not ours and a challenge that is not 256 lowercase hex characters.
+- Username mapping: the signed userid is always `toID(players.ps_username)` of the live player (the column exists, `ps_username` in `src/types/database.ts`). A sent `userid` that differs is refused (`code: showdown_name_mismatch`). A player with no `ps_username` gets `code: showdown_name_missing` and the client shows a link to the profile settings. A userid longer than 18 characters, starting with `guest` or without a letter is refused with its own code (mirrors upstream's checks). Two players can share a ps_username today only if the table allows it: the build agent checks the unique constraint and asks if there is none.
+- userType: `2` for every active player; `5` (locked) for a suspended player if suspension should still allow spectating, otherwise no assertion. Never `3`.
+- Response: 200 `{ assertion: "<challenge>,<userid>,<userType>,<unix seconds>,<host>;<hex signature>" }`, where host is **SHOWDOWN_SERVER_HOST** (`showdown.plc-toolkit.com`) and matches the server's `exports.legalhosts`. Errors use `safeErrorResponse()` or a distinct `code` from a new errors catalog namespace, each logged; the English `error` text is new, so tests assert it.
+- Audit: none per login (too chatty); log at info with player id and ps userid, never the assertion.
+
+### Client patch (public client fork)
+
+- New client: in `PSLoginServer.rawQuery` (`client-connection.ts`), when `act === 'getassertion'`, `fetch(Config.plcAssertionUrl, { method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ challstr: data.challstr, userid: data.userid }) })` and return `json.assertion`, or `;;<message>` built from the error code so the stock UI shows it. Every other act (`login`, `register`, `upkeep`, ladder) returns `;;Accounts are managed by PokéTools` or null; the password and register dialogs are hidden.
+- Old client: the same in `rename` (`oldclient/client.js` line 291) and `upkeep`.
+- Auto-login: after `|challstr|` arrives, call the endpoint without `userid`; on success send `/trn <ps_username>,0,<assertion>`. On 401 show "Sign in to PokéTools" linking to `https://plc-toolkit.com/` with target `_top`.
+- `Config.plcAssertionUrl` = `https://plc-toolkit.com/api/showdown/assertion` lives in the client's `config/config.js`; nothing deployment-specific is hard-coded in source.
+
+### Rank mapping
+
+PS ranks live in the server's `config/usergroups.csv` (userid to group symbol) and are applied per user on login. PokéTools is the source of truth:
+
+| PokéTools (live) | PS group |
+|---|---|
+| superadmin | `&` (administrator) |
+| site admin (`is_admin`) | `@` (moderator) |
+| resource admin of any league or tournament | `%` (driver) |
+| everyone else | none (regular user) |
+
+Endpoint **GET /api/showdown/staff** (route **src/app/api/showdown/staff/route.ts**): `// Public: no auth required` is NOT used; it requires `Authorization: Bearer <SHOWDOWN_SYNC_SECRET>` compared in constant time, returns `{ staff: [{ userid, group }] }` for players with a ps_username and a staff role, nothing else (no player ids, no names). The server plugin **plc-bridge** pulls it every 10 minutes and on start, rewrites `config/usergroups.csv` atomically, and calls `Users.setOfflineGroup` for changed entries so a revocation applies within 10 minutes. `exports.backdoor = false` on our server. Room-level ranks are not synced.
+
+## Iframe and CSP
+
+- Page **src/app/(player)/showdown/page.tsx** (server component, login required with the live view gate `getLiveSessionPlayer()`; a signed-out visitor gets the sign-in prompt the player route group already uses): a full-height iframe (`src=https://showdown.plc-toolkit.com/`, `allow="autoplay; fullscreen"`, title from i18n) plus a header link "Open in new tab" (`target=_blank rel=noopener`) and a "Source of the Showdown client" link to the public fork. The host comes from **NEXT_PUBLIC_SHOWDOWN_URL**; when it is unset the page returns 404 and the nav item is hidden, so self-hosters without a PS server see nothing. Gate it additionally behind a feature flag **ENABLE_SHOWDOWN** in `src/lib/feature-flags.ts` (and its row in `docs/feature-flags.md`).
+- Nav: a "Showdown" item in `src/components/shared/NavBar.tsx`, text through the `nav` namespace (en "Showdown", de "Showdown").
+- CSP (`src/lib/security/csp-policy.mjs`, used by `src/proxy.ts`): add `frame-src https://showdown.plc-toolkit.com` built from the env value. Today there is no `frame-src`, so frames fall back to `default-src 'self'` and the iframe is blocked. `X-Frame-Options: DENY` in `next.config.mjs` only governs framing of PokéTools and stays.
+- PS host headers (Caddy): `Content-Security-Policy: frame-ancestors https://plc-toolkit.com`, no `X-Frame-Options`. The client loads sprites and audio from play.pokemonshowdown.com, so the PS host itself needs no CSP beyond frame-ancestors unless the build agent adds one; if it does, it must allow that origin for img, media and connect.
+- PokéTools `img-src` already allows `https://play.pokemonshowdown.com` and `next.config.mjs` already lists it for images; nothing else changes for D4.
+
+## Export generator
+
+Goal: every ruleset version that a live league or tournament pins appears as a PS format, generated, never hand-written.
+
+- Source of truth: published `ruleset_definition_versions` rows, read only through their frozen `resolved` rules (`src/lib/ruleset-kit/types.ts` `ResolvedRules`). Which versions: those pinned by `seasons.ruleset_id` or `tournaments.ruleset_id` of a season or tournament that is not completed, archived or in the recycle bin. Read in `src/lib/supabase/queries/ruleset-definitions.ts` (a new bounded query) and never from the browser.
+- Mapping: refactor `src/lib/pkmn/showdown-challenge.ts` so that the pieces `toShowdownChallenge` already computes (base format, clauses, allowlist with forme closing, bans, unbans) are also returned as a structured value, and add **toShowdownFormatEntry** that turns that value into a PS format object `{ name, mod, gameType, ruleset, banlist, unbanlist, restricted }`. The challenge string and the format entry must stay equal in meaning: a test asserts that the entry's rules, joined the PS way, equal the `@@@` part of the challenge for every fixture ruleset.
+- Naming: `name: "[PLC] <ruleset name> v<version number>"`; the ruleset name is admin-authored and already visible to players of that league. Never a league or tournament name, id or player data. Format id is what PS derives from the name; it is stored back nowhere, the ingest recomputes it.
+- What a challenge cannot carry (level rules, team constraints, point-buy and draft rosters) stays in PokéTools: the generated format is the loose legality envelope, and the per-player roster check runs in PokéTools at ingest (and is already available to players through `/api/validate-team`). A **mod** is generated only when a resolved rule needs data PS's rule syntax cannot express (a level cap becomes the `Adjust Level = N` rule instead, so in practice the mod is expected to be empty); the server fork carries a static mod **plc** (`inherit: 'gen9'`) that the generator can point at, and the build agent asks before adding data overrides to it.
+- Delivery: **GET /api/showdown/formats** (Bearer **SHOWDOWN_SYNC_SECRET**) returns `{ generatedAt, formats: [...] }` as JSON. The server fork's `config/formats.ts` gets one small marked patch that appends a section **PokéTools** read from `config/plc-formats.json` if present. The VPS deploy step and a 15-minute timer fetch the JSON, validate it with the server's own format validator in a dry run, write it atomically and run `/hotpatch formats` through the server's console only if it changed. Generated formats therefore exist only in a PokéTools response and on the VPS disk, never in a repository.
+- Cache: the route is not a public read; it does not use `publicReads` and holds no localized text.
+
+## Battle-result webhook
+
+Server side (server fork, plugin **server/chat-plugins/plc-bridge.ts**): a `handlers.onBattleEnd(battle, winner, players)` handler (hook confirmed at server `server/chat.ts` line 93 and `server/room-battle.ts` line 857) that, for a battle whose format id starts with the PokéTools section's prefix and is rated or a challenge between two logged-in users, POSTs:
+
+```json
+{
+  "v": 1,
+  "battleId": "battle-plcleague3v2-123",
+  "formatId": "plcleague3v2",
+  "endedAt": 1764700000,
+  "players": ["p1userid", "p2userid"],
+  "winner": "p1userid",
+  "log": "|j|...
+|player|p1|...
+..."
+}
+```
+
+`log` is the battle's spectator log (the same text a replay upload carries; `battle.room.log.log.join('\n')`, confirm the accessor against the pinned server commit). Headers: `X-PLC-Timestamp` (unix seconds) and `X-PLC-Signature: sha256=<hex HMAC-SHA256 over "<timestamp>.<raw body>" with SHOWDOWN_WEBHOOK_SECRET>`. Retries: 5 attempts with backoff over about an hour from a small on-disk queue in `logs/plc-outbox/`, so a PokéTools outage loses nothing. A forfeit or tie posts too (`winner` empty for a tie).
+
+PokéTools side, route **src/app/api/showdown/battle-result/route.ts**, logic in **src/lib/showdown/ingest.ts**:
+
+1. Verify the HMAC in constant time and reject a timestamp older than 10 minutes (`code: showdown_webhook_signature`, `showdown_webhook_stale`). Body bounded (log up to 1 MB). No session guard: the signature is the authentication; say so in the route's header comment.
+2. Idempotency: a new table **showdown_battles** (`battle_id` primary key, `received_at`, `status`, `match_id` nullable FK, `game_id` nullable FK, `error_code`). A repeat delivery returns 200 with the stored outcome.
+3. Resolve: format id to ruleset version (regenerate the id from the pinned versions), the two PS userids to players through `players.ps_username`, then the one open match between those two players in a season or tournament pinning that version. Zero or several candidates: store `unmatched` / `ambiguous` and surface it in the admin view; never guess.
+4. Write through the normal pipeline, exactly as a replay import does (`src/app/api/admin/matches/[id]/replay-import/route.ts`): phase-storage aware resolution (`src/lib/league-phase/admin-replay.ts` for league phases), `recordGameResult` in `src/lib/pkmn/game-pipeline.ts` with the log parsed by `src/lib/pkmn/replay.ts`, which enqueues the aggregate job (`enqueueAggregateJob`, `src/lib/match/aggregate-queue.ts`), match status moves only through the match state machine (`validateTransition` in `src/lib/tournament/match-state.ts` with a guarded UPDATE), result effects through `src/lib/match/result-effects.ts`, cache expiry through `expireTournamentReads` / `expireSeasonReads` (`src/lib/revalidation.ts`), and `logAuditEvent` with actor "showdown-webhook". The roster check of draft and point-buy leagues runs here; a team outside the roster stores `roster_violation` and records nothing, for an admin to decide.
+5. Whether a game from the webhook confirms the match or awaits the players' confirmation follows the existing submit-and-confirm rules of that competition; the build agent reads `docs/match.md` and asks if the webhook should be treated as a submitter.
+6. Own replay host (upstream `routes.replays`) is not in scope: the stored log is the replay. Linking a PokéTools match page to the log is part of phase 3.
+
+The new table follows the hard rules: RLS enabled, `GRANT ... TO service_role` explicitly, no grant to `anon` or `authenticated`, classification in `league_trash__inventory()` by a new migration because it references matches, row types in `src/types/database.ts`, and a state machine for `showdown_battles.status` (`received → recorded | unmatched | ambiguous | roster_violation | failed`, admin `retry` back to `received`) registered in `src/lib/state-machine/registry.ts` with `npm run docs:state-machines` rerun.
+
+## Security notes
+
+- Secrets: SHOWDOWN_ASSERTION_PRIVATE_KEY, SHOWDOWN_SYNC_SECRET and SHOWDOWN_WEBHOOK_SECRET live in Vercel env and (the two shared secrets) in the VPS env file only. Never in a repository, a log line, an error response or a PR body. Three separate values: a leaked sync secret must not let anyone post results.
+- The assertion endpoint is the crown jewel: anyone who gets an assertion for a name is that name on the PS server. Live guard, exact origin CORS, rate limit, short `tokenexpiry` (set `exports.tokenexpiry = 600` on our server: assertions are used within seconds), challenge format check, no userid override.
+- `exports.legalhosts = ['showdown.plc-toolkit.com']` so an assertion for another host is refused, and `exports.backdoor = false`.
+- `exports.proxyip` set to the reverse proxy's address only (loopback when Caddy runs on the box), otherwise any client could spoof `X-Forwarded-For` and dodge IP bans.
+- The PS server is internet-facing chat: moderation is by the synced staff; `exports.autolockdown` stays on; chat rooms other than lobby are optional.
+- No Supabase credential ever reaches the VPS; it talks to PokéTools over the three endpoints only.
+- No PokéTools endpoint reflects private player data to the PS server beyond ps userids and staff group symbols.
+
+## Licence obligations
+
+- Client (AGPLv3): the public fork must contain the exact source of what showdown.plc-toolkit.com serves, including config and build scripts. Each deploy records the fork's commit hash in the served `index.html` (a meta tag or the footer) and the visible "Source" link points to that commit. Keep upstream's LICENSE and copyright notices. Do not copy client code into PokéTools; PokéTools only links and frames.
+- Server (MIT): keep the LICENSE file in the fork; a private fork is allowed.
+- Assets (D4): sprites and audio are not ours and not in either fork; they are hotlinked. If PS main asks us to stop hotlinking, self-hosting is a separate decision.
+- Non-commercial: no ads or paid features around the Showdown page.
+
+## Related
+
+- [Ruleset Studio](../ruleset-studio.md): versions, pins and the existing challenge string.
+- [Replays](../replays.md): the replay library the ingested logs can feed.
+- [Security patterns](../security-patterns.md): error handling and input validation every new route follows.
+- [Format packs](../format-packs.md) and [Format kit](../format-kit.md): league tuning the generated formats must not duplicate.
