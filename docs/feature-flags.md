@@ -12,6 +12,7 @@ Feature flags are centralized in `src/lib/feature-flags.ts`. Public flags use th
 | `NEXT_PUBLIC_AGENT_POST_MATCH` | `false` | Routes the post-match recap card through the same endpoint (`post_match`). The legacy `/api/ai/match-analysis` route stays the rollback; it has its own flag so the two cards cut over independently ([`ai-agent.md`](./ai-agent.md), [`deprecations.md`](./deprecations.md)) | Rollout |
 | `NEXT_PUBLIC_PWA_ENABLED` | `false` | Enables the offline shell: service worker registration (`/sw.js?v=<build id>`), the install prompt. The only read is `ENABLE_PWA` in `src/lib/feature-flags.ts`. The worker never stores a page (README, "PWA") | Active |
 | `NEXT_PUBLIC_ENABLE_ADMIN_ASSISTANT` | `false` | Shows the Admin Assistant UI (admin nav item; the drawer and `/admin/assistant` as they ship). UI only: the server switch `ADMIN_AGENT_ENABLED` and the route guards are the real gate | Planned (P0 flag) |
+| `NEXT_PUBLIC_ENABLE_SHOWDOWN` | `false` | Shows the self-hosted Pokémon Showdown nav item (and `/showdown` page in Phase 2) when `NEXT_PUBLIC_SHOWDOWN_URL` is also set (`ENABLE_SHOWDOWN` in `src/lib/feature-flags.ts`) | Rollout |
 
 ## Related switches
 Not flags of `src/lib/feature-flags.ts`:
