@@ -118,6 +118,10 @@ the server-side client. The upstream writers that populate the rows it reads:
   aggregates. Documented in [PKMN](./pkmn.md) and [`poketools-spec.md`](./poketools-spec.md) §5.
 - Admin "import replay → manual assign" entrypoint (commit `0418730`,
   [Match](./match.md)).
+- `POST /api/showdown/battle-result` — HMAC-signed webhook from the self-hosted
+  Pokémon Showdown server; stores the public battle log in `showdown_battles`
+  and binds the recorded game with `showdown://{battleId}` (no upload to
+  `replay.pokemonshowdown.com`). See [Showdown](./showdown.md).
 
 ## Dependencies
 

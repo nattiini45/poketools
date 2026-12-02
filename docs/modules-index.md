@@ -100,7 +100,7 @@ This is the central documentation index for all major PokéTools modules.
 
 - **Security Patterns** — Full OWASP mapping, mandatory error-handling pattern, input-validation pattern (always-needed subset lives in `AGENTS.md`). See [Security Patterns](./security-patterns.md), which also covers the CSP report endpoint (`src/lib/security`).
 - **Dependencies** — Gotcha-prone packages (`next-auth` beta, `@pkmn/*`, `motion`, Zod date encoding, `@tanstack/react-virtual`). See [Dependencies](./dependencies.md).
-- **Showdown integration (planned)** — Build handoff for a self-hosted Pokémon Showdown server on its own subdomain, framed by a /showdown page, with a Discord-to-Showdown login assertion bridge, format export from pinned ruleset versions and a battle-result webhook. Not built yet. See [Showdown integration](./showdown/README.md); build agents start at [AGENT-START](./showdown/AGENT-START.md).
+- **Showdown integration** — Self-hosted Pokémon Showdown server on its own subdomain, framed by `/showdown`, with RSA-SHA256 Discord-to-Showdown login assertions, live staff and format sync, and a signed battle-result webhook + `/admin/showdown` inbox. Local Phases 1–3 implemented; VPS/hosted rollout tracked in [Showdown integration](./showdown/README.md) and [build plan](./showdown/build-plan.md).
 - **Review Remediation** — Truth-grounded procedure for working automated code-review and CI findings (review bots, CI failures, `npm audit`). See [Review Remediation](./review-remediation.md).
 
 ## Module Documentation
