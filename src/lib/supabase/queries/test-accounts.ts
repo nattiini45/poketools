@@ -2,7 +2,7 @@ import 'server-only';
 
 import { randomInt } from 'node:crypto';
 import { supabase } from '../client';
-import { toPlayer } from './players';
+import { playerWriteError, toPlayer } from './players';
 import { UserFacingError } from '@/lib/api/user-facing-error';
 import type { Player } from '@/types/player';
 
@@ -80,7 +80,7 @@ export async function ensureStandardTestPlayers(): Promise<Player[]> {
     .select('*')
     .order('name');
 
-  if (error) throw error;
+  if (error) throw playerWriteError(error);
   return data.map(toPlayer);
 }
 

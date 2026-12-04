@@ -11,7 +11,7 @@ import { useT } from '@/i18n/client';
 import { navMessages } from '@/i18n/messages/nav';
 import { SPRING } from '@/lib/motion/tokens';
 import { cn } from '@/lib/utils/cn';
-import { BOTTOM_BAR_LINKS, BOTTOM_SHEET_LINKS, extensionLinkIcon, isNavPathActive } from './links';
+import { BOTTOM_BAR_LINKS, BOTTOM_SHEET_LINKS, extensionLinkIcon, isNavPathActive, showdownNavLink } from './links';
 import NavMenuLink from './NavMenuLink';
 
 const TAB =
@@ -48,9 +48,11 @@ export default function BottomTabBar({ extraLinks = [] }: { extraLinks?: readonl
   const [sheetOpen, setSheetOpen] = useState(false);
   if (!session?.player) return null;
 
+  const showdown = showdownNavLink();
   const sheetLinks = [
-    ...BOTTOM_SHEET_LINKS.map((link) => ({ href: link.href, label: t(`links.${link.labelKey}`), icon: link.icon, also: link.also })),
-    ...extraLinks.map((link) => ({ href: link.href, label: link.label, icon: extensionLinkIcon(link.href), also: undefined })),
+    ...BOTTOM_SHEET_LINKS.map((link) => ({ href: link.href, label: t(`links.${link.labelKey}`), icon: link.icon, also: link.also, external: link.external })),
+    ...(showdown ? [{ href: showdown.href, label: t(`links.${showdown.labelKey}`), icon: showdown.icon, also: showdown.also, external: showdown.external }] : []),
+    ...extraLinks.map((link) => ({ href: link.href, label: link.label, icon: extensionLinkIcon(link.href), also: undefined, external: false })),
   ];
   const moreActive = sheetLinks.some((link) => isNavPathActive(pathname, link.href, link.also));
 
@@ -97,7 +99,8 @@ export default function BottomTabBar({ extraLinks = [] }: { extraLinks?: readonl
               key={link.href}
               href={link.href}
               icon={<ItemIcon item={link.icon} />}
-              active={isNavPathActive(pathname, link.href, link.also)}
+              active={!link.external && isNavPathActive(pathname, link.href, link.also)}
+              external={link.external}
               onNavigate={() => setSheetOpen(false)}
             >
               {link.label}

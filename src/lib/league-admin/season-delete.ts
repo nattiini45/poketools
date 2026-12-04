@@ -111,7 +111,7 @@ export const SEASON_DELETE_DERIVED: readonly string[] = ['aggregates', 'player_a
 export const SEASON_DELETE_KEPT: readonly string[] = ['aggregate_rebuild_lock', 'audit_log', 'draft_action_log'];
 
 /** Tables outside the league whose rows point into it; they stay, and lose the link until a restore. */
-export const SEASON_DELETE_UNLINKS: readonly string[] = ['cast_sessions', 'agent_suggestions', 'teams', 'phase_teams', 'player_streaks'];
+export const SEASON_DELETE_UNLINKS: readonly string[] = ['cast_sessions', 'agent_suggestions', 'teams', 'phase_teams', 'player_streaks', 'showdown_battles'];
 
 /** The unlinked tables a restore does not link again (their pointers are recalculated instead). */
 export const SEASON_DELETE_NOT_RELINKED: readonly string[] = ['player_streaks'];

@@ -56,6 +56,7 @@ Each machine below is a column, timestamp or flag combination that moves through
 - [Round](#round) — `rounds.status (enum round_status)`
 - [League](#league) — `seasons.status (enum season_status)`
 - [Season format engine](#season-format-engine) — `season_formats.engine`
+- [Showdown battle ingest status](#showdown-battle-ingest-status) — `showdown_battles.status (CHECK received | recorded | unmatched | ambiguous | roster_violation | failed), match_id, game_id, phase_match_id, phase_game_id, error_code`
 - [Team library publication](#team-library-publication) — `teams / phase_teams library_published_at (published = set) + library_title, library_description, library_tags`
 - [Team roster write locks](#team-roster-write-locks) — `derived: teams / phase_teams locked and match pointers -> matches / phase_matches status; tournament / phase and parent season status/archived`
 - [Team share link](#team-share-link) — `teams / phase_teams share_token + share_enabled_at (on = both set)`
@@ -1617,6 +1618,44 @@ stateDiagram-v2
 | `use_legacy` | `shadow`, `kit` | `legacy` | admin | `src/app/api/seasons/[id]/format/engine/route.ts`<br>`src/lib/supabase/queries/season-formats.ts` |  |
 | `use_shadow` | `legacy`, `kit` | `shadow` | admin | `src/app/api/seasons/[id]/format/engine/route.ts`<br>`src/lib/supabase/queries/season-formats.ts` | Legacy tables stay in charge; the kit is computed alongside for the admin diff. |
 | `use_kit` | `legacy`, `shadow` | `kit` | admin | `src/app/api/seasons/[id]/format/engine/route.ts`<br>`src/lib/supabase/queries/season-formats.ts` | The docs advise going through shadow first; legacy to kit directly stays allowed. |
+
+## Showdown battle ingest status
+
+- **Id:** `showdown.battle`
+- **State lives in:** showdown_battles.status (CHECK received | recorded | unmatched | ambiguous | roster_violation | failed), match_id, game_id, phase_match_id, phase_game_id, error_code
+- **Module doc:** `docs/showdown.md`
+- **States:** `received`, `recorded`, `unmatched`, `ambiguous`, `roster_violation`, `failed`
+- **Actors:** `system`, `admin`
+
+Tracks each battle webhook delivered from the self-hosted Pokémon Showdown server by its unique battle_id. A newly delivered battle starts in received and resolves into recorded, unmatched, ambiguous, roster_violation, or failed. Admins can retry unresolved or failed battles back to received (re-running auto-matching) or explicitly assign an unresolved battle to a target match (recorded).
+
+```mermaid
+stateDiagram-v2
+  [*] --> received
+  received --> recorded: record
+  received --> unmatched: mark_unmatched (system)
+  received --> ambiguous: mark_ambiguous (system)
+  received --> roster_violation: mark_roster_violation (system)
+  received --> failed: mark_failed (system)
+  unmatched --> received: retry (admin)
+  ambiguous --> received: retry (admin)
+  roster_violation --> received: retry (admin)
+  failed --> received: retry (admin)
+  unmatched --> recorded: assign (admin)
+  ambiguous --> recorded: assign (admin)
+  roster_violation --> recorded: assign (admin)
+  recorded --> [*]
+```
+
+| Event | From | To | Actors | Writers | Note |
+| --- | --- | --- | --- | --- | --- |
+| `record` | `received` | `recorded` | system, admin | `src/lib/showdown/ingest.ts`<br>`src/lib/supabase/queries/showdown-battles.ts` | Battle matched a single open match, passed roster validation, and wrote a game through recordGameResult. |
+| `mark_unmatched` | `received` | `unmatched` | system | `src/lib/showdown/ingest.ts`<br>`src/lib/supabase/queries/showdown-battles.ts` | No open match found for the two players and pinned ruleset version. |
+| `mark_ambiguous` | `received` | `ambiguous` | system | `src/lib/showdown/ingest.ts`<br>`src/lib/supabase/queries/showdown-battles.ts` | Multiple open candidate matches or duplicate ps_username match; stored for admin review without guessing. |
+| `mark_roster_violation` | `received` | `roster_violation` | system | `src/lib/showdown/ingest.ts`<br>`src/lib/supabase/queries/showdown-battles.ts` | A team contained species outside the player draft/EPB roster; game not recorded until an admin decides. |
+| `mark_failed` | `received` | `failed` | system | `src/lib/showdown/ingest.ts`<br>`src/lib/supabase/queries/showdown-battles.ts` | Log parsing or downstream pipeline threw an error; raw_log is kept so an admin can retry. |
+| `retry` | `unmatched`, `ambiguous`, `roster_violation`, `failed` | `received` | admin | `src/app/api/admin/showdown/battles/[battleId]/retry/route.ts`<br>`src/lib/supabase/queries/showdown-battles.ts` | Resets an unresolved or failed battle back to received so ingest re-evaluates it. |
+| `assign` | `unmatched`, `ambiguous`, `roster_violation` | `recorded` | admin | `src/app/api/admin/showdown/battles/[battleId]/assign/route.ts`<br>`src/lib/supabase/queries/showdown-battles.ts` | Admin assigns an unresolved battle to a specific match (with optional roster override) and records the game. |
 
 ## Team library publication
 

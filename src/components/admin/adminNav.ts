@@ -13,6 +13,7 @@
  */
 import type shellEn from '@/i18n/messages/shell/en';
 import type { ItemIconId } from '@/lib/pkmn/item-icons';
+import { isShowdownEnabled } from '@/lib/showdown/public-url';
 
 export type AdminNavGroupKey = keyof typeof shellEn.admin.groups;
 export type AdminNavItemKey = keyof typeof shellEn.admin.items;
@@ -30,6 +31,8 @@ export interface AdminNavItem {
   sub?: boolean;
   /** The Admin Assistant: shown only while `AdminRoles.assistantEnabled` is true. */
   assistant?: boolean;
+  /** Shown only while the Showdown integration is enabled (`NEXT_PUBLIC_ENABLE_SHOWDOWN`). */
+  showdown?: boolean;
 }
 
 export interface AdminNavGroup {
@@ -102,6 +105,7 @@ export const ADMIN_NAV: readonly AdminNavGroup[] = [
       { href: '/admin/data', labelKey: 'data', siteAdminOnly: true },
       { href: '/admin/meta-data', labelKey: 'metaData', siteAdminOnly: true },
       { href: '/admin/audit', labelKey: 'audit', siteAdminOnly: true },
+      { href: '/admin/showdown', labelKey: 'showdown', siteAdminOnly: true, showdown: true },
       { href: '/admin/test-players', labelKey: 'testPlayers', siteAdminOnly: true },
       { href: '/admin/assistant', labelKey: 'assistant', assistant: true },
       {
@@ -122,9 +126,10 @@ export interface AdminRoles {
 }
 
 function mayOpen(
-  item: { siteAdminOnly?: boolean; superadminOnly?: boolean; assistant?: boolean },
+  item: { siteAdminOnly?: boolean; superadminOnly?: boolean; assistant?: boolean; showdown?: boolean },
   roles: AdminRoles,
 ): boolean {
+  if (item.showdown && !isShowdownEnabled()) return false;
   if (item.assistant && roles.assistantEnabled !== true) return false;
   if (item.superadminOnly) return roles.isSuperadmin;
   if (item.siteAdminOnly) return roles.isSiteAdmin;

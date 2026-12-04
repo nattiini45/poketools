@@ -23,6 +23,7 @@ export default {
   INVALID_PLAYER_ID: 'Player not found',
   player_identity_required: 'A registered player needs a Discord ID or a linked account. Only guests may have neither.',
   player_identity_taken: 'This Discord ID or account already belongs to another player.',
+  ps_username_taken: 'This Pokémon Showdown username is already linked to another player.',
   player_update_forbidden: 'Not authorized to update this player',
   creator_status_superadmin_only: 'Only the superadmin can manage creator status',
   admin_status_superadmin_only: 'Only the superadmin can manage site admin status',

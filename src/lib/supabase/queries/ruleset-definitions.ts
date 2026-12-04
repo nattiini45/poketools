@@ -674,3 +674,89 @@ export async function resolveNamedRulesets(ids: readonly string[]): Promise<Map<
   }
   return resolved;
 }
+
+/** Published ruleset version pinned by at least one live (non-completed, non-archived) league or tournament. */
+export interface LivePinnedRulesetVersion {
+  id: string;
+  version_no: number;
+  name_text: string;
+  resolved: ResolvedRules;
+}
+
+const LIVE_PIN_VERSION_CAP = 200;
+
+/**
+ * Bounded query of published ruleset versions pinned by live leagues (`seasons`) or live
+ * tournaments (`tournaments`) — excluding completed, archived, and trashed competitions.
+ * Used by Showdown format export (`GET /api/showdown/formats`) and battle-result ingest.
+ */
+export async function listPinnedLiveRulesetVersions(): Promise<LivePinnedRulesetVersion[]> {
+  const [seasonPins, tournamentPins, phasePins] = await Promise.all([
+    readBoundedPages<{ id: string; ruleset_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from('seasons')
+          .select('id, ruleset_id')
+          .neq('status', 'completed')
+          .eq('archived', false)
+          .not('ruleset_id', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { label: 'listPinnedLiveRulesetVersions:seasons' },
+    ),
+    readBoundedPages<{ id: string; ruleset_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from('tournaments')
+          .select('id, ruleset_id')
+          .neq('status', 'completed')
+          .eq('archived', false)
+          .not('ruleset_id', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { label: 'listPinnedLiveRulesetVersions:tournaments' },
+    ),
+    readBoundedPages<{ id: string; ruleset_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from('league_phases')
+          .select('id, ruleset_id')
+          .neq('status', 'completed')
+          .eq('archived', false)
+          .eq('legacy', false)
+          .not('ruleset_id', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { label: 'listPinnedLiveRulesetVersions:league_phases' },
+    ),
+  ]);
+
+  const versionIds = [
+    ...new Set(
+      [...seasonPins.rows, ...tournamentPins.rows, ...phasePins.rows]
+        .map((row) => row.ruleset_id)
+        .filter((id): id is string => typeof id === 'string' && isKnownIdShape(id)),
+    ),
+  ].slice(0, LIVE_PIN_VERSION_CAP);
+
+  if (versionIds.length === 0) return [];
+
+  const versions: LivePinnedRulesetVersion[] = [];
+  for (let i = 0; i < versionIds.length; i += NAMED_CHUNK) {
+    const chunk = versionIds.slice(i, i + NAMED_CHUNK);
+    const { data, error } = await supabase
+      .from('ruleset_definition_versions')
+      .select('id, version_no, name_text, resolved')
+      .in('id', chunk);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      versions.push({
+        id: row.id,
+        version_no: row.version_no,
+        name_text: row.name_text,
+        resolved: row.resolved as unknown as ResolvedRules,
+      });
+    }
+  }
+  return versions;
+}

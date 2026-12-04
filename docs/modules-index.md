@@ -39,6 +39,7 @@ This is the central documentation index for all major PokéTools modules.
 - **Discord** — Webhook and embed notification system. See [Discord](./discord.md).
 - **Format notifications** — In-app inbox of kit leagues (a rule's `notify`, challenge events): src/lib/format-engine/notifications, /api/notifications, src/lib/supabase/queries/format-notifications.ts, src/components/notifications/NotificationBell.tsx. See [Format Kit](./format-kit.md#notifications).
 - **Web Push** — Draft turn alerts on the player's devices: src/lib/push (VAPID configuration, endpoint allow-list, payloads, sender, claim mapping, browser layer), /api/push/subscriptions, src/lib/supabase/queries/push-subscriptions.ts, the push handlers in public/sw.js, the draft room's bell and the settings card. See [Push](./push.md).
+- **Showdown** — Self-hosted Pokémon Showdown integration (`src/lib/showdown`). See [Showdown](./showdown.md) and [Showdown integration spec](./showdown/README.md).
 - **AI (legacy single-shot)** — Pre-agent match/tournament analysis routes; soft-deprecated, kept as rollback. See [AI](./ai.md) and [Deprecations](./deprecations.md#legacy-ai-paths-single-shot--agent-replacements-flagged-cutover-pending).
 - **AI Agent** — Multi-persona, tool-using agent (chat, match analysis, tournament report); model router with live-verified fallback, per-player memory, eval harness. Replaces the legacy AI paths on most surfaces. See [AI Agent](./ai-agent.md).
 - **Feature Flags / Deprecations** — Runtime gates and sunset policies. See [Feature Flags](./feature-flags.md), [Deprecations](./deprecations.md).
@@ -99,7 +100,7 @@ This is the central documentation index for all major PokéTools modules.
 
 - **Security Patterns** — Full OWASP mapping, mandatory error-handling pattern, input-validation pattern (always-needed subset lives in `AGENTS.md`). See [Security Patterns](./security-patterns.md), which also covers the CSP report endpoint (`src/lib/security`).
 - **Dependencies** — Gotcha-prone packages (`next-auth` beta, `@pkmn/*`, `motion`, Zod date encoding, `@tanstack/react-virtual`). See [Dependencies](./dependencies.md).
-- **Showdown integration (planned)** — Build handoff for a self-hosted Pokémon Showdown server on its own subdomain, framed by a /showdown page, with a Discord-to-Showdown login assertion bridge, format export from pinned ruleset versions and a battle-result webhook. Not built yet. See [Showdown integration](./showdown/README.md); build agents start at [AGENT-START](./showdown/AGENT-START.md).
+- **Showdown integration** — Self-hosted Pokémon Showdown server on its own subdomain, framed by `/showdown`, with RSA-SHA256 Discord-to-Showdown login assertions, live staff and format sync, and a signed battle-result webhook + `/admin/showdown` inbox. Local Phases 1–3 implemented; VPS/hosted rollout tracked in [Showdown integration](./showdown/README.md) and [build plan](./showdown/build-plan.md).
 - **Review Remediation** — Truth-grounded procedure for working automated code-review and CI findings (review bots, CI failures, `npm audit`). See [Review Remediation](./review-remediation.md).
 
 ## Module Documentation
@@ -248,6 +249,7 @@ When modifying a module:
 - [Security Patterns](./security-patterns.md)
 - [Dependencies](./dependencies.md)
 - [Review Remediation](./review-remediation.md)
+- [Showdown Module](./showdown.md)
 - [Feature Flags](./feature-flags.md)
 - [i18n Module](./i18n.md)
 - [Deprecations](./deprecations.md)

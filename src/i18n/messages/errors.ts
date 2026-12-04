@@ -23,6 +23,7 @@ import type draftLegacyEn from './errors/draft-legacy/en';
 import type matchesEn from './errors/matches/en';
 import type playersEn from './errors/players/en';
 import type seasonsEn from './errors/seasons/en';
+import type showdownEn from './errors/showdown/en';
 import type statsEn from './errors/stats/en';
 import type teamsEn from './errors/teams/en';
 import type tournamentsEn from './errors/tournaments/en';
@@ -37,6 +38,7 @@ import { errorsDraftLegacy } from './errors/draft-legacy';
 import { errorsMatches } from './errors/matches';
 import { errorsPlayers } from './errors/players';
 import { errorsSeasons } from './errors/seasons';
+import { errorsShowdown } from './errors/showdown';
 import { errorsStats } from './errors/stats';
 import { errorsTeams } from './errors/teams';
 import { errorsTournaments } from './errors/tournaments';
@@ -53,6 +55,7 @@ export {
   errorsMatches,
   errorsPlayers,
   errorsSeasons,
+  errorsShowdown,
   errorsStats,
   errorsTeams,
   errorsTournaments,
@@ -67,6 +70,7 @@ export const ERROR_CATALOGS = {
   tournaments: errorsTournaments,
   matches: errorsMatches,
   seasons: errorsSeasons,
+  showdown: errorsShowdown,
   admin: errorsAdmin,
   adminAssistant: errorsAdminAssistant,
   ai: errorsAi,
@@ -83,6 +87,7 @@ type AllErrorMessages = typeof commonEn &
   typeof tournamentsEn &
   typeof matchesEn &
   typeof seasonsEn &
+  typeof showdownEn &
   typeof adminEn &
   typeof adminAssistantEn &
   typeof aiEn &

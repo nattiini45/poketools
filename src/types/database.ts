@@ -7811,6 +7811,98 @@ export type Database = {
           },
         ]
       }
+      showdown_battles: {
+        Row: {
+          battle_id: string
+          ended_at: string
+          error_code: string | null
+          error_detail: string | null
+          format_id: string
+          game_id: string | null
+          id: string
+          match_id: string | null
+          p1_userid: string
+          p2_userid: string
+          payload_meta: Json
+          phase_game_id: string | null
+          phase_match_id: string | null
+          raw_log: string
+          received_at: string
+          status: string
+          updated_at: string
+          winner_userid: string | null
+        }
+        Insert: {
+          battle_id: string
+          ended_at: string
+          error_code?: string | null
+          error_detail?: string | null
+          format_id: string
+          game_id?: string | null
+          id?: string
+          match_id?: string | null
+          p1_userid: string
+          p2_userid: string
+          payload_meta?: Json
+          phase_game_id?: string | null
+          phase_match_id?: string | null
+          raw_log: string
+          received_at?: string
+          status?: string
+          updated_at?: string
+          winner_userid?: string | null
+        }
+        Update: {
+          battle_id?: string
+          ended_at?: string
+          error_code?: string | null
+          error_detail?: string | null
+          format_id?: string
+          game_id?: string | null
+          id?: string
+          match_id?: string | null
+          p1_userid?: string
+          p2_userid?: string
+          payload_meta?: Json
+          phase_game_id?: string | null
+          phase_match_id?: string | null
+          raw_log?: string
+          received_at?: string
+          status?: string
+          updated_at?: string
+          winner_userid?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "showdown_battles_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "showdown_battles_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "showdown_battles_phase_game_id_fkey"
+            columns: ["phase_game_id"]
+            isOneToOne: false
+            referencedRelation: "phase_games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "showdown_battles_phase_match_id_fkey"
+            columns: ["phase_match_id"]
+            isOneToOne: false
+            referencedRelation: "phase_matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       smogon_sample_sets: {
         Row: {
           description: string | null

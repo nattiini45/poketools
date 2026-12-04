@@ -9,6 +9,7 @@ import {
   extensionLinkIcon,
   isNavPathActive,
   primaryNavLinks,
+  showdownNavLink,
 } from '../nav/links';
 import { navMessages } from '@/i18n/messages/nav';
 
@@ -72,6 +73,18 @@ describe('isNavPathActive', () => {
     expect(isNavPathActive('/leagues/abc/draft', '/leagues')).toBe(true);
     expect(isNavPathActive('/leaguesque', '/leagues')).toBe(false);
     expect(isNavPathActive(null, '/leagues')).toBe(false);
+  });
+
+  it('returns the Showdown /showdown nav link only when both ENABLE_SHOWDOWN and URL are set', () => {
+    expect(showdownNavLink(false, 'https://showdown.plc-toolkit.com')).toBeNull();
+    expect(showdownNavLink(true, '')).toBeNull();
+    expect(showdownNavLink(true, 'https://showdown.plc-toolkit.com/')).toEqual({
+      href: '/showdown',
+      labelKey: 'showdown',
+      icon: 'vs-seeker',
+    });
+    expect(navMessages.en.links.showdown).toBe('Showdown');
+    expect(navMessages.de.links.showdown).toBe('Showdown');
   });
 
   it('lights Wiki on a Pokémon page and Teams under More on the team library', () => {

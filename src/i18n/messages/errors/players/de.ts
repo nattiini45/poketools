@@ -14,6 +14,7 @@ export default defineDe<typeof en>()({
   player_identity_required:
     'Ein registrierter Spieler braucht eine Discord-ID oder ein verknüpftes Konto. Nur Gäste dürfen beides weglassen.',
   player_identity_taken: 'Diese Discord-ID oder dieses Konto gehört bereits einem anderen Spieler.',
+  ps_username_taken: 'Dieser Pokémon-Showdown-Name ist bereits mit einem anderen Spieler verknüpft.',
   player_update_forbidden: 'Du darfst diesen Spieler nicht bearbeiten.',
   creator_status_superadmin_only: 'Nur der Superadmin kann den Creator-Status vergeben.',
   admin_status_superadmin_only: 'Nur der Superadmin kann den Admin-Status vergeben oder entziehen.',

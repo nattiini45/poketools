@@ -17,6 +17,8 @@ import { DEFAULT_PLAYER_SORT, type PlayerSort } from '@/lib/players/player-sort'
 import { playerStatusMachine } from '@/lib/players/player-status-state';
 import { getPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import { countLeagueTrashForPlayer } from './league-trash';
+import { readAllPages } from '@/lib/supabase/read-all-pages';
+import { toShowdownId } from '@/lib/showdown/assertion';
 
 type PlayerRow = Tables<'players'>;
 
@@ -291,6 +293,48 @@ export async function getPlayerByPsUsername(psUsername: string): Promise<Player 
 }
 
 /**
+ * Defense-in-depth collision check for Showdown SSO and battle-result ingest:
+ * returns true if another active player shares the same canonical PS userid (`toID(ps_username)`).
+ */
+export async function hasActivePsUsernameCollision(
+  psUsernameId: string,
+  excludePlayerId: string,
+): Promise<boolean> {
+  if (!psUsernameId) return false;
+
+  const rows = await readAllPages<{ id: string; ps_username: string }>((from, to) =>
+    supabase
+      .from('players')
+      .select('id, ps_username')
+      .eq('status', 'active')
+      .neq('id', excludePlayerId)
+      .neq('ps_username', '')
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+
+  return rows.some((row) => toShowdownId(row.ps_username) === psUsernameId);
+}
+
+/**
+ * Read active players with a linked `ps_username` for Showdown staff sync.
+ * Returns only the narrow fields needed to compute `{ userid, group }` and detect collisions.
+ */
+export async function listActivePlayersForShowdownStaff(): Promise<
+  Array<{ id: string; ps_username: string; is_admin: boolean; discord_id: string | null; status: string }>
+> {
+  return readAllPages((from, to) =>
+    supabase
+      .from('players')
+      .select('id, ps_username, is_admin, discord_id, status')
+      .eq('status', 'active')
+      .neq('ps_username', '')
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
+}
+
+/**
  * Batch-fetch multiple players by ID in a single query.
  * Returns a Map keyed by player ID for O(1) lookup.
  */
@@ -445,7 +489,11 @@ export async function createPlayer(input: PlayerRegistration): Promise<Player> {
  *   applied, any guest) -> 400 `player_identity_required`.
  * - 23505 on players_discord_id_key / players_auth_user_id_key: the identity
  *   already belongs to another player -> 409 `player_identity_taken`.
+ * - 23505 on players_ps_username_showdown_id_key: another player already holds
+ *   the same Showdown ID (toID of ps_username) -> 409 `ps_username_taken`.
  */
+export const PS_USERNAME_UNIQUE_INDEX = 'players_ps_username_showdown_id_key';
+
 export function playerWriteError(error: { code?: string; message?: string; details?: string | null }): unknown {
   const text = `${error.message ?? ''} ${error.details ?? ''}`;
   if (error.code === '23514' && text.includes('players_identity_check')) {
@@ -462,6 +510,13 @@ export function playerWriteError(error: { code?: string; message?: string; detai
     console.error('[players] identity already linked to another player:', error);
     return new UserFacingError('This Discord ID or account already belongs to another player.', {
       code: 'player_identity_taken',
+      status: 409,
+    });
+  }
+  if (error.code === '23505' && text.includes(PS_USERNAME_UNIQUE_INDEX)) {
+    console.error('[players] Showdown username already linked to another player:', error);
+    return new UserFacingError('This Pokémon Showdown username is already linked to another player.', {
+      code: 'ps_username_taken',
       status: 409,
     });
   }
@@ -507,7 +562,7 @@ export async function upsertPlayersByDiscordId(inputs: PlayerRegistration[]): Pr
     .upsert(inputs.map(playerInsert), { onConflict: 'discord_id' })
     .select();
 
-  if (error) throw error;
+  if (error) throw playerWriteError(error);
   return data.map(toPlayer);
 }
 
@@ -528,7 +583,7 @@ export async function updatePlayer(id: string, input: PlayerUpdate): Promise<Pla
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) throw playerWriteError(error);
   return toPlayer(data);
 }
 

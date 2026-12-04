@@ -74,6 +74,7 @@ export default defineDe<typeof en>()({
       data: 'Datenwerkzeuge',
       metaData: 'Metadaten',
       audit: 'Protokoll',
+      showdown: 'Showdown-Kämpfe',
       testPlayers: 'Testspieler',
       kale: 'Kale-Konsole',
     },

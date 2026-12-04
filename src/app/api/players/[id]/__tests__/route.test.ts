@@ -51,6 +51,7 @@ import { GET, PATCH, DELETE } from '@/app/api/players/[id]/route';
 import { logAuditEvent } from '@/lib/audit/log';
 import { resolveSuperadminPlayerId } from '@/lib/auth/superadmin';
 import { revalidateTag } from 'next/cache';
+import { UserFacingError } from '@/lib/api/user-facing-error';
 import { requireAuth, requireAdmin, isSuperadmin, isSuperadminNow, AuthError } from '@/lib/auth/helpers';
 import {
   getPlayerById,
@@ -289,6 +290,27 @@ describe('PATCH /api/players/[id]', () => {
     expect(vi.mocked(updatePlayer)).toHaveBeenCalledWith('51541de2-cef5-42ee-8563-d412cf4563a2', { ps_username: 'NewPS' });
     // The profile card shows the usernames from the public read cache.
     expectPlayerReadsExpired('51541de2-cef5-42ee-8563-d412cf4563a2');
+  });
+
+  it('answers 409 ps_username_taken when the Showdown ID is already linked to another player', async () => {
+    vi.mocked(requireAuth).mockResolvedValue(selfSession);
+    vi.mocked(updatePlayer).mockRejectedValue(
+      new UserFacingError('This Pokémon Showdown username is already linked to another player.', {
+        code: 'ps_username_taken',
+        status: 409,
+      }),
+    );
+
+    const request = {
+      json: vi.fn().mockResolvedValue({ ps_username: 'Ash-K' }),
+    } as unknown as NextRequest;
+
+    const response = await PATCH(request, makeRouteArgs('51541de2-cef5-42ee-8563-d412cf4563a2'));
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body.code).toBe('ps_username_taken');
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it('admin can update any field', async () => {
