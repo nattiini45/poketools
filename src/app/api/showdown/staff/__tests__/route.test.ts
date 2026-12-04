@@ -25,6 +25,7 @@ function makeReq(authHeader?: string): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.NEXT_PUBLIC_ENABLE_SHOWDOWN = 'true';
   process.env.SHOWDOWN_SYNC_SECRET = 'test-sync-secret';
   process.env.SUPERADMIN_DISCORD_ID = '999999999999999999';
   mockListPlayers.mockResolvedValue([
@@ -42,6 +43,13 @@ afterEach(() => {
 describe('GET /api/showdown/staff', () => {
   it('returns 503 when SHOWDOWN_SYNC_SECRET is unset', async () => {
     delete process.env.SHOWDOWN_SYNC_SECRET;
+    const res = await GET(makeReq('Bearer test-sync-secret'));
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe('showdown_not_configured');
+  });
+
+  it('returns 503 while NEXT_PUBLIC_ENABLE_SHOWDOWN is off, even with the secret set', async () => {
+    process.env.NEXT_PUBLIC_ENABLE_SHOWDOWN = 'false';
     const res = await GET(makeReq('Bearer test-sync-secret'));
     expect(res.status).toBe(503);
     expect((await res.json()).code).toBe('showdown_not_configured');

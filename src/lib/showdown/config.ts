@@ -7,7 +7,7 @@ import {
   showdownWebhookEnvSchema,
 } from '@/lib/env';
 import { normalizePemKey } from './assertion';
-import { normalizeShowdownUrl } from './public-url';
+import { isShowdownEnabled, normalizeShowdownUrl } from './public-url';
 
 export interface ShowdownAssertionConfig {
   privateKeyPem: string;
@@ -18,9 +18,10 @@ export interface ShowdownAssertionConfig {
 
 /**
  * Read and validate the Showdown login-assertion server config.
- * Returns `null` when required variables are unset (feature not configured on this deployment).
+ * Returns `null` when the feature flag is off or required variables are unset (feature not configured on this deployment).
  */
 export function readShowdownAssertionConfig(): ShowdownAssertionConfig | null {
+  if (!isShowdownEnabled()) return null;
   const env = readEnv(showdownAssertionEnvSchema);
   if (!env.SHOWDOWN_ASSERTION_PRIVATE_KEY || !env.SHOWDOWN_CLIENT_ORIGIN) return null;
 
@@ -45,12 +46,14 @@ export function readShowdownAssertionConfig(): ShowdownAssertionConfig | null {
 
 /** Return the configured sync bearer secret, or null when unset. */
 export function readShowdownSyncSecret(): string | null {
+  if (!isShowdownEnabled()) return null;
   const env = readEnv(showdownSyncEnvSchema);
   return env.SHOWDOWN_SYNC_SECRET ?? null;
 }
 
 /** Return the configured webhook HMAC secret, or null when unset. */
 export function readShowdownWebhookSecret(): string | null {
+  if (!isShowdownEnabled()) return null;
   const env = readEnv(showdownWebhookEnvSchema);
   return env.SHOWDOWN_WEBHOOK_SECRET ?? null;
 }

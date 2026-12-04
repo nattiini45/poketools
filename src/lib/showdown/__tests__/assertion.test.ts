@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  normalizePemKey,
   parseChallstr,
   SHOWDOWN_KEY_ALGO,
   signShowdownAssertion,
@@ -236,5 +237,22 @@ describe('signShowdownAssertion', () => {
     expect(
       psValidateToken(tampered, VALID_CHALLENGE, 'blue', publicKey, ['showdown.plc-toolkit.com'], nowSeconds),
     ).toEqual({ ok: false, reason: 'bad_signature' });
+  });
+});
+
+describe('normalizePemKey', () => {
+  it('keeps a PEM and expands escaped newlines', () => {
+    expect(normalizePemKey(`  ${privateKey.trim().replace(/\n/g, '\\n')}  `)).toBe(privateKey.trim());
+  });
+
+  it('decodes a base64-encoded PEM', () => {
+    const encoded = Buffer.from(privateKey, 'utf8').toString('base64');
+    expect(normalizePemKey(`${encoded}\n`)).toBe(privateKey.trim());
+    expect(() => crypto.createPrivateKey(normalizePemKey(encoded))).not.toThrow();
+  });
+
+  it('leaves base64 text that is not a PEM unchanged', () => {
+    const notPem = Buffer.from('not a key', 'utf8').toString('base64');
+    expect(normalizePemKey(notPem)).toBe(notPem);
   });
 });

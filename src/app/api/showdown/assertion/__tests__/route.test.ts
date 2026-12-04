@@ -77,6 +77,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.NEXT_PUBLIC_ENABLE_SHOWDOWN = 'true';
   process.env.SHOWDOWN_ASSERTION_PRIVATE_KEY = privateKey;
   process.env.SHOWDOWN_ASSERTION_KEY_ID = '101';
   process.env.SHOWDOWN_CLIENT_ORIGIN = VALID_ORIGIN;

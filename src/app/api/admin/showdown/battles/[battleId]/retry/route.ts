@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isShowdownEnabled } from '@/lib/showdown/public-url';
+import { logger } from '@/lib/logger';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { safeErrorResponse } from '@/lib/api/error-response';
 import {
@@ -31,6 +33,13 @@ export async function POST(
 ) {
   try {
     const admin = await requireAdmin();
+    if (!isShowdownEnabled()) {
+      logger.warn('showdown/admin', 'Showdown admin route called while the integration is disabled');
+      return NextResponse.json<ApiResult<never>>(
+        { success: false, error: showdownErrors.showdown_not_configured, code: 'showdown_not_configured' },
+        { status: 404 },
+      );
+    }
     const { battleId } = await context.params;
     const trimmedId = battleId.trim();
 

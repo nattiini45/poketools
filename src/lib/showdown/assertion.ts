@@ -69,7 +69,12 @@ export function validateShowdownUsername(psUsername: string | null | undefined):
 
 /** Convert env-escaped `\n` sequences in a PEM string back to real newlines. */
 export function normalizePemKey(raw: string): string {
-  return raw.replace(/\\n/g, '\n').trim();
+  const trimmed = raw.trim();
+  if (!trimmed.includes('-----BEGIN') && /^[A-Za-z0-9+/=\s]+$/.test(trimmed)) {
+    const decoded = Buffer.from(trimmed.replace(/\s+/g, ''), 'base64').toString('utf8');
+    if (decoded.trimStart().startsWith('-----BEGIN')) return decoded.replace(/\\n/g, '\n').trim();
+  }
+  return trimmed.replace(/\\n/g, '\n').trim();
 }
 
 export interface SignAssertionInput {

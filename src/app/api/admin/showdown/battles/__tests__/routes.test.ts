@@ -64,6 +64,7 @@ const P2_UUID = '44444444-4444-4444-8444-444444444444';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'true');
   mocks.requireAdmin.mockResolvedValue(ADMIN_PLAYER);
   mocks.requireAnyAdmin.mockResolvedValue(ADMIN_PLAYER);
   mocks.listShowdownBattles.mockResolvedValue({ rows: [], total: 0 });
@@ -71,6 +72,14 @@ beforeEach(() => {
 });
 
 describe('GET /api/admin/showdown/battles', () => {
+  it('answers 404 showdown_not_configured while the integration is disabled', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'false');
+    const res = await listBattles(new NextRequest('http://localhost/api/admin/showdown/battles'));
+    expect(res.status).toBe(404);
+    expect((await res.json()).code).toBe('showdown_not_configured');
+    expect(mocks.listShowdownBattles).not.toHaveBeenCalled();
+  });
+
   it('lists unresolved battles by default with live requireAdmin', async () => {
     mocks.listShowdownBattles.mockResolvedValue({
       rows: [{ battle_id: 'battle-plcgen9ouv1-1', status: 'unmatched' }],

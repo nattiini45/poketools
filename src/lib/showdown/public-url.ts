@@ -18,6 +18,11 @@ export function normalizeShowdownUrl(raw: string | undefined | null): string | n
   }
 }
 
+/** Whether the deployment turned the Showdown integration on (`NEXT_PUBLIC_ENABLE_SHOWDOWN=true`). */
+export function isShowdownEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_ENABLE_SHOWDOWN === 'true';
+}
+
 /**
  * Return the configured Showdown origin when both `NEXT_PUBLIC_ENABLE_SHOWDOWN=true`
  * and a valid `NEXT_PUBLIC_SHOWDOWN_URL` are set; otherwise null.

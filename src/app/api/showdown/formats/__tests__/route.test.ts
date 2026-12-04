@@ -20,6 +20,7 @@ function makeReq(authHeader?: string): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.NEXT_PUBLIC_ENABLE_SHOWDOWN = 'true';
   process.env.SHOWDOWN_SYNC_SECRET = 'test-formats-secret';
   mockListPinned.mockResolvedValue([
     {

@@ -489,7 +489,11 @@ export async function createPlayer(input: PlayerRegistration): Promise<Player> {
  *   applied, any guest) -> 400 `player_identity_required`.
  * - 23505 on players_discord_id_key / players_auth_user_id_key: the identity
  *   already belongs to another player -> 409 `player_identity_taken`.
+ * - 23505 on players_ps_username_showdown_id_key: another player already holds
+ *   the same Showdown ID (toID of ps_username) -> 409 `ps_username_taken`.
  */
+export const PS_USERNAME_UNIQUE_INDEX = 'players_ps_username_showdown_id_key';
+
 export function playerWriteError(error: { code?: string; message?: string; details?: string | null }): unknown {
   const text = `${error.message ?? ''} ${error.details ?? ''}`;
   if (error.code === '23514' && text.includes('players_identity_check')) {
@@ -506,6 +510,13 @@ export function playerWriteError(error: { code?: string; message?: string; detai
     console.error('[players] identity already linked to another player:', error);
     return new UserFacingError('This Discord ID or account already belongs to another player.', {
       code: 'player_identity_taken',
+      status: 409,
+    });
+  }
+  if (error.code === '23505' && text.includes(PS_USERNAME_UNIQUE_INDEX)) {
+    console.error('[players] Showdown username already linked to another player:', error);
+    return new UserFacingError('This Pokémon Showdown username is already linked to another player.', {
+      code: 'ps_username_taken',
       status: 409,
     });
   }
@@ -551,7 +562,7 @@ export async function upsertPlayersByDiscordId(inputs: PlayerRegistration[]): Pr
     .upsert(inputs.map(playerInsert), { onConflict: 'discord_id' })
     .select();
 
-  if (error) throw error;
+  if (error) throw playerWriteError(error);
   return data.map(toPlayer);
 }
 
@@ -572,7 +583,7 @@ export async function updatePlayer(id: string, input: PlayerUpdate): Promise<Pla
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) throw playerWriteError(error);
   return toPlayer(data);
 }
 

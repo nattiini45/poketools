@@ -16,7 +16,7 @@ const { mockBuilder } = vi.hoisted(() => {
 
 vi.mock('@/lib/supabase/client', () => ({ supabase: mockBuilder }));
 
-import { claimGuestPlayer, createPlayer, createPlayersBatch, playerWriteError } from '../players';
+import { claimGuestPlayer, createPlayer, createPlayersBatch, playerWriteError, updatePlayer } from '../players';
 import { UserFacingError } from '@/lib/api/user-facing-error';
 
 const guestRow = {
@@ -142,6 +142,32 @@ describe('playerWriteError', () => {
     expect(
       playerWriteError({ code: '23505', message: 'violates unique constraint "players_auth_user_id_key"' }),
     ).toMatchObject({ code: 'player_identity_taken' });
+  });
+
+  it('maps the Showdown ID unique index to a 409 ps_username_taken', () => {
+    const mapped = playerWriteError({
+      code: '23505',
+      message: 'duplicate key value violates unique constraint "players_ps_username_showdown_id_key"',
+    });
+    expect(mapped).toBeInstanceOf(UserFacingError);
+    expect(mapped).toMatchObject({ code: 'ps_username_taken', statusCode: 409 });
+  });
+});
+
+describe('updatePlayer', () => {
+  it('throws ps_username_taken when another player holds the same Showdown ID', async () => {
+    mockBuilder.single.mockResolvedValue({
+      data: null,
+      error: {
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "players_ps_username_showdown_id_key"',
+        details: 'Key (regexp_replace(lower(ps_username), ...))=(ashk) already exists.',
+      },
+    });
+    await expect(updatePlayer('p-1', { ps_username: 'Ash-K' })).rejects.toMatchObject({
+      code: 'ps_username_taken',
+      statusCode: 409,
+    });
   });
 });
 
