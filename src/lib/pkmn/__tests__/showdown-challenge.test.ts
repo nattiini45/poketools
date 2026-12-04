@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CLAUSES } from '../clauses';
 import {
+  SHOWDOWN_CLAUSE_BANS,
   showdownChallengeFormat,
   showdownFormatName,
   toShowdownChallenge,
@@ -153,6 +155,61 @@ describe('toShowdownFormatEntry parity with toShowdownChallenge (Step 3.1)', () 
           ),
       );
       expect(joined.clauses).toEqual(expectedClauses);
+    }
+  });
+});
+
+describe('clauses Showdown has no rule for', () => {
+  it('writes the Moody Clause as a ban of the Moody ability', () => {
+    const resolved = rulesFromBans({ gen: 9, universe: 'national', clauses: ['Species Clause', 'Moody Clause'] });
+    const entry = toShowdownFormatEntry(showdownFormatName('Moody', 1), resolved);
+    expect(entry.ruleset).toEqual(['gen9nationaldexag', 'Species Clause']);
+    expect(entry.banlist).toEqual(['ability:moody']);
+    expect(toShowdownChallenge(resolved)).toBe('gen9nationaldexag @@@ -ability:moody, Species Clause');
+  });
+
+  it('does not ban Moody twice when the ruleset already bans it', () => {
+    const resolved = rulesFromBans({
+      gen: 9,
+      universe: 'national',
+      bans: { abilities: ['Moody'] },
+      clauses: ['Moody Clause'],
+    });
+    const entry = toShowdownFormatEntry(showdownFormatName('Moody', 1), resolved);
+    expect(entry.banlist.filter((b) => b === 'ability:moody')).toHaveLength(1);
+    expect(entry.ruleset).toEqual(['gen9nationaldexag']);
+    expect(toShowdownChallenge(resolved).match(/-ability:moody/g)).toHaveLength(1);
+  });
+
+  it('keeps Moody out of an ability allowlist', () => {
+    const resolved = rulesFromBans({
+      gen: 9,
+      universe: 'national',
+      allow: { abilities: ['Moody', 'Levitate'] },
+      clauses: ['Moody Clause'],
+    });
+    const entry = toShowdownFormatEntry(showdownFormatName('Moody', 1), resolved);
+    expect(entry.unbanlist).toEqual(['ability:levitate']);
+    expect(toShowdownChallenge(resolved)).not.toContain('ability:moody');
+  });
+
+  it('emits only rule names Showdown knows: every catalog clause is a Showdown rule or written as a ban', () => {
+    // Rule names of smogon/pokemon-showdown data/rulesets.ts that the clause catalog uses.
+    const SHOWDOWN_RULES = new Set([
+      'Species Clause', 'Item Clause', 'Sleep Clause Mod', 'OHKO Clause', 'Evasion Clause',
+      'Evasion Abilities Clause', 'Evasion Items Clause', 'Evasion Moves Clause', 'Endless Battle Clause',
+      'Dynamax Clause', 'Terastal Clause', 'Tera Type Preview', 'Baton Pass Clause', 'Nickname Clause',
+      'Gravity Sleep Clause', 'Accuracy Moves Clause', 'Sleep Moves Clause', 'DryPass Clause', 'Gems Clause',
+      'Same Type Clause', 'Freeze Clause Mod', 'One Boost Passer Clause', 'Baton Pass Trap Clause',
+      'Mega Rayquaza Clause',
+    ]);
+    const unknown = CLAUSES.map((c) => c.name).filter((n) => !SHOWDOWN_RULES.has(n) && !(n in SHOWDOWN_CLAUSE_BANS));
+    expect(unknown).toEqual([]);
+
+    const resolved = rulesFromBans({ gen: 9, universe: 'national', clauses: CLAUSES.map((c) => c.name) });
+    const entry = toShowdownFormatEntry(showdownFormatName('All', 1), resolved);
+    for (const rule of entry.ruleset.slice(1)) {
+      expect(SHOWDOWN_RULES.has(rule.replace(/ = \d+$/, '')), rule).toBe(true);
     }
   });
 });
