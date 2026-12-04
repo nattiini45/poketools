@@ -1,14 +1,15 @@
 -- Self-hosted Pokémon Showdown battle webhook idempotency & inbox table (Step 3.4).
 --
 -- Security: service-role-only restricted table (RLS enabled, zero API-role grants).
--- Recycle bin: outside league_trash__inventory(); nullable ON DELETE SET NULL pointers
+-- Recycle bin: outside league_trash__inventory(); a uuid `id` (league_trash__capture keys pointer rows on it) and nullable ON DELETE SET NULL pointers
 -- into matches, games, phase_matches, and phase_games are declared in league_trash__pointers()
 -- with relink = true so battle history outlives a league delete and relinks on restore.
 
 BEGIN;
 
 CREATE TABLE public.showdown_battles (
-  battle_id text PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  battle_id text NOT NULL UNIQUE,
   format_id text NOT NULL,
   p1_userid text NOT NULL,
   p2_userid text NOT NULL,

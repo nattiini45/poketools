@@ -76,6 +76,40 @@ beforeEach(() => {
 });
 
 describe('POST /api/showdown/battle-result', () => {
+  it('accepts the documented plugin payload (players array, endedAt in Unix seconds)', async () => {
+    const body = JSON.stringify({
+      battleId: 'battle-plcgen9ouv1-42',
+      formatId: 'plcgen9ouv1',
+      endedAt: 1764700000,
+      players: ['Red', 'Blue'],
+      winner: 'Red',
+      log: '|player|p1|Red|101|\n|player|p2|Blue|102|\n|win|Red',
+    });
+    const res = await POST(makeSignedRequest(body));
+    expect(res.status).toBe(200);
+    expect(mocks.ingestShowdownBattle).toHaveBeenCalledWith(
+      expect.objectContaining({ p1: 'Red', p2: 'Blue', endedAt: new Date(1764700000 * 1000).toISOString() }),
+    );
+  });
+
+  it('returns 413 for an oversized body without a content-length header', async () => {
+    const big = 'x'.repeat(1024 * 1024 + 1);
+    const req = new NextRequest('http://localhost:3000/api/showdown/battle-result', {
+      method: 'POST',
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(big));
+          controller.close();
+        },
+      }),
+      duplex: 'half',
+    } as ConstructorParameters<typeof NextRequest>[1]);
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+    expect((await res.json()).code).toBe('showdown_webhook_payload_too_large');
+    expect(mocks.ingestShowdownBattle).not.toHaveBeenCalled();
+  });
+
   it('returns 503 when SHOWDOWN_WEBHOOK_SECRET is not configured', async () => {
     mocks.readShowdownWebhookSecret.mockReturnValue(null);
     const res = await POST(makeSignedRequest(VALID_BODY));

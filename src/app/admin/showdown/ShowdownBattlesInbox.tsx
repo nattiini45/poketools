@@ -86,12 +86,12 @@ function extractCandidateHints(meta: Json): CandidateHint[] {
 }
 
 const STATUS_BADGE_CLASSES: Record<ShowdownBattleStatus, string> = {
-  received: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  recorded: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  unmatched: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  ambiguous: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
-  roster_violation: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  failed: 'bg-red-500/15 text-red-300 border-red-500/30',
+  received: 'bg-surface-muted text-muted-foreground border-border',
+  recorded: 'bg-win-bg text-win border-win',
+  unmatched: 'bg-accent-subtle text-accent-ink border-accent-ink',
+  ambiguous: 'bg-accent-subtle text-accent-ink border-accent-fill',
+  roster_violation: 'bg-loss-bg text-loss border-loss',
+  failed: 'bg-loss-bg text-loss border-loss',
 };
 
 export default function ShowdownBattlesInbox() {
@@ -242,13 +242,13 @@ export default function ShowdownBattlesInbox() {
       </div>
 
       {apiError && (
-        <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+        <div role="alert" className="rounded-md border border-loss bg-loss-bg px-4 py-3 text-sm text-loss">
           {errorText(apiError) ?? t('admin.loadFailed')}
         </div>
       )}
 
       {notice && (
-        <div role="status" className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+        <div role="status" className="rounded-md border border-win bg-win-bg px-4 py-3 text-sm text-win">
           {notice.kind === 'retry'
             ? t('admin.retrySuccess', { status: t(`admin.statuses.${notice.status}`) })
             : t('admin.assignSuccess')}
@@ -300,7 +300,7 @@ export default function ShowdownBattlesInbox() {
                       <LocalTime value={row.ended_at} preset="dateTimeYear" />
                     </p>
                     {row.error_detail && (
-                      <p className="text-xs text-amber-300">
+                      <p className="text-xs text-accent-ink">
                         {row.error_code ? `${row.error_code}: ` : ''}
                         {row.error_detail}
                       </p>

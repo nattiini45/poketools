@@ -7811,42 +7811,6 @@ export type Database = {
           },
         ]
       }
-      smogon_sample_sets: {
-        Row: {
-          description: string | null
-          format: string
-          generation: number
-          id: string
-          last_imported: string
-          moveset: Json
-          outdated: boolean | null
-          pokemon_name: string
-          set_name: string
-        }
-        Insert: {
-          description?: string | null
-          format: string
-          generation: number
-          id?: string
-          last_imported?: string
-          moveset: Json
-          outdated?: boolean | null
-          pokemon_name: string
-          set_name: string
-        }
-        Update: {
-          description?: string | null
-          format?: string
-          generation?: number
-          id?: string
-          last_imported?: string
-          moveset?: Json
-          outdated?: boolean | null
-          pokemon_name?: string
-          set_name?: string
-        }
-        Relationships: []
-      }
       showdown_battles: {
         Row: {
           battle_id: string
@@ -7855,6 +7819,7 @@ export type Database = {
           error_detail: string | null
           format_id: string
           game_id: string | null
+          id: string
           match_id: string | null
           p1_userid: string
           p2_userid: string
@@ -7874,6 +7839,7 @@ export type Database = {
           error_detail?: string | null
           format_id: string
           game_id?: string | null
+          id?: string
           match_id?: string | null
           p1_userid: string
           p2_userid: string
@@ -7893,6 +7859,7 @@ export type Database = {
           error_detail?: string | null
           format_id?: string
           game_id?: string | null
+          id?: string
           match_id?: string | null
           p1_userid?: string
           p2_userid?: string
@@ -7935,6 +7902,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      smogon_sample_sets: {
+        Row: {
+          description: string | null
+          format: string
+          generation: number
+          id: string
+          last_imported: string
+          moveset: Json
+          outdated: boolean | null
+          pokemon_name: string
+          set_name: string
+        }
+        Insert: {
+          description?: string | null
+          format: string
+          generation: number
+          id?: string
+          last_imported?: string
+          moveset: Json
+          outdated?: boolean | null
+          pokemon_name: string
+          set_name: string
+        }
+        Update: {
+          description?: string | null
+          format?: string
+          generation?: number
+          id?: string
+          last_imported?: string
+          moveset?: Json
+          outdated?: boolean | null
+          pokemon_name?: string
+          set_name?: string
+        }
+        Relationships: []
       }
       social_integrations: {
         Row: {

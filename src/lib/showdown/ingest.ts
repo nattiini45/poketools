@@ -134,6 +134,32 @@ function safeDetailMessage(err: unknown): string {
  * check draft/EPB rosters -> record through `recordGameResult` / `recordAdminPhaseReplay`.
  */
 export async function evaluateShowdownBattle(row: ShowdownBattleRow): Promise<ShowdownBattleIngestResult> {
+  try {
+    return await evaluateReceivedBattle(row);
+  } catch (err) {
+    logger.error('showdown/ingest', 'Showdown battle evaluation threw; parking it as failed for admin retry', {
+      battleId: row.battle_id,
+      error: err,
+    });
+    try {
+      await transitionShowdownBattleStatus(row.battle_id, 'received', 'failed', 'system', {
+        error_code: 'evaluation_error',
+        error_detail: safeDetailMessage(err),
+      });
+    } catch (parkErr) {
+      logger.error('showdown/ingest', 'could not park a Showdown battle as failed', {
+        battleId: row.battle_id,
+        error: parkErr,
+      });
+    }
+    throw err;
+  }
+}
+
+/** A `received` row older than this is treated as abandoned (the evaluating invocation died) and resumed. */
+export const SHOWDOWN_RECEIVED_LEASE_MS = 10 * 60 * 1000;
+
+async function evaluateReceivedBattle(row: ShowdownBattleRow): Promise<ShowdownBattleIngestResult> {
   const finish = async (
     to: Exclude<ShowdownBattleStatus, 'received'>,
     patch: {
@@ -398,10 +424,19 @@ async function recordCandidateGame(params: {
   });
 
   // No external replay.pokemonshowdown.com link — PokéTools stored log viewer only.
-  await emitMatchResultEffects(candidate.matchId, {
-    boReached: recorded.bo_reached,
-    requestCookie: null,
-  });
+  // The game is committed: an effect failure (Discord, revalidation) must not turn it into a failed ingest.
+  try {
+    await emitMatchResultEffects(candidate.matchId, {
+      boReached: recorded.bo_reached,
+      requestCookie: null,
+    });
+  } catch (effectErr) {
+    logger.error('showdown/ingest', 'match result effects failed after the Showdown game was recorded', {
+      matchId: candidate.matchId,
+      gameId: recorded.game_id,
+      error: effectErr,
+    });
+  }
 
   return { gameId: recorded.game_id };
 }
@@ -439,7 +474,15 @@ export async function ingestShowdownBattle(
   });
 
   if (!insertResult.inserted) {
-    return toIngestResult(insertResult.existing, true);
+    const existing = insertResult.existing;
+    const receivedAt = Date.parse(existing.received_at);
+    if (existing.status === 'received' && Number.isFinite(receivedAt) && Date.now() - receivedAt > SHOWDOWN_RECEIVED_LEASE_MS) {
+      logger.warn('showdown/ingest', 'resuming a Showdown battle left in received past its lease', {
+        battleId: existing.battle_id,
+      });
+      return evaluateShowdownBattle(existing);
+    }
+    return toIngestResult(existing, true);
   }
 
   return evaluateShowdownBattle(insertResult.row);

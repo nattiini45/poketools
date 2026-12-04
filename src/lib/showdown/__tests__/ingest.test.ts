@@ -118,6 +118,7 @@ function makePayload(overrides: Partial<ShowdownBattleWebhookPayload> = {}): Sho
 
 function makeRow(overrides: Partial<ShowdownBattleRow> = {}): ShowdownBattleRow {
   return {
+    id: '00000000-0000-4000-8000-000000000042',
     battle_id: 'battle-plcgen9ouv1-42',
     format_id: 'plcgen9ouv1',
     p1_userid: 'red',
@@ -264,6 +265,60 @@ describe('ingestShowdownBattle', () => {
     });
     expect(mocks.recordGameResult).not.toHaveBeenCalled();
     expect(mocks.transitionShowdownBattleStatus).not.toHaveBeenCalled();
+  });
+
+  it('keeps a recorded game recorded when the match result effects fail afterwards', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
+    mocks.emitMatchResultEffects.mockRejectedValue(new Error('discord down'));
+
+    const res = await ingestShowdownBattle(makePayload());
+
+    expect(res).toMatchObject({ status: 'recorded', gameId: 'game-1' });
+    expect(mocks.transitionShowdownBattleStatus).toHaveBeenCalledWith(
+      'battle-plcgen9ouv1-42',
+      'received',
+      'recorded',
+      'system',
+      expect.objectContaining({ game_id: 'game-1' }),
+    );
+  });
+
+  it('parks the battle as failed when evaluation throws, so an admin can retry it', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
+    mocks.listPinnedLiveRulesetVersions.mockRejectedValue(new Error('read failed'));
+
+    await expect(ingestShowdownBattle(makePayload())).rejects.toThrow('read failed');
+    expect(mocks.transitionShowdownBattleStatus).toHaveBeenCalledWith(
+      'battle-plcgen9ouv1-42',
+      'received',
+      'failed',
+      'system',
+      expect.objectContaining({ error_code: 'evaluation_error' }),
+    );
+  });
+
+  it('resumes a duplicate delivery whose row was left in received past the lease', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({
+      inserted: false,
+      existing: makeRow({ status: 'received', received_at: new Date(Date.now() - 11 * 60 * 1000).toISOString() }),
+    });
+
+    const res = await ingestShowdownBattle(makePayload());
+
+    expect(res.status).toBe('recorded');
+    expect(mocks.recordGameResult).toHaveBeenCalledTimes(1);
+  });
+
+  it('acknowledges a duplicate delivery whose row is still inside the received lease', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({
+      inserted: false,
+      existing: makeRow({ status: 'received', received_at: new Date().toISOString() }),
+    });
+
+    const res = await ingestShowdownBattle(makePayload());
+
+    expect(res).toMatchObject({ status: 'received', duplicate: true });
+    expect(mocks.recordGameResult).not.toHaveBeenCalled();
   });
 
   it('marks unmatched when no live competition pins the format', async () => {

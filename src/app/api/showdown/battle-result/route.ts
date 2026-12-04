@@ -9,6 +9,7 @@ import {
 } from '@/lib/showdown/webhook-schema';
 import showdownErrors from '@/i18n/messages/errors/showdown/en';
 import { logger } from '@/lib/logger';
+import { readCappedBody } from '@/lib/showdown/read-capped-body';
 import type { ApiResult } from '@/types/api';
 
 /**
@@ -48,8 +49,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const rawBytes = await request.arrayBuffer();
-    if (rawBytes.byteLength > SHOWDOWN_WEBHOOK_MAX_BODY_BYTES) {
+    const rawBytes = await readCappedBody(request.body, SHOWDOWN_WEBHOOK_MAX_BODY_BYTES);
+    if (rawBytes === null) {
+      logger.warn('showdown/webhook', 'rejected an oversized Showdown battle webhook body');
       return NextResponse.json<ApiResult<never>>(
         {
           success: false,

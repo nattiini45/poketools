@@ -32,7 +32,7 @@ export default async function ShowdownPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">{t('heading')}</h1>
+            <h1 className="text-xl font-bold text-foreground">{t('heading')}</h1>
             {linkedUsername && (
               <span className="inline-flex items-center rounded-full border border-border bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                 {t('linkedAs', { username: linkedUsername })}
@@ -67,10 +67,10 @@ export default async function ShowdownPage() {
       {!linkedUsername && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-ink/30 bg-accent-subtle px-4 py-3 text-sm"
         >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" aria-hidden="true" />
             <div>
               <p className="font-semibold text-foreground">{t('missingUsernameTitle')}</p>
               <p className="text-muted-foreground">{t('missingUsernameBody')}</p>
