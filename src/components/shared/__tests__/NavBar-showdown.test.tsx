@@ -52,7 +52,7 @@ describe('NavBar Showdown link (Step 1.9)', () => {
     expect(screen.queryByRole('link', { name: 'Showdown' })).toBeNull();
   });
 
-  it('renders the Showdown link opening in a new tab when both env vars are set (en & de)', async () => {
+  it('renders the in-app Showdown link when both env vars are set (en & de)', async () => {
     vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'true');
     vi.stubEnv('NEXT_PUBLIC_SHOWDOWN_URL', 'https://showdown.plc-toolkit.com/');
     const user = userEvent.setup();
@@ -60,15 +60,13 @@ describe('NavBar Showdown link (Step 1.9)', () => {
     const { unmount } = render(withI18n(<NavBar />, { locale: 'en' }));
     await user.click(screen.getByRole('button', { name: 'More' }));
     const linkEn = screen.getByRole('link', { name: 'Showdown' });
-    expect(linkEn.getAttribute('href')).toBe('https://showdown.plc-toolkit.com');
-    expect(linkEn.getAttribute('target')).toBe('_blank');
-    expect(linkEn.getAttribute('rel')).toContain('noopener');
+    expect(linkEn.getAttribute('href')).toBe('/showdown');
+    expect(linkEn.getAttribute('target')).toBeNull();
     unmount();
 
     render(withI18n(<NavBar />, { locale: 'de' }));
     await user.click(screen.getByRole('button', { name: 'Mehr' }));
     const linkDe = screen.getByRole('link', { name: 'Showdown' });
-    expect(linkDe.getAttribute('href')).toBe('https://showdown.plc-toolkit.com');
-    expect(linkDe.getAttribute('target')).toBe('_blank');
+    expect(linkDe.getAttribute('href')).toBe('/showdown');
   });
 });

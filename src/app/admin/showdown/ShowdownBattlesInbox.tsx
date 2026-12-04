@@ -218,8 +218,8 @@ export default function ShowdownBattlesInbox() {
                 onClick={() => setFilter(tab)}
                 className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
                   active
-                    ? 'border-accent/60 bg-accent/15 text-foreground'
-                    : 'border-border/60 bg-surface-elevated text-muted-foreground hover:text-foreground'
+                    ? 'border-accent-fill bg-accent-subtle text-foreground'
+                    : 'border-border bg-surface-elevated text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {t(`admin.filters.${tab}`)}
@@ -234,7 +234,7 @@ export default function ShowdownBattlesInbox() {
           <button
             type="button"
             onClick={() => void loadBattles(filter)}
-            className="rounded-md border border-border/70 bg-surface-elevated px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface"
+            className="rounded-md border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface"
           >
             {t('admin.refresh')}
           </button>
@@ -258,7 +258,7 @@ export default function ShowdownBattlesInbox() {
       {loading ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{t('admin.loading')}</p>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border border-border/60 bg-surface-elevated px-6 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-border bg-surface-elevated px-6 py-10 text-center text-sm text-muted-foreground">
           {t('admin.empty')}
         </p>
       ) : (
@@ -275,7 +275,7 @@ export default function ShowdownBattlesInbox() {
             return (
               <div
                 key={row.battle_id}
-                className="rounded-lg border border-border/70 bg-surface-elevated p-4 space-y-3"
+                className="rounded-lg border border-border bg-surface-elevated p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">
@@ -311,7 +311,7 @@ export default function ShowdownBattlesInbox() {
                     {linkedMatchId && (
                       <Link
                         href={`/admin/matches/${linkedMatchId}`}
-                        className="rounded-md border border-border/70 bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-elevated"
+                        className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-elevated"
                       >
                         {t('admin.openMatch')}
                       </Link>
@@ -321,7 +321,7 @@ export default function ShowdownBattlesInbox() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleRetry(row.battle_id)}
-                        className="rounded-md border border-border/70 bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-elevated disabled:opacity-50"
+                        className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-elevated disabled:opacity-50"
                       >
                         {isBusy ? t('admin.retrying') : t('admin.retry')}
                       </button>
@@ -339,7 +339,7 @@ export default function ShowdownBattlesInbox() {
                             setOverrideRoster(row.status === 'roster_violation');
                           }
                         }}
-                        className="rounded-md border border-accent/60 bg-accent/15 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent/25 disabled:opacity-50"
+                        className="rounded-md border border-accent-fill bg-accent-subtle px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent-fill disabled:opacity-50"
                       >
                         {isAssigning ? t('admin.assignCancel') : t('admin.assign')}
                       </button>
@@ -348,7 +348,7 @@ export default function ShowdownBattlesInbox() {
                 </div>
 
                 {isAssigning && canAssign && (
-                  <div className="rounded-md border border-border/60 bg-surface p-3 space-y-2.5">
+                  <div className="rounded-md border border-border bg-surface p-3 space-y-2.5">
                     {hints.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="text-muted-foreground">{t('admin.candidateMatches')}</span>
@@ -357,7 +357,7 @@ export default function ShowdownBattlesInbox() {
                             key={h.matchId}
                             type="button"
                             onClick={() => setAssignMatchId(h.matchId)}
-                            className="rounded border border-border/70 px-2 py-0.5 font-mono text-[11px] hover:border-accent"
+                            className="rounded border border-border px-2 py-0.5 font-mono text-[11px] hover:border-accent"
                           >
                             {h.matchId}
                           </button>

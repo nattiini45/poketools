@@ -19,6 +19,7 @@ import { listPinnedLiveRulesetVersions } from '@/lib/supabase/queries/ruleset-de
 import {
   findActivePlayersByShowdownUserids,
   findOpenMatchesForShowdownBattle,
+  findRecordedShowdownGame,
   insertShowdownBattleReceived,
   transitionShowdownBattleStatus,
   type ShowdownBattleRow,
@@ -375,6 +376,31 @@ async function evaluateReceivedBattle(row: ShowdownBattleRow): Promise<ShowdownB
           : err instanceof ReplayWinnerUnknownError
             ? 'replay_winner_unknown'
             : 'pipeline_error';
+    const committedGameId = await findRecordedShowdownGame(candidate.kind, candidate.matchId, bound.hash).catch(
+      (lookupErr: unknown) => {
+        logger.error('showdown/ingest', 'could not look up a committed game after a pipeline error', {
+          battleId: row.battle_id,
+          error: lookupErr,
+        });
+        return null;
+      },
+    );
+    if (committedGameId) {
+      logger.warn('showdown/ingest', 'pipeline error after the game committed; linking the committed game', {
+        battleId: row.battle_id,
+        matchId: candidate.matchId,
+        gameId: committedGameId,
+        error: err,
+      });
+      return finish('recorded', {
+        match_id: candidate.kind === 'match' ? candidate.matchId : null,
+        game_id: candidate.kind === 'match' ? committedGameId : null,
+        phase_match_id: candidate.kind === 'phase' ? candidate.matchId : null,
+        phase_game_id: candidate.kind === 'phase' ? committedGameId : null,
+        error_code: null,
+        error_detail: null,
+      });
+    }
     logger.error('showdown/ingest', 'failed to record Showdown battle into match pipeline', {
       battleId: row.battle_id,
       matchId: candidate.matchId,
@@ -553,13 +579,26 @@ export async function assignShowdownBattleToMatch(
     }
   }
 
-  const recorded = await recordCandidateGame({
-    candidate,
-    bound,
-    sidePlayerIds,
-    submitterId: actor.playerId,
-    isAdmin: true,
-  });
+  let recorded: { gameId: string };
+  try {
+    recorded = await recordCandidateGame({
+      candidate,
+      bound,
+      sidePlayerIds,
+      submitterId: actor.playerId,
+      isAdmin: true,
+    });
+  } catch (err) {
+    if (!(err instanceof ReplayAlreadyRecordedError || err instanceof DuplicateReplayError)) throw err;
+    const committedGameId = await findRecordedShowdownGame(candidate.kind, candidate.matchId, bound.hash);
+    if (!committedGameId) throw err;
+    logger.warn('showdown/ingest', 'assign links the game this battle already recorded in the target match', {
+      battleId: battle.battle_id,
+      matchId: candidate.matchId,
+      gameId: committedGameId,
+    });
+    recorded = { gameId: committedGameId };
+  }
 
   const updated = await transitionShowdownBattleStatus(battle.battle_id, fromStatus, 'recorded', 'admin', {
     match_id: candidate.kind === 'match' ? candidate.matchId : null,

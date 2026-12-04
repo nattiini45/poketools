@@ -67,7 +67,7 @@ export default async function ShowdownPage() {
       {!linkedUsername && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-ink/30 bg-accent-subtle px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-ink bg-accent-subtle px-4 py-3 text-sm"
         >
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" aria-hidden="true" />

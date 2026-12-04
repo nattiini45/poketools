@@ -354,3 +354,23 @@ export async function findOpenMatchesForShowdownBattle(params: {
 
   return candidates;
 }
+
+/**
+ * The game already recorded in this match from the battle log with this replay hash, or null.
+ * Lets ingest link a battle whose game committed before a later step failed, instead of retrying the insert.
+ */
+export async function findRecordedShowdownGame(
+  kind: 'match' | 'phase',
+  matchId: string,
+  replayHash: string,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from(kind === 'phase' ? 'phase_games' : 'games')
+    .select('id')
+    .eq('replay_hash', replayHash)
+    .eq('match_id', matchId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data?.id ?? null;
+}

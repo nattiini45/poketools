@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   transitionShowdownBattleStatus: vi.fn(),
   findActivePlayersByShowdownUserids: vi.fn(),
   findOpenMatchesForShowdownBattle: vi.fn(),
+  findRecordedShowdownGame: vi.fn(),
   listPinnedLiveRulesetVersions: vi.fn(),
   recordGameResult: vi.fn(),
   emitMatchResultEffects: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('@/lib/supabase/queries/showdown-battles', () => ({
   transitionShowdownBattleStatus: mocks.transitionShowdownBattleStatus,
   findActivePlayersByShowdownUserids: mocks.findActivePlayersByShowdownUserids,
   findOpenMatchesForShowdownBattle: mocks.findOpenMatchesForShowdownBattle,
+  findRecordedShowdownGame: mocks.findRecordedShowdownGame,
 }));
 
 vi.mock('@/lib/supabase/queries/ruleset-definitions', () => ({
@@ -142,6 +144,7 @@ function makeRow(overrides: Partial<ShowdownBattleRow> = {}): ShowdownBattleRow 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.findRecordedShowdownGame.mockResolvedValue(null);
 
   mocks.transitionShowdownBattleStatus.mockImplementation(
     async (battleId: string, _from: string, to: string, _actor: string, patch: Record<string, unknown>) =>
@@ -281,6 +284,17 @@ describe('ingestShowdownBattle', () => {
       'system',
       expect.objectContaining({ game_id: 'game-1' }),
     );
+  });
+
+  it('links the committed game when the pipeline fails after the game was written', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
+    mocks.recordGameResult.mockRejectedValue(new Error('confirm step failed'));
+    mocks.findRecordedShowdownGame.mockResolvedValue('game-committed');
+
+    const res = await ingestShowdownBattle(makePayload());
+
+    expect(res).toMatchObject({ status: 'recorded', gameId: 'game-committed' });
+    expect(mocks.findRecordedShowdownGame).toHaveBeenCalledWith('match', 'match-1', expect.any(String));
   });
 
   it('parks the battle as failed when evaluation throws, so an admin can retry it', async () => {

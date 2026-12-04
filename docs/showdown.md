@@ -24,6 +24,7 @@ src/lib/showdown/
 ├── ingest.ts           # Battle webhook ingest, open-match auto-matching, draft/EPB roster check, admin assign
 ├── public-url.ts       # Client-safe URL normalization and ENABLE_SHOWDOWN gate
 ├── staff.ts            # PokéTools role -> PS globalAuth rank mapper (~ / @ / %, skipping collisions)
+├── read-capped-body.ts # Streams a request body and stops past a byte cap (webhook 1 MiB limit)
 └── webhook-schema.ts   # Zod schema and 1 MiB body limit for POST /api/showdown/battle-result
 
 src/lib/supabase/queries/
