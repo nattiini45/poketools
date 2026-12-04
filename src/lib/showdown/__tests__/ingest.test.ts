@@ -323,15 +323,16 @@ describe('ingestShowdownBattle', () => {
     expect(mocks.recordGameResult).toHaveBeenCalledTimes(1);
   });
 
-  it('acknowledges a duplicate delivery whose row is still inside the received lease', async () => {
+  it('answers a retryable 503 for a duplicate delivery whose row is still inside the received lease', async () => {
     mocks.insertShowdownBattleReceived.mockResolvedValue({
       inserted: false,
       existing: makeRow({ status: 'received', received_at: new Date().toISOString() }),
     });
 
-    const res = await ingestShowdownBattle(makePayload());
-
-    expect(res).toMatchObject({ status: 'received', duplicate: true });
+    await expect(ingestShowdownBattle(makePayload())).rejects.toMatchObject({
+      code: 'showdown_battle_in_progress',
+      statusCode: 503,
+    });
     expect(mocks.recordGameResult).not.toHaveBeenCalled();
   });
 

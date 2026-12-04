@@ -508,6 +508,13 @@ export async function ingestShowdownBattle(
       });
       return evaluateShowdownBattle(existing);
     }
+    if (existing.status === 'received') {
+      // Not acknowledged: the sender keeps retrying until the lease expires and a delivery resumes the evaluation.
+      throw new UserFacingError('This Showdown battle is still being recorded. Retry later.', {
+        code: 'showdown_battle_in_progress',
+        status: 503,
+      });
+    }
     return toIngestResult(existing, true);
   }
 

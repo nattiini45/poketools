@@ -20,4 +20,5 @@ export default defineDe<typeof en>()({
   showdown_battle_not_found: 'Showdown-Kampfeintrag nicht gefunden.',
   showdown_battle_invalid_state: 'Der Showdown-Kampf kann aus seinem aktuellen Status nicht überführt werden.',
   showdown_battle_assign_invalid: 'Ungültige Spielzuordnung für diesen Showdown-Kampf.',
+  showdown_battle_in_progress: 'Dieser Showdown-Kampf wird noch erfasst. Versuch es später erneut.',
 });
