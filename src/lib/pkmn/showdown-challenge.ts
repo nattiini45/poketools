@@ -147,6 +147,15 @@ export function toShowdownFormatId(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+/**
+ * Catalog clauses Showdown has no rule for, written as the ban they stand for. The "Moody Clause" of the
+ * tournament threads is the ban of the Moody ability (`preset-data/tour-overlay.ts`); Showdown rejects a
+ * format whose ruleset names an unknown rule.
+ */
+export const SHOWDOWN_CLAUSE_BANS: Readonly<Record<string, { category: RulesetCategory; id: string }>> = {
+  'Moody Clause': { category: 'abilities', id: 'moody' },
+};
+
 /** Extract structured rule pieces shared by `toShowdownChallenge` and `toShowdownFormatEntry`. */
 export function buildShowdownRulePieces(
   resolved: ResolvedRules,
@@ -164,7 +173,24 @@ export function buildShowdownRulePieces(
     challengeRules.push(...pieces.challengeRules);
   }
 
-  const clauses = resolved.clauses.map(clauseName);
+  const clauses: string[] = [];
+  for (const clause of resolved.clauses.map(clauseName)) {
+    const ban = SHOWDOWN_CLAUSE_BANS[clause];
+    if (!ban) {
+      clauses.push(clause);
+      continue;
+    }
+    const rule = entry(ban.category, ban.id);
+    if (resolved[ban.category].mode === 'allow') {
+      const at = unbanlist.indexOf(rule);
+      if (at >= 0) unbanlist.splice(at, 1);
+      const challengeAt = challengeRules.indexOf(`+${rule}`);
+      if (challengeAt >= 0) challengeRules.splice(challengeAt, 1);
+    } else if (!banlist.includes(rule)) {
+      banlist.push(rule);
+      challengeRules.push(`-${rule}`);
+    }
+  }
   challengeRules.push(...clauses);
 
   return {
