@@ -2,6 +2,7 @@ import { Dex } from '@pkmn/dex';
 import { describe, expect, it } from 'vitest';
 import { computeEffective } from '@/lib/ruleset-kit/effective';
 import { newRulesetDocument } from '@/lib/ruleset-studio/document';
+import { listPresets } from '../format-catalog';
 import { resolvePresetRules } from '../preset-rules.server';
 import { toShowdownChallenge, toShowdownFormatEntry } from '../showdown-challenge';
 import { challengeSpeciesLookup } from '../showdown-challenge.server';
@@ -88,5 +89,44 @@ describe('the Wichtelcup example challenge', () => {
         .map((c) => (c === 'Item Clause' ? 'Item Clause = 1' : c))
         .filter((c) => c !== 'Endless Battle Clause'),
     );
+  });
+});
+
+describe('entries Showdown does not know', () => {
+  it('leaves the N-Lunarizer and N-Solarizer out of the Wichtelcup format and challenge', () => {
+    const preset = resolvePresetRules('gen9natdexwichtelcup');
+    if (preset === null) throw new Error('the Wichtelcup preset is missing');
+    const resolved = computeEffective(newRulesetDocument('Wichtelcup', 'en', 'gen9natdexwichtelcup'), preset);
+    const lookup = challengeSpeciesLookup(resolved.gen);
+    const entry = toShowdownFormatEntry('[PLC] Wichtelcup v1', resolved, lookup);
+    const all = [...entry.banlist, ...entry.unbanlist, ...entry.restricted];
+    expect(all).not.toContain('item:nlunarizer');
+    expect(all).not.toContain('item:nsolarizer');
+    expect(all).toContain('item:ultranecroziumz');
+    expect(toShowdownChallenge(resolved, lookup)).not.toMatch(/item:n(luna|sola)rizer/);
+  });
+
+  it('emits only entries @pkmn/dex resolves, for every preset ruleset', () => {
+    const dex = Dex.forGen(9);
+    const resolve: Record<string, (id: string) => { exists: boolean }> = {
+      pokemon: (id) => dex.species.get(id),
+      move: (id) => dex.moves.get(id),
+      item: (id) => dex.items.get(id),
+      ability: (id) => dex.abilities.get(id),
+    };
+    const unknown: string[] = [];
+    for (const presetInfo of listPresets()) {
+      const preset = resolvePresetRules(presetInfo.id);
+      if (preset === null) continue;
+      const resolved = computeEffective(newRulesetDocument(presetInfo.id, 'en', presetInfo.id), preset);
+      const entry = toShowdownFormatEntry(`[PLC] ${presetInfo.id} v1`, resolved, challengeSpeciesLookup(resolved.gen));
+      for (const rule of [...entry.banlist, ...entry.unbanlist, ...entry.restricted]) {
+        const at = rule.indexOf(':');
+        if (at < 0) continue;
+        const kind = rule.slice(0, at);
+        if (!resolve[kind]?.(rule.slice(at + 1)).exists) unknown.push(`${presetInfo.id}: ${rule}`);
+      }
+    }
+    expect(unknown).toEqual([]);
   });
 });
