@@ -7,11 +7,14 @@ import 'server-only';
 import { getRawEntity } from './dex';
 import { toID } from './i18n/id';
 import type { ChallengeSpeciesInfo, ChallengeSpeciesLookup } from './showdown-challenge';
+import type { RulesetCategory } from '@/lib/ruleset-kit/types';
+
+const RAW_KIND = { pokemon: 'species', moves: 'moves', items: 'items', abilities: 'abilities' } as const satisfies Record<RulesetCategory, string>;
 
 /** A lookup for generation `gen`'s dex; memoised per id, since a roster of a hundred species asks twice. */
 export function challengeSpeciesLookup(gen: number): ChallengeSpeciesLookup {
   const cache = new Map<string, ChallengeSpeciesInfo | null>();
-  return (id) => {
+  const lookup: ChallengeSpeciesLookup = (id) => {
     if (cache.has(id)) return cache.get(id) ?? null;
     const species = getRawEntity('species', id, gen);
     let info: ChallengeSpeciesInfo | null = null;
@@ -27,4 +30,7 @@ export function challengeSpeciesLookup(gen: number): ChallengeSpeciesLookup {
     cache.set(id, info);
     return info;
   };
+  // Showdown resolves a rule's name against its whole dex, not one generation's, so existence reads the newest dex.
+  lookup.has = (category, id) => getRawEntity(RAW_KIND[category], id) !== undefined;
+  return lookup;
 }

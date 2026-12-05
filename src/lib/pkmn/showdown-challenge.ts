@@ -45,8 +45,19 @@ export interface ChallengeSpeciesInfo {
   formes: readonly string[];
 }
 
-/** The dex lookup a caller with the dex supplies; null for an id the dex does not know. */
-export type ChallengeSpeciesLookup = (id: string) => ChallengeSpeciesInfo | null;
+/**
+ * The dex lookup a caller with the dex supplies; null for an id the dex does not know. `has`, when set, says whether
+ * Showdown knows an entry at all: an entry it does not know is left out of every ban and unban (Showdown rejects a
+ * format that names one, and banning an entry it does not have changes nothing).
+ */
+export type ChallengeSpeciesLookup = ((id: string) => ChallengeSpeciesInfo | null) & {
+  has?: (category: RulesetCategory, id: string) => boolean;
+};
+
+function knownIds(category: RulesetCategory, ids: readonly string[], lookup: ChallengeSpeciesLookup | undefined): string[] {
+  const has = lookup?.has;
+  return has ? ids.filter((id) => has(category, id)) : [...ids];
+}
 
 /** Structured decomposition of a frozen ruleset into PS format/challenge pieces. */
 export interface ShowdownRulePieces {
@@ -84,10 +95,11 @@ interface CategoryPieces {
 }
 
 function allowPokemonPieces(list: ResolvedList, lookup: ChallengeSpeciesLookup | undefined): CategoryPieces {
-  const allowed = new Set(list.ids);
+  const ids = knownIds('pokemon', list.ids, lookup);
+  const allowed = new Set(ids);
   const allow = new Set<string>();
   const forbidden = new Set<string>();
-  for (const id of list.ids) {
+  for (const id of ids) {
     const info = lookup?.(id) ?? null;
     allow.add(entry('pokemon', info?.cosmeticOf ?? id));
     // A base-species rule opens every forme: close the ones the ruleset does not list.
@@ -109,14 +121,14 @@ function listPieces(
 ): CategoryPieces {
   if (list.mode === 'allow') {
     if (category === 'pokemon') return allowPokemonPieces(list, lookup);
-    const unbans = list.ids.map((id) => entry(category, id));
+    const unbans = knownIds(category, list.ids, lookup).map((id) => entry(category, id));
     return {
       bans: [ALL[category]],
       unbans,
       challengeRules: [`-${ALL[category]}`, ...unbans.map((rule) => `+${rule}`)],
     };
   }
-  const bans = list.ids.map((id) => entry(category, id));
+  const bans = knownIds(category, list.ids, lookup).map((id) => entry(category, id));
   return {
     bans,
     unbans: [],
