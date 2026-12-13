@@ -132,8 +132,8 @@ export default {
     deleteDerived:
       'Statistics, ratings and win streaks that counted its matches are recalculated without it, and again when it is restored.',
     deleteUnlinked:
-      'Cast sessions, agent suggestions and teams outside the league that point into it are kept without the link. A restore links them again.',
-    deleteKept: 'The audit log and the draft action log are kept.',
+      "Cast sessions, agent suggestions, Showdown battles and teams outside the league that point into it, including teams in another league's phases, are kept without the link. A restore links them again. Win streaks whose last match was one of its matches lose that link for good and are recalculated.",
+    deleteKept: 'The audit log, the draft action log and the site-wide statistics rebuild lock are kept.',
     deleteFinal:
       'Running drafts are paused when the league is deleted and come back paused after a restore. While the league is in the trash, its players, rulesets and point-buy lists cannot be deleted.',
     deleteSiteAdminOnly: 'Only site admins can delete a league.',
