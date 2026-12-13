@@ -97,7 +97,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
           player={publicPlayer}
           headline={profile.headline}
           recentForm={profile.recent_form}
-          rating={profile.rating ? { rating: profile.rating.rating, rd: profile.rating.rd } : null}
+          rating={profile.rating ? { rating: profile.rating.rating, rd: profile.rating.rd, ratedGames: profile.rating.wins + profile.rating.losses + profile.rating.draws } : null}
           streaks={isLoggedIn ? profile.streaks : null}
           signatures={profile.signatures}
           action={

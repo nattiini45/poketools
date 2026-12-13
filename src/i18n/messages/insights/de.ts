@@ -49,6 +49,7 @@ export default defineDe<typeof en>()({
     peak: 'Höchstwert',
     record: 'Bilanz',
     signatures: 'Signature-Pokémon',
+    signaturesHint: 'Signature-Pokémon kommen aus eingereichten Replays: ein Pokémon, das du in Replay-Spielen mindestens {count}-mal eingesetzt hast.',
     recordValue: '{wins}-{losses}-{draws}',
   },
 });

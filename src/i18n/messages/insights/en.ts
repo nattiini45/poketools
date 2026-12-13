@@ -50,6 +50,8 @@ export default {
     peak: 'Peak',
     record: 'Record',
     signatures: 'Signatures',
+    /** One line under the table: where the Signatures column comes from ({count} = the first signature threshold). */
+    signaturesHint: 'Signatures come from submitted replays: a Pokémon brought at least {count} times in replay games.',
     recordValue: '{wins}-{losses}-{draws}',
   },
 } as const;

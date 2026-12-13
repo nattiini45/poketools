@@ -20,7 +20,7 @@ interface ProfileHeaderProps {
   headline: ProfileHeadlineStats;
   recentForm: ('W' | 'L' | 'D')[];
   /** The rating plate: a rating, `null` for an unrated player, or left out to show no rating at all. */
-  rating?: { rating: number; rd: number } | null;
+  rating?: { rating: number; rd: number; ratedGames: number } | null;
   /** Running streaks as chips (the page hands them over only to a signed-in viewer). */
   streaks?: PlayerStreaks | null;
   /** The six signature slots on the card's right side. */
@@ -85,7 +85,7 @@ export default function ProfileHeader({ player, headline, recentForm, rating, st
         {(rating !== undefined || streaks) && (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-1.5">
             {rating ? (
-              <RatingBadge rating={rating.rating} rd={rating.rd} variant="plate" />
+              <RatingBadge rating={rating.rating} rd={rating.rd} variant="plate" ratedGames={rating.ratedGames} />
             ) : rating === null ? (
               <SkewChip className="px-3 py-1.5">{t('page.unrated')}</SkewChip>
             ) : null}

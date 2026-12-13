@@ -87,6 +87,14 @@ describe('profile components in both languages', () => {
     expect(de).toContain('title="Niederlage"');
   });
 
+  it('ProfileHeader marks the rating plate provisional only below 10 rated games', () => {
+    const settled = renderToStaticMarkup(<ProfileHeader player={PLAYER} headline={HEADLINE} recentForm={[]} rating={{ rating: 1650, rd: 140, ratedGames: 24 }} />);
+    expect(settled).toContain('1650');
+    expect(settled).not.toContain('Provisional');
+    const fresh = renderToStaticMarkup(<ProfileHeader player={PLAYER} headline={HEADLINE} recentForm={[]} rating={{ rating: 1650, rd: 60, ratedGames: 4 }} />);
+    expect(fresh).toContain('Provisional');
+  });
+
   it('ProfileMatchList localizes the result letter, aria-label and date', () => {
     const de = renderWithI18n(<ProfileMatchList title="x" matches={[MATCH]} playerId="p1" />, { locale: 'de' });
     expect(de).toContain('aria-label="Spiel gegen Bob ansehen"');

@@ -6,20 +6,26 @@ import { useDataLocale, useT } from '@/i18n/client';
 import { gamificationMessages } from '@/i18n/messages/gamification';
 import { localizeItem } from '@/lib/pkmn/i18n/names/items';
 
-interface RatingBadgeProps {
+type RatingBadgeProps = {
   rating: number;
   rd: number;
   size?: 'sm' | 'md' | 'lg';
-  /**
-   * - `numeric` (default): ball + numeric rating ± rd. Existing behaviour.
-   * - `tier`: ball + tier label (e.g. "Great Ball"). Renders the rating-based
-   *   tier even when provisional, with a "Provisional" chip when `rd > 100`.
-   *   Hover/title shows the underlying `rating ± rd`.
-   * - `plate`: the profile's rating plate (Direction B): the tier ball, the rating in the scoreboard face, ± rd
-   *   and the tier name on a skewed plate, with a "Provisional" note when `rd > 100`.
-   */
-  variant?: 'numeric' | 'tier' | 'plate';
-}
+} & (
+  | { variant?: 'numeric'; ratedGames?: never }
+  | {
+      /**
+       * - `numeric` (default): ball + numeric rating ± rd. Existing behaviour.
+       * - `tier`: ball + tier label (e.g. "Great Ball"). Renders the rating-based
+       *   tier even when provisional, with a "Provisional" chip while the player has
+       *   fewer than 10 rated games. Hover/title shows the underlying `rating ± rd`.
+       * - `plate`: the profile's rating plate (Direction B): the tier ball, the rating in the scoreboard face, ± rd
+       *   and the tier name on a skewed plate, with a "Provisional" note while the player has fewer than 10 rated games.
+       */
+      variant: 'tier' | 'plate';
+      /** The player's rated games (player_ratings wins + losses + draws); below 10 the rating reads "Provisional". */
+      ratedGames: number;
+    }
+);
 
 const SIZE_CLASSES: Record<NonNullable<RatingBadgeProps['size']>, string> = {
   sm: 'text-xs px-2 py-1 gap-1',
@@ -50,19 +56,15 @@ const PROVISIONAL_CHIP_SIZE: Record<NonNullable<RatingBadgeProps['size']>, strin
   lg: 'text-xs',
 };
 
-export default function RatingBadge({
-  rating,
-  rd,
-  size = 'md',
-  variant = 'numeric',
-}: RatingBadgeProps) {
+export default function RatingBadge(props: RatingBadgeProps) {
+  const { rating, rd, size = 'md' } = props;
   const t = useT(gamificationMessages);
   const dl = useDataLocale();
   // Strings, not numbers: a rating reads "1500", never a grouped "1,500".
   const ratingText = String(Math.round(rating));
   const rdText = String(Math.round(rd));
-  if (variant === 'plate') {
-    const { tier, provisional } = getRatingTierForDisplay(rating, rd);
+  if (props.variant === 'plate') {
+    const { tier, provisional } = getRatingTierForDisplay(rating, rd, props.ratedGames);
     return (
       <span className="skew-plate px-3.5 py-2 text-fg">
         <span aria-hidden="true" className="skew-plate-bg border border-hairline-strong bg-surface" />
@@ -81,8 +83,8 @@ export default function RatingBadge({
     );
   }
 
-  if (variant === 'tier') {
-    const { tier, provisional } = getRatingTierForDisplay(rating, rd);
+  if (props.variant === 'tier') {
+    const { tier, provisional } = getRatingTierForDisplay(rating, rd, props.ratedGames);
     const meta = RATING_TIER_META[tier];
     const title = t(provisional ? 'rating.ratingTitleProvisional' : 'rating.ratingTitle', {
       rating: ratingText,

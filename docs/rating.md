@@ -66,8 +66,8 @@ Games in a test league (`seasons.is_test_season`) do not move player ratings. St
 ### Rating Tier Classifier
 - **File**: `tiers.ts`
 - **Purpose**: Map a Glicko-2 (rating, rd) pair to one of four Pokéball tiers and look up the matching badge metadata (Tailwind classes, overlay hex, Showdown item id).
-- **Key Exports**: `getRatingTier(rating, rd)`, `RATING_TIER_META`, `RatingTier`
-- **Rules**: see Spec §11.5. Summary: Poké `< 1400` or `rd > 100` (provisional); Great `1400–1599`; Ultra `1600–1899` (or `rating ≥ 1900` with `rd > 50`); Master `rating ≥ 1900` AND `rd ≤ 50`. `rd === 0 | null | undefined` is the "RD unknown" sentinel — provisional and Master gates are both skipped (caps at Ultra).
+- **Key Exports**: `getRatingTier(rating, rd)`, `getRatingTierForDisplay(rating, rd, ratedGames)`, `PROVISIONAL_GAMES`, `RATING_TIER_META`, `RatingTier`
+- **Rules**: see Spec §11.5. Summary: Poké `< 1400` or `rd > 100` (provisional); Great `1400–1599`; Ultra `1600–1899` (or `rating ≥ 1900` with `rd > 50`); Master `rating ≥ 1900` AND `rd ≤ 50`. `rd === 0 | null | undefined` is the "RD unknown" sentinel — provisional and Master gates are both skipped (caps at Ultra). The "Provisional" label (`getRatingTierForDisplay`, used by the leaderboard and the profile plate) is separate: it shows while the player has fewer than `PROVISIONAL_GAMES` = 10 rated games (wins + losses + draws), whatever the RD (owner decision, 2026-12-13).
 
 ## Data Flows
 - **Input**: Winner/loser IDs + match ID (for `updateRatings`); `(rating, rd)` pair (for `getRatingTier`)
@@ -124,7 +124,7 @@ The focused stream unit suite covers mixed replay, deduplication, ordering and r
 - **Test Files**:
   - `src/lib/rating/__tests__/glicko2.test.ts` — pure Glicko-2 math (`glicko2Update`, `expectedScore`, `inflateRD`)
   - `src/lib/rating/__tests__/glicko2-preview.test.ts` — preview / next-game deltas
-  - `src/lib/rating/__tests__/tiers.test.ts` — threshold bands, provisional rule, Master Ball gate, RD-unknown sentinel
+  - `src/lib/rating/__tests__/tiers.test.ts` — threshold bands, provisional rule, Master Ball gate, RD-unknown sentinel, the 10-game Provisional label
   - `src/lib/rating/__tests__/updateRatings.test.ts` — live persistence (one statement per table, ratings before history, failure paths) and rollback paths
   - `src/lib/rating/__tests__/updateRatings-rebuild.test.ts` — chronological rebuild, gap healing, integrity refusals, test-league matches left out of every replay, the `changed` signal of each write
   - `src/lib/rating/__tests__/rating-scope.test.ts` — the shared predicate; `test-league-rebuild.test.ts` — the rebuild after the flag is set (passes over every rebuilt player until one changes nobody, the cap with `settled: false`, cache expiry on failure)
