@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, expect } from 'vitest';
-import { isScannedFile, listScannedFiles } from '../check-safe-error-response.mjs';
+import { isScannedFile, listScannedFiles } from '../safe-error-files.mjs';
 import { scanSource, findCatchBlocks } from '../safe-error-scan.mjs';
 import { rmTree } from './temp-repo.mjs';
 
@@ -310,6 +310,19 @@ describe('check-safe-error-response CLI', () => {
     const res = run({ 'src/lib/showdown/zz-plant.ts': offending, 'src/app/api/ok/route.ts': 'export const GET = () => null;\n' });
     expect(res.status).toBe(1);
     expect(res.stdout).toContain('src/lib/showdown/zz-plant.ts:5');
+  });
+
+  it.skipIf(process.platform === 'win32')('still scans when the script is reached through a symlinked path', () => {
+    const link = mkdtempSync(join(tmpdir(), 'safe-error-link-'));
+    try {
+      symlinkSync(dirname(CLI), join(link, 'scripts'), 'dir');
+      run({ 'src/lib/showdown/zz-plant.ts': offending });
+      const res = spawnSync(process.execPath, [join(link, 'scripts', 'check-safe-error-response.mjs')], { cwd: root, encoding: 'utf8', env: { ...process.env, ENFORCE: '1' } });
+      expect(res.status).toBe(1);
+      expect(res.stdout).toContain('src/lib/showdown/zz-plant.ts:5');
+    } finally {
+      rmTree(link);
+    }
   });
 
   it('passes a clean tree and ignores test files', () => {

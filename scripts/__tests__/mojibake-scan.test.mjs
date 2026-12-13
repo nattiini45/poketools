@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, expect } from 'vitest';
-import { gitFiles, isTextCandidate } from '../check-mojibake.mjs';
+import { gitFiles, isTextCandidate } from '../mojibake-files.mjs';
 import { scanText, MARKERS, ALLOW_MARKER } from '../mojibake-scan.mjs';
 import { QUIET_GIT_CONFIG, rmTree } from './temp-repo.mjs';
 
@@ -194,6 +194,19 @@ describe('check-mojibake CLI', () => {
     const res = run({ [rel]: `name: Pok${E_ACUTE}Tools\n`, 'docs/ok.md': 'clean\n' });
     expect(res.status).toBe(1);
     expect(res.stdout).toContain(`${rel}:1:10`);
+  });
+
+  it.skipIf(process.platform === 'win32')('still scans when the script is reached through a symlinked path', () => {
+    const link = mkdtempSync(join(tmpdir(), 'mojibake-link-'));
+    try {
+      symlinkSync(dirname(CLI), join(link, 'scripts'), 'dir');
+      run({ 'docs/bad.md': `Pok${E_ACUTE}\n` });
+      const res = spawnSync(process.execPath, [join(link, 'scripts', 'check-mojibake.mjs')], { cwd: root, encoding: 'utf8', env: { ...process.env, ENFORCE: '1' } });
+      expect(res.status).toBe(1);
+      expect(res.stdout).toContain('docs/bad.md:1:4');
+    } finally {
+      rmTree(link);
+    }
   });
 
   it('skips a binary file by its NUL byte and passes a clean tree', () => {
