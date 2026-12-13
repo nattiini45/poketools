@@ -10,6 +10,7 @@ import { getPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import { speciesSearchKeys } from '@/lib/pkmn/i18n/names/species';
 import { MATCH_WORD_PREFIX, matchRank } from '@/lib/pkmn/i18n/search';
 import { generationOrDefault } from '@/lib/pkmn/format-id';
+import { teamSheetShare } from '@/lib/stats/team-sheet-share';
 
 // ── Hybrid usage list ───────────────────────────────────────────────
 
@@ -86,7 +87,7 @@ export async function getHybridUsageList(
   }
 
   function leagueUsageRatio(appearances: number): number {
-    return totalGamesInScope > 0 ? appearances / totalGamesInScope : 0;
+    return teamSheetShare(appearances, totalGamesInScope);
   }
 
   // Fetch meta usage data. An English prefix keeps the DB `ilike`; a German query ("Glu") is resolved to the
@@ -185,11 +186,11 @@ export async function getHybridPokemonDetail(
 
   const leagueUsageRatio =
     leagueAggregate && totalGames > 0
-      ? leagueAggregate.total_appearances / totalGames
+      ? teamSheetShare(leagueAggregate.total_appearances, totalGames)
       : null;
   const leagueLeadRatio =
     leagueAggregate && totalGames > 0
-      ? leagueAggregate.total_led / totalGames
+      ? teamSheetShare(leagueAggregate.total_led, totalGames)
       : null;
 
   function movesFromAggregate(moveCounts: Record<string, number>): Record<string, number> {

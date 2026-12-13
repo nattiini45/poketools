@@ -1,11 +1,13 @@
 import type { Aggregate, PokemonUsageRow } from '@/types/game';
 import type { MetaUsageRow } from '@/types/usage';
+import { teamSheetPercent } from './team-sheet-share';
 
 /** Default Smogon meta format when global aggregates are empty. */
 export const DEFAULT_GLOBAL_META_FORMAT = 'gen9ou';
 
 /**
- * Map pre-computed aggregate rows to usage table rows.
+ * Map pre-computed aggregate rows to usage table rows. `totalGames` is the
+ * scope's game count; usage% is the share of its team sheets (two per game).
  */
 export function aggregatesToUsageRows(
   aggregates: Aggregate[],
@@ -13,7 +15,7 @@ export function aggregatesToUsageRows(
 ): PokemonUsageRow[] {
   return aggregates.map((agg) => ({
     pokemon_name: agg.pokemon_name,
-    usage_percent: totalGames > 0 ? (agg.total_appearances / totalGames) * 100 : 0,
+    usage_percent: teamSheetPercent(agg.total_appearances, totalGames),
     total_appearances: agg.total_appearances,
     total_games: agg.total_games,
     kos_dealt: agg.total_kos_dealt,

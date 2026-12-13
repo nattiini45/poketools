@@ -7,6 +7,7 @@ The pure row builders the statistics pages render: usage rows, kill rankings, st
 ```
 src/lib/stats/
 ├── usage-rows.ts              # aggregatesToUsageRows(): aggregate rows → usage table rows; the default meta format
+├── team-sheet-share.ts        # teamSheetShare() / teamSheetPercent(): usage% as the share of team sheets in scope
 ├── kill-ranking.ts            # Kill ranking rows from battle_stats (tournament or league scope — the sanctioned exception)
 ├── standings-rows.ts          # One phase's table context: the kit data narrowed to that phase
 ├── standings-preview.ts       # The standings previews of the league, tournament and player pages + playerStandingFromRows
@@ -17,6 +18,7 @@ src/lib/stats/
 
 ## Core Functions/Classes
 
+- **Usage% is the share of team sheets** (`team-sheet-share.ts`). Aggregate counters (`total_appearances`, `total_led`, …) and the historical `appearances` count one per team sheet, and every game has two sheets (one per player, in singles and doubles alike, brought or not). Scope totals count games. `teamSheetShare(count, games)` divides by `2 × games` and caps at 1, so a Pokémon on every team is 100% and a six-Pokémon usage column sums to 600%. Every usage% (the usage tables, the Pokémon detail page, `/api/stats`, `/api/usage-stats`, broadcast `usagePct`, the AI meta sections) goes through it. Bring%, Lead% and Win% stay per Pokémon used (`total_games` / `total_appearances`), and move% per Pokémon used.
 - **`aggregatesToUsageRows()`** (`usage-rows.ts`) — maps pre-computed aggregate rows to usage table rows; `DEFAULT_GLOBAL_META_FORMAT` (`gen9ou`) is the Smogon meta format when global aggregates are empty.
 - **`combinePokemonUsage()`** (`combined-statistics.ts`) — one row per Pokémon across the live aggregates and a pack extension's historical usage, with `sourceCounts` splitting live and historical appearances/KOs; rows whose total is unknown carry `null` rather than a wrong zero. `HistoricalStatisticsView` reports the supplement's state (`absent | excluded | not_ready | ready | failed`).
 - **`readHistoricalUsage()`** (`historical-statistics.ts`) — server-only; reads the historical supplement through `packExtensions.historicalUsage` and never throws a missing pack at the page.
@@ -26,7 +28,7 @@ src/lib/stats/
 
 ## Testing
 
-- **Test Files — `src/lib/stats/`**: `src/lib/stats/__tests__/` (7 test files): `combined-statistics.test.ts`, `kill-ranking.test.ts`, `standings-preview-byes.test.ts`, `standings-preview-errors.test.ts`, `standings-preview.test.ts`, `standings-rows.test.ts`, `usage-rows.test.ts`.
+- **Test Files — `src/lib/stats/`**: `src/lib/stats/__tests__/` (9 test files): `combined-statistics.test.ts`, `kill-ranking.test.ts`, `standings-preview-byes.test.ts`, `standings-preview-errors.test.ts`, `standings-preview.test.ts`, `standings-rows.test.ts`, `team-sheet-share.test.ts`, `usage-rows.test.ts`, `usage-share.test.ts` (fixture `fixtures/team-sheets.ts`: 9 games, 18 six-Pokémon sheets).
 - **Running Tests**: `npx vitest run src/lib/stats/__tests__`
 
 ## Related Modules

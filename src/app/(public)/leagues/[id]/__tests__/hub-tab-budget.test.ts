@@ -979,7 +979,7 @@ describe('league hub — each tab adds only its own reads (EPB, anonymous, cold)
 
     const panel = panelOf(hubOf(page), 'insights');
     expect(panel.usageRows).toEqual([
-      expect.objectContaining({ pokemon_name: 'Charizard', usage_percent: (4 / 7) * 100 }),
+      expect.objectContaining({ pokemon_name: 'Charizard', usage_percent: (4 / (7 * 2)) * 100 }),
     ]);
     expect(panel.killRanking).toEqual([]);
     expect(panel.isDoubles).toBe(false);

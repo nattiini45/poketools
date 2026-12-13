@@ -222,7 +222,7 @@ describe('buildMetaSection', () => {
 
     const result = buildMetaSection(aggregates, 20);
     expect(result).toContain('Pikachu');
-    expect(result).toContain('50.0% usage'); // 10/20
+    expect(result).toContain('25.0% usage'); // 10 of 20 games × 2 team sheets
     expect(result).toContain('70.0% win rate'); // 7/10
     expect(result).toContain('Thunderbolt');
   });

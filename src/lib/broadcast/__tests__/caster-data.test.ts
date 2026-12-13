@@ -434,7 +434,7 @@ describe('native caster data', () => {
       player1: {
         record: { wins: 1, losses: 0, draws: 1 }, nextMatch: { opponentName: 'Brock', roundName: 'Swiss 3' },
         pokemon: [
-          { species: 'Pikachu', usagePct: 40, leadPct: 25, bringPct: 75, koDealt: 7, koReceived: 2 },
+          { species: 'Pikachu', usagePct: 20, leadPct: 25, bringPct: 75, koDealt: 7, koReceived: 2 },
           { species: 'Raichu', moves: ['Surf'] },
         ],
       },

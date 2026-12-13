@@ -57,8 +57,8 @@ describe('getHybridUsageList search (bilingual prefix)', () => {
     const scope = { format: 'gen9ou', seasonId: 'native-league' };
     const list = await getHybridUsageList(scope);
     const detail = await getHybridPokemonDetail('Charizard', scope);
-    expect(list.data.find((row) => row.pokemon_name === 'Charizard')?.usage_pct).toBe(0.25);
-    expect(detail).toMatchObject({ usage_pct: 0.25, lead_pct: 0.05, source: 'league' });
+    expect(list.data.find((row) => row.pokemon_name === 'Charizard')?.usage_pct).toBe(0.125);
+    expect(detail).toMatchObject({ usage_pct: 0.125, lead_pct: 0.025, source: 'league' });
     expect(getPhaseSeasonGameTotal).toHaveBeenCalledTimes(2);
     expect(getTotalGamesInScope).not.toHaveBeenCalled();
   });
