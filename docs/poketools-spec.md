@@ -98,7 +98,7 @@ Admin — `is_admin: true` in Players DB
 |---|---|---|
 | name | Title | Display name |
 | discord_id | Text | OAuth identity anchor |
-| ps_username | Text | For replay player matching |
+| ps_username | Text | Pokémon Showdown username: replay player matching, and the self-hosted Showdown login identity (the login assertion signs its Showdown ID, the battle webhook maps that ID back to one player). Unique per non-empty Showdown ID (the `toID` fold: lowercase, every character outside `[a-z0-9]` removed): partial unique index `players_ps_username_showdown_id_key` (`20261202120100_players_ps_username_unique.sql`); a write that would collide answers 409 `ps_username_taken` |
 | champions_username | Text | For Pokémon Champions |
 | is_admin | Checkbox | Admin permission flag |
 | is_guest | Checkbox | Admin-created name-only player without Discord/auth; visible in directory with Guest badge; claimable via `POST /api/players/[id]/claim` |

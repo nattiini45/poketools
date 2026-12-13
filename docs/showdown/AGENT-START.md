@@ -1,5 +1,7 @@
 # Showdown integration: agent start
 
+> Status: the PokéTools side is built (module doc [Showdown](../showdown.md)); what remains is the hosted rollout, the build-plan steps marked owner go. An agent starting here runs that rollout or changes the built module, and reads the module doc before the spec.
+
 You are building the self-hosted Pokémon Showdown integration of PokéTools from these documents alone. Nobody who wrote them is available to ask about intent; the owner (PawCommit Studio) is available for decisions and approvals through whoever started you.
 
 ## Read order
