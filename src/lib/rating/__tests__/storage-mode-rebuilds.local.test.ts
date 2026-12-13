@@ -156,6 +156,32 @@ describe.skipIf(!optedIn)('rating rebuilds keep both match streams in phase mode
     expect(await records()).toEqual(baseline);
   }, 120_000);
 
+  it('with the READ_PHASE_STORAGE_STATE route switch off, a league delete rebuild and a streaks repair still keep both streams', async () => {
+    const streaks = async () => {
+      const { data, error } = await client.from('player_streaks')
+        .select('player_id, current_win_streak, best_win_streak, current_loss_streak, best_loss_streak, last_match_id')
+        .in('player_id', rated).order('player_id');
+      expect(error).toBeNull();
+      return data ?? [];
+    };
+    const { reconcileStreaks } = await import('@/lib/reconcile/reconcile-streaks');
+    process.env.READ_PHASE_STORAGE_STATE = 'true';
+    await reconcileStreaks({ seasonId: kept.season, repair: true });
+    const streakBaseline = await streaks();
+    expect(streakBaseline.find((row) => row.player_id === owner)?.best_win_streak).toBeGreaterThan(1);
+    process.env.READ_PHASE_STORAGE_STATE = 'false';
+    try {
+      const { rebuildAfterSeasonDelete } = await import('@/lib/reconcile/entity-delete-rebuild');
+      await rebuildAfterSeasonDelete({ seasonId: randomUUID(), playerIds: [owner, other], phaseIds: [] });
+      expect(await records()).toEqual(baseline);
+      await reconcileStreaks({ seasonId: kept.season, repair: true });
+      expect(await streaks()).toEqual(streakBaseline);
+      await expectCountersMatchHistory();
+    } finally {
+      process.env.READ_PHASE_STORAGE_STATE = 'true';
+    }
+  }, 120_000);
+
   it('the legacy replay refuses in phase mode and writes nothing', async () => {
     const { rebuildRatingsForPlayers } = await import('@/lib/rating/updateRatings');
     await expect(rebuildRatingsForPlayers([owner])).rejects.toMatchObject({ code: 'legacy_rating_replay_refused' });

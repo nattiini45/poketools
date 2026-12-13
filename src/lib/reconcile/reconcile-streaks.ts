@@ -36,6 +36,7 @@ import {
 } from '@/lib/gamification/streaks';
 import type { StreakChanges } from '@/types/streak';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 /** Counter fields the dry run compares between stored and replayed state. */
 const STREAK_DIFF_FIELDS = [
   'current_win_streak',
@@ -78,7 +79,11 @@ export interface StreaksReconcileStorage {
   loadScope: StreakStoragePort['loadScope'];
   getCompletedMatches: StreakStoragePort['getCompletedMatches'];
   getPlayerStreaks: StreakStoragePort['getPlayerStreaks'];
-  getStatTotals: (playerId: string, matchIds: readonly string[]) => Promise<Map<string, PlayerMatchStatTotals>>;
+  getStatTotals: (
+    playerId: string,
+    matchIds: readonly string[],
+    history: Awaited<ReturnType<StreakStoragePort['getCompletedMatches']>>
+  ) => Promise<Map<string, PlayerMatchStatTotals>>;
   recomputeStreaks: (playerId: string) => Promise<StreakChanges>;
 }
 
@@ -208,7 +213,8 @@ export function createStreaksReconciler(storage: StreaksReconcileStorage) {
         ]);
         const statTotals = await storage.getStatTotals(
           playerId,
-          history.map((m) => m.id)
+          history.map((m) => m.id),
+          history
         );
         const computed = computeStreaksFromHistory(playerId, history, statTotals, scope);
         const fields = countersDiffer(storedCounters(stored), computed);
@@ -261,4 +267,15 @@ const defaultReconciler = createStreaksReconciler({
   recomputeStreaks,
 });
 
-export const { reconcileStreaks } = defaultReconciler;
+/**
+ * Streaks-only reconcile for the current storage mode. player_streaks is one projection over the standalone `matches`
+ * and, in phase mode, the league `phase_matches`; the legacy storage replays `matches` alone, so in phase mode its repair
+ * would rewrite every league player's streaks from their standalone matches (docs/rating.md, "Storage mode").
+ */
+export async function reconcileStreaks(opts: { seasonId?: string; repair?: boolean }): Promise<StreaksReconcileReport> {
+  if (await resolveRatingStorageMode() === 'phase') {
+    const { createMixedStreaksReconciler } = await import('@/lib/league-phase/reconciliation');
+    return createMixedStreaksReconciler().reconcileStreaks(opts);
+  }
+  return defaultReconciler.reconcileStreaks(opts);
+}

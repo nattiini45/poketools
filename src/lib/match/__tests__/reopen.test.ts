@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
 
+// The stored storage mode (docs/rating.md, "Storage mode"): these cases run the legacy rating and streak paths.
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
+
 vi.mock('@/lib/supabase/queries/matches', () => ({
   getMatchById: vi.fn(),
   transitionMatchStatus: vi.fn(),

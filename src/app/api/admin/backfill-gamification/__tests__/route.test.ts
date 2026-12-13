@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 
@@ -23,6 +23,11 @@ vi.mock('@/lib/supabase/client', () => ({
   supabase: {
     from: vi.fn(),
   },
+}));
+
+const storage = vi.hoisted(() => ({ mode: 'legacy' as string }));
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({
+  readPhaseStorageMode: vi.fn(async () => storage.mode),
 }));
 
 vi.mock('@/lib/supabase/queries/tournaments', () => ({
@@ -115,6 +120,29 @@ describe('POST /api/admin/backfill-gamification', () => {
     vi.clearAllMocks();
     vi.mocked(updateStreaks).mockReset();
     vi.mocked(getBattleStatsByMatch).mockResolvedValue({});
+    storage.mode = 'legacy';
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['false', ''])('refuses a phase-mode database before any read or write, with READ_PHASE_STORAGE_STATE %j', async (flag) => {
+    vi.stubEnv('READ_PHASE_STORAGE_STATE', flag);
+    storage.mode = 'phase';
+    vi.mocked(requireAdmin).mockResolvedValue(undefined as never);
+    mockSupabaseChain({ data: [match('m1', 'p1', 'p2', 'p1')] });
+
+    await POST();
+
+    expect(safeErrorResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'legacy_rating_replay_refused', statusCode: 409 }),
+      'Failed to backfill gamification',
+    );
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(updateRatings).not.toHaveBeenCalled();
+    expect(upsertPlayerStreaks).not.toHaveBeenCalled();
+    expect(recomputeStreaks).not.toHaveBeenCalled();
   });
 
   it('hands the streak update null stats for a match the player has no battle stats in (unknown, not zero)', async () => {

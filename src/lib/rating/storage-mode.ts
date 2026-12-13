@@ -1,6 +1,5 @@
 import 'server-only';
 import { UserFacingError } from '@/lib/api/user-facing-error';
-import { requireOpenPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import { readPhaseStorageMode, type PhaseStorageMode } from '@/lib/supabase/queries/phase-storage';
 
 /**
@@ -20,10 +19,17 @@ import { readPhaseStorageMode, type PhaseStorageMode } from '@/lib/supabase/quer
  */
 export type RatingStorageMode = 'legacy' | 'phase';
 
-/** The storage mode a rating writer uses now: `phase` replays both streams, `legacy` the `matches` stream. Throws the
- * 503 `phase_storage_unavailable` during a maintenance freeze. */
+/** The storage mode a rating writer uses now: `phase` replays both streams, `legacy` the `matches` stream. Reads
+ * `phase_storage_state` itself, not the `READ_PHASE_STORAGE_STATE` route switch: the projection follows where the
+ * matches are stored, so a deployment with the switch off still never rewrites ratings or streaks from one stream over
+ * a phase-mode database. Throws the 503 `phase_storage_unavailable` during a maintenance freeze. */
 export async function resolveRatingStorageMode(): Promise<RatingStorageMode> {
-  return requireOpenPhaseRouteMode();
+  const mode = await readPhaseStorageMode();
+  if (mode === 'legacy' || mode === 'phase') return mode;
+  throw new UserFacingError('League phases are temporarily unavailable during maintenance.', {
+    code: 'phase_storage_unavailable',
+    status: 503,
+  });
 }
 
 /** Thrown by a legacy-only rating replay when the stored storage mode is not `legacy`. Nothing was written. HTTP 409. */

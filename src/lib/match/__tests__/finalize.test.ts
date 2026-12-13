@@ -79,7 +79,7 @@ vi.mock('@/lib/rating/updateRatings', () => ({
   updateRatingsWithStorage: vi.fn(),
 }));
 
-vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn() }));
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
 vi.mock('@/lib/league-phase/rating-streak-streams', () => ({
   createMixedRatingStorage: vi.fn(() => ({ family: 'mixed-ratings' })),
   mixedStreakStorage: { family: 'mixed-streaks' },
@@ -226,7 +226,8 @@ describe('finalizeMatchCompletion', () => {
     expect(emitDiscordEvent).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'match_confirmed' }));
     expect(markMatchFinalized).toHaveBeenCalledWith('match-1', undefined, { confirmedAt: null });
     expect(logAuditEvent).not.toHaveBeenCalled();
-    expect(readPhaseStorageMode).not.toHaveBeenCalled();
+    // The storage mode is the stored one (docs/rating.md, "Storage mode"), here legacy.
+    expect(readPhaseStorageMode).toHaveBeenCalled();
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
   });
 

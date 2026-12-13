@@ -5,7 +5,7 @@
  * that way). These tests pin that every default rebuild entry point picks the mixed storage in phase mode and keeps the
  * legacy storage in legacy mode.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   mode: 'legacy' as 'legacy' | 'phase',
@@ -26,11 +26,16 @@ const h = vi.hoisted(() => ({
     reconcileAllSeasons: vi.fn(async () => [{ seasonId: 's1' }]),
   },
   mixedReconcilerFactory: vi.fn(),
+  mixedStreaks: {
+    reconcileStreaks: vi.fn(async () => ({ seasonId: null })),
+  },
+  mixedStreaksFactory: vi.fn(),
   expirePhaseReads: vi.fn(),
 }));
 
-vi.mock('@/lib/league-phase/route-mode', () => ({
-  requireOpenPhaseRouteMode: vi.fn(async () => h.mode),
+// The stored mode decides, not the READ_PHASE_STORAGE_STATE route switch: every case below runs with the switch off.
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({
+  readPhaseStorageMode: vi.fn(async () => h.mode),
 }));
 vi.mock('@/lib/league-phase/entity-rebuild', () => ({
   createMixedEntityDeleteRebuilder: (onPhaseApplied: unknown) => {
@@ -45,6 +50,10 @@ vi.mock('@/lib/league-phase/reconciliation', () => ({
   createMixedSeasonReconciler: (onPhaseRebuilt: unknown) => {
     h.mixedReconcilerFactory(onPhaseRebuilt);
     return h.mixedReconciler;
+  },
+  createMixedStreaksReconciler: () => {
+    h.mixedStreaksFactory();
+    return h.mixedStreaks;
   },
 }));
 vi.mock('@/lib/rating/updateRatings', async (importOriginal) => ({
@@ -75,6 +84,7 @@ vi.mock('@/lib/supabase/queries/seasons', () => ({
 vi.mock('@/lib/supabase/queries/ratings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supabase/queries/ratings')>()),
   listSeasonCompletedMatchPlayerIds: vi.fn(async () => ['p1', 'p2']),
+  loadRatingScope: vi.fn(async () => ({ testSeasonTournamentIds: new Set<string>() })),
 }));
 vi.mock('@/lib/gamification/streaks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/gamification/streaks')>()),
@@ -88,10 +98,17 @@ import {
 } from '@/lib/reconcile/entity-delete-rebuild';
 import { rebuildRatingsAfterTestFlagChange, rebuildRatingsSettled } from '@/lib/rating/test-league-rebuild';
 import { reconcileAllSeasons, reconcileSeasonDerivedData } from '@/lib/reconcile/reconcile-season';
+import { reconcileStreaks } from '@/lib/reconcile/reconcile-streaks';
+import { recomputeStreaks } from '@/lib/gamification/streaks';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('READ_PHASE_STORAGE_STATE', 'false');
   h.mode = 'legacy';
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('in phase mode every default rating rebuild replays both match streams', () => {
@@ -144,6 +161,12 @@ describe('in phase mode every default rating rebuild replays both match streams'
     expect(h.expirePhaseReads).toHaveBeenCalledWith('ph1', 's1');
     expect(h.legacyRebuild).not.toHaveBeenCalled();
   });
+
+  it('reconciles streaks alone through the mixed streak storage', async () => {
+    await reconcileStreaks({ repair: true });
+    expect(h.mixedStreaks.reconcileStreaks).toHaveBeenCalledWith({ repair: true });
+    expect(recomputeStreaks).not.toHaveBeenCalled();
+  });
 });
 
 describe('in legacy mode the rebuilds keep the legacy storage', () => {
@@ -162,5 +185,10 @@ describe('in legacy mode the rebuilds keep the legacy storage', () => {
   it('reconciles with the legacy storage', async () => {
     await reconcileAllSeasons({ repair: false });
     expect(h.mixedReconcilerFactory).not.toHaveBeenCalled();
+  });
+
+  it('reconciles streaks alone with the legacy streak storage', async () => {
+    await reconcileStreaks({ repair: true });
+    expect(h.mixedStreaksFactory).not.toHaveBeenCalled();
   });
 });

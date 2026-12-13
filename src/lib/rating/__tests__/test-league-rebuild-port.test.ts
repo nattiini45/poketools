@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createTestLeagueRatingRebuilder, MAX_PASSES, rebuildRatingsAfterTestFlagChange, rebuildRatingsSettled, type TestLeagueRatingRebuildStorage } from '../test-league-rebuild';
 import type { RebuildRatingsResult } from '../updateRatings';
 
+// The stored storage mode (docs/rating.md, "Storage mode"): these cases run the legacy rating and streak paths.
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
+
 vi.mock('@/lib/supabase/queries/ratings', () => ({}));
 vi.mock('@/lib/rating/updateRatings', () => ({}));
 vi.mock('@/lib/gamification/streaks', () => ({}));

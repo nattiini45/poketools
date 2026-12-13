@@ -7,6 +7,7 @@ import {
   upsertPlayerStreaks,
 } from '@/lib/supabase/queries/streaks';
 import { compareReplayOrder, type ReplayOrderMatch } from '@/lib/rating/replay-order';
+import { assertLegacyRatingReplayAllowed } from '@/lib/rating/storage-mode';
 import { matchCountsForRatings, type RatingScope } from '@/lib/rating/rating-scope';
 import type { MatchResult, MatchStats, StreakChanges, PlayerStreaks } from '@/types/streak';
 
@@ -188,7 +189,10 @@ export interface StreakStoragePort {
   replacePlayerStreaks(playerId: string, state: StreakCounters, expectedMatchIds: readonly string[], countedMatchIds: readonly string[]): Promise<void>;
 }
 
-export function recomputeStreaks(playerId: string): Promise<StreakChanges> {
+/** The legacy streak replay (`matches` only). Like the legacy rating replay it refuses unless the stored storage mode
+ * is `legacy` (docs/rating.md, "Storage mode"): in phase mode it would drop every league match from the streaks. */
+export async function recomputeStreaks(playerId: string): Promise<StreakChanges> {
+  await assertLegacyRatingReplayAllowed();
   return recomputeStreaksWithStorage(playerId, {
     loadScope: loadRatingScope,
     getCompletedMatches: getCompletedMatchesForRatingReplay,

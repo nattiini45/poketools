@@ -22,6 +22,9 @@ export const LEGACY_RATING_WRITERS: Readonly<Record<string, readonly string[]>> 
   '@/lib/rating/updateRatings': ['updateRatings', 'rebuildRatingsForPlayers', 'rebuildRatingsForPlayer', 'legacyRatingStorage'],
   '@/lib/supabase/queries/ratings': ['replacePlayerRatingCurve', 'applyMatchRatingResult'],
   '@/lib/pkmn/game-pipeline': ['preflightUncompleteRebuild', 'rebuildGamificationAfterUncomplete'],
+  // player_streaks is the same two-stream projection: the legacy streak writers read `matches` alone.
+  '@/lib/gamification/streaks': ['recomputeStreaks', 'updateStreaks'],
+  '@/lib/supabase/queries/streaks': ['upsertPlayerStreaks'],
 };
 
 type Caller = { kind: 'resolves' } | { kind: 'exempt'; reason: string };
@@ -35,9 +38,14 @@ const CALLERS: Readonly<Record<string, Caller>> = {
   'src/lib/match/finalize.ts': { kind: 'resolves' },
   'src/lib/match/reopen.ts': { kind: 'resolves' },
   'src/app/api/admin/backfill-gamification/route.ts': { kind: 'resolves' },
+  'src/lib/reconcile/reconcile-streaks.ts': { kind: 'resolves' },
   'src/lib/rating/updateRatings.ts': {
     kind: 'exempt',
     reason: 'defines legacyRatingStorage; its replay (rebuildRatingsForPlayers) refuses outside legacy mode (assertLegacyRatingReplayAllowed)',
+  },
+  'src/lib/gamification/streaks.ts': {
+    kind: 'exempt',
+    reason: 'defines the legacy streak writers; its replay (recomputeStreaks) refuses outside legacy mode (assertLegacyRatingReplayAllowed)',
   },
   'src/lib/league-phase/rating-streak-streams.ts': {
     kind: 'exempt',

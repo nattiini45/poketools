@@ -1,4 +1,5 @@
 import { createSeasonReconciler } from '@/lib/reconcile/reconcile-season';
+import { createStreaksReconciler } from '@/lib/reconcile/reconcile-streaks';
 import { createEpbEvolutionRebuilder, diffEvolutionState } from '@/lib/reconcile/evolution-rebuild';
 import { createMixedEpbRebuildStorage } from './epb-storage';
 import { createMixedRatingStorage, mixedStreakStorage } from './rating-streak-streams';
@@ -33,6 +34,28 @@ export function createMixedSeasonReconciler(onPhaseRebuilt: (owner: PhaseAggrega
     rebuildRatingsForPlayers: (ids) => rebuildRatingsForPlayersWithStorage(ids, ratings),
     rebuildAggregatesForScope: (scope, id) => rebuildMixedAggregatesForScope(scope, id,
       (phase_id, season_id) => onPhaseRebuilt({ kind: 'phase', phase_id, season_id })),
+    recomputeStreaks: (id) => recomputeStreaksWithStorage(id, mixedStreakStorage),
+  });
+}
+
+/** The streaks-only reconcile (`scope: 'streaks'`) over both match streams: the phase-mode counterpart of the legacy
+ * default in `src/lib/reconcile/reconcile-streaks.ts`. */
+export function createMixedStreaksReconciler() {
+  return createStreaksReconciler({
+    getSeasonById: (...args) => getSeasonById(...args),
+    getSeasonParticipants: (...args) => getSeasonParticipants(...args),
+    getSeasonTrackers: (...args) => getSeasonTrackers(...args),
+    listAllSeasonIds: (...args) => listAllSeasonIds(...args),
+    listSeasonCompletedMatchPlayerIds: async (id) => {
+      const [legacy, phases] = await Promise.all([
+        listSeasonCompletedMatchPlayerIds(id), listPhaseSeasonCompletedMatchPlayerIds(id),
+      ]);
+      return [...new Set([...legacy, ...phases])];
+    },
+    loadScope: (...args) => mixedStreakStorage.loadScope(...args),
+    getCompletedMatches: (id) => mixedStreakStorage.getCompletedMatches(id),
+    getPlayerStreaks: (...args) => mixedStreakStorage.getPlayerStreaks(...args),
+    getStatTotals: (id, matchIds, history) => mixedStreakStorage.getStatTotals(id, matchIds, history),
     recomputeStreaks: (id) => recomputeStreaksWithStorage(id, mixedStreakStorage),
   });
 }
