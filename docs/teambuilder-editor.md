@@ -49,7 +49,7 @@ The authoritative component tree lives in `docs/poketools-spec.md` Section 12 (`
 
 ### API Routes
 
-`/api/teams`, `/api/teams/[id]`, `/api/teams/[id]/share|library|fork`, `/api/match-prep`, `/api/match-prep/opponent-summary`, `/api/validate-team`, `/api/import-team`, `/api/sample-sets`, `/api/usage-stats`, `/api/usage-stats/[pokemon]`, `/api/calc/threats`, `/api/calc/batch`, `/api/pkmn/{search,items,moves/[species],species-info,speed-tiers,speed-calc,type-analysis}`, `/api/admin/import-usage-stats`, `/api/admin/import-sample-sets`, `/api/cron/refresh-usage-stats`.
+`/api/teams`, `/api/teams/[id]`, `/api/teams/share`, `/api/teams/shared/[token]`, `/api/teams/library`, `/api/teams/library/[id]`, `/api/teams/library/fork`, `/api/match-prep`, `/api/match-prep/opponent-summary`, `/api/validate-team`, `/api/import-team`, `/api/sample-sets`, `/api/usage-stats`, `/api/usage-stats/[pokemon]`, `/api/calc/threats`, `/api/calc/batch`, `/api/pkmn/{search,items,moves/[species],species-info,speed-tiers,speed-calc,type-analysis}`, `/api/admin/import-usage-stats`, `/api/admin/import-sample-sets`, `/api/cron/refresh-usage-stats`.
 
 ### Testing
 

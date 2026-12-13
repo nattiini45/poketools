@@ -34,7 +34,7 @@ src/app/creator/studio/page.tsx                    # Session picker page
 src/app/creator/studio/[sessionId]/page.tsx        # Active cast session
 src/app/creator/studio/[sessionId]/tools/page.tsx  # Second-screen tools
 src/app/creator/studio/[sessionId]/solo/page.tsx   # Solo streamer layout
-src/app/broadcast/solo/[sessionId]/ko-stats/page.tsx  # Public KO stats overlay
+src/app/(broadcast)/broadcast/solo/[sessionId]/ko-stats/page.tsx  # Public KO stats overlay
 ```
 
 ## Core Functions/Classes

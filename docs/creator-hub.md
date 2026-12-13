@@ -9,8 +9,8 @@ src/app/creator/
 ├── layout.tsx              # Shared layout with CreatorNav (soft auth via getSessionPlayer)
 ├── page.tsx                # Hub homepage: quick actions, recent sessions, overlay gallery
 ├── studio/                 # Cast Studio (see cast-studio.md)
-├── wiki/                   # Wiki pages (public, see wiki.md)
-│   └── layout.tsx          # Public wiki layout (no auth)
+├── wiki/                   # Old wiki address (see wiki.md)
+│   └── [[...rest]]/page.tsx  # Redirect → /wiki/* (the wiki itself lives under src/app/(public)/wiki/)
 └── overlays/
     └── page.tsx            # Overlay manager (placeholder)
 src/components/creator/

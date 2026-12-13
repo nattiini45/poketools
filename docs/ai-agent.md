@@ -22,7 +22,7 @@ src/lib/ai/agent/
 ├── context-pack.ts        # per-player context block (profile, matches, H2H, team, league ruleset + assigned core, league-scoped record, self/opponent scouting)
 ├── memory.ts              # profile + conversation + suggestion CRUD (3 tables)
 ├── client-stream.ts       # browser SSE → text adapter (surfaces conversation id)
-├── eval/                  # §8.4 eval harness + golden set
+├── eval-scoring.ts        # §8.4 eval harness scoring (runner scripts/agent-eval.ts, golden set in __tests__/evals/)
 ├── prompts/
 │   ├── base.ts            # shared tool-usage policy
 │   ├── linden.ts          # teambuilding + match-prep prompts & message builders

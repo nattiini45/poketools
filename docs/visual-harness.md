@@ -22,7 +22,6 @@ Two manifests, both expanded into one job per page load (target × matrix × vie
   | Surface | How it is reached | Root |
   |---|---|---|
   | Themed route worlds (DOM tier) | `/route-preview?world=…&scenario=…&tier=lite` | `[data-world]` |
-  | Themed world league pages | `/leagues/<seeded id>` | `[data-world]` |
   | Broadcast overlays | `/broadcast/…` with seeded ids, 1920×1080 | full page |
   | EPB match replay (XP bars, evolution reveal), closed and opened | seeded EPB match page | `[data-frozen="epb-replay"]` |
   | EPB roster cards (`EvolutionRosterCard`: every stage, progress band and source, wildcard, regular pick, current picker) | `/leagues/<seeded legacy EPB league>/draft`, signed in as the admin (the legacy board renders only for a signed-in viewer) | `[data-frozen="epb-roster-card"]`, one capture per card |
