@@ -50,6 +50,8 @@ import { recomputeStreaks } from '@/lib/gamification/streaks';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
 import { repairSeasonEvolution } from '@/lib/reconcile/evolution-rebuild';
 import { EntityDeleteRebuildStepError, type EntityDeleteRebuildStep } from '@/lib/api/delete-rebuild-warning';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
+import { expirePhaseReads } from '@/lib/revalidation';
 
 /** Run one rebuild step; a failure is rethrown tagged with the step. */
 async function step<T>(name: EntityDeleteRebuildStep, run: () => Promise<T>): Promise<T> {
@@ -360,14 +362,28 @@ function legacyEntityRebuildStorage(): EntityRebuildStorage {
   };
 }
 
+/**
+ * The rebuilder for the current storage mode. player_ratings and player_streaks are ONE projection over the standalone
+ * `matches` and the native `phase_matches`: in phase mode the legacy storage replays only `matches`, so its rebuild
+ * would overwrite every player's counters, rating and peak with their standalone matches alone (the 2026-11-28 league
+ * deletes did exactly that). Phase mode therefore rebuilds through the mixed storage, which replays both streams.
+ */
+async function entityRebuilderForMode() {
+  if (await resolveRatingStorageMode() === 'phase') {
+    const { createMixedEntityDeleteRebuilder } = await import('@/lib/league-phase/entity-rebuild');
+    return createMixedEntityDeleteRebuilder(async (owner) => expirePhaseReads(owner.phase_id, owner.season_id));
+  }
+  return createEntityDeleteRebuilder(legacyEntityRebuildStorage());
+}
+
 export async function rebuildAfterTournamentDelete(input: { tournamentId: string; seasonId: string | null; playerIds: string[] }): Promise<EntityDeleteRebuildSummary> {
-  return createEntityDeleteRebuilder(legacyEntityRebuildStorage()).rebuildAfterTournamentDelete(input);
+  return (await entityRebuilderForMode()).rebuildAfterTournamentDelete(input);
 }
 
 export async function rebuildAfterSeasonDelete(input: { seasonId: string; playerIds: string[]; phaseIds: string[] }): Promise<EntityDeleteRebuildSummary> {
-  return createEntityDeleteRebuilder(legacyEntityRebuildStorage()).rebuildAfterSeasonDelete(input);
+  return (await entityRebuilderForMode()).rebuildAfterSeasonDelete(input);
 }
 
 export async function rebuildAfterSeasonRestore(input: { seasonId: string; playerIds: string[] }): Promise<EntityRestoreRebuildSummary> {
-  return createEntityDeleteRebuilder(legacyEntityRebuildStorage()).rebuildAfterSeasonRestore(input);
+  return (await entityRebuilderForMode()).rebuildAfterSeasonRestore(input);
 }

@@ -104,7 +104,7 @@ const meta = RATING_TIER_META[tier]; // { label, ballItemId, bg, text, border, o
 
 ## Dormant phase-storage hooks
 
-`updateRatingsWithStorage` and `rebuildRatingsForPlayersWithStorage` run the existing live and replay algorithms with an explicit `RatingStoragePort`. `loadAndComputeRatingCurve` and `planRatingRebuild` accept that port as `options.storage`. The default entry points keep the legacy port and perform no phase reads or generation checks.
+`updateRatingsWithStorage` and `rebuildRatingsForPlayersWithStorage` run the existing live and replay algorithms with an explicit `RatingStoragePort`. `loadAndComputeRatingCurve` and `planRatingRebuild` accept that port as `options.storage`. The default entry points keep the legacy port and perform no generation checks; the legacy replay reads the stored storage mode once and refuses outside `legacy` (see Storage mode).
 
 Activated callers lazily load `createMixedRatingStorage('phase' | 'tournament')` from `src/lib/league-phase/rating-streak-streams.ts`. It combines standalone tournament matches and native phase matches, preferring the native row for a preserved UUID and sorting with `compareReplayOrder`. Legacy phase matches/history are not a fallback. The scope includes current test-league phase ids. Live phase results write only `phase_rating_history`; mixed rebuilds replace both history stores and the shared `player_ratings` projection in one transaction. Migration `20261117123000_phase_rating_streak_streams.sql` supplies service-role-only RPCs using the legacy per-player rating lock namespace. Phase history fencing uses `PT409`, mapped to the existing stale retry error.
 
@@ -117,6 +117,16 @@ Mixed replacement carries the full expected countable stream, including particip
 After validating that stream, the same transaction removes the player's obsolete history for season-owned legacy tournament matches before delegating the standalone history replacement. Those excluded source rows cannot trip the standalone unexpected-history fence; a later failure rolls their removal back with the projection writes. Other players and countable standalone/native history remain fenced normally.
 
 The focused stream unit suite covers mixed replay, deduplication, ordering and retry. `rating-streak-streams.local.test.ts` opts in through `localStackOptIn('LOCAL_PHASE_RATING_STREAMS')`, requires a disposable phase-mode stack and never changes its storage generation.
+
+## Storage mode
+
+`player_ratings` and `player_streaks` are one projection over two match streams: standalone tournaments in `matches` and, in storage mode `phase`, league phases in `phase_matches`. The legacy port replays `matches` alone. Run in phase mode, a legacy rebuild rewrites a player's wins, losses, draws, rating and peak from their standalone matches only, and the next live league game builds on that row. Three league deletes on 2026-11-28 reset players this way through the league recycle bin's rating rebuild.
+
+- **One entry point.** A caller that can rebuild or write ratings calls `resolveRatingStorageMode()` (`src/lib/rating/storage-mode.ts`) and takes the mixed storage in phase mode. That covers the league delete, restore and rebuild (`src/lib/reconcile/entity-delete-rebuild.ts`), the standalone tournament delete, the test-flag PATCH (`src/lib/rating/test-league-rebuild.ts`), the admin and script reconcile (`src/lib/reconcile/reconcile-season.ts`), finalize, reopen and the tournament correction pipeline (reset, edit, delete game). The resolver returns the route mode and throws the 503 `phase_storage_unavailable` during a maintenance freeze.
+- **The legacy replay refuses.** `rebuildRatingsForPlayers` / `rebuildRatingsForPlayer` call `assertLegacyRatingReplayAllowed()` under the rebuild lock, before any read or write. It reads `phase_storage_state` directly (not the `READ_PHASE_STORAGE_STATE` switch), and outside `legacy` it throws `LegacyRatingReplayRefusedError` (409, code `legacy_rating_replay_refused`, nothing written). `POST /api/admin/backfill-gamification` replays the legacy stream and refuses in phase mode the same way.
+- **The guard.** `src/lib/rating/__tests__/storage-mode-callers.test.ts` scans `src` and `scripts` for value imports of the legacy writers (`LEGACY_RATING_WRITERS`: `updateRatings`, `rebuildRatingsForPlayers`, `rebuildRatingsForPlayer`, `legacyRatingStorage`, `replacePlayerRatingCurve`, `applyMatchRatingResult`, `preflightUncompleteRebuild`, `rebuildGamificationAfterUncomplete`). Every importer must be listed in `CALLERS` as `resolves` (the file calls `resolveRatingStorageMode()`) or `exempt` with its reason. A new writer belongs in `LEGACY_RATING_WRITERS`.
+- **The invariant.** A healthy projection has, per `player_ratings` row, wins / losses / draws equal to the player's `phase_rating_history` plus `rating_history` rows by result, and `peak_rating` at least every `rating_after` in them. A row that breaks it was written from one stream. The check does not see a rating that drifted because an opponent's rating was wrong; a global replay of both streams does.
+
 
 ## Testing
 
@@ -132,6 +142,10 @@ The focused stream unit suite covers mixed replay, deduplication, ordering and r
   - `src/lib/api/__tests__/test-flag-rebuild-warning.test.ts` — the flag rebuild's warning codes (`toTestFlagRebuildWarning`, `testFlagRebuildUnsettledWarning`)
   - `src/lib/supabase/queries/__tests__/ratings-scope.test.ts` — `loadRatingScope`, the live update's match read and the league player listing behind the flag rebuild
   - `src/lib/supabase/queries/__tests__/ratings-live-writes.test.ts`, `ratings-rebuild.test.ts` — the query writers and the keyset replay read
+  - `src/lib/rating/__tests__/storage-mode.test.ts` — the legacy replay refuses in `phase`, `frozen_phase` and `frozen_legacy` before any read or write, and runs in `legacy`
+  - `src/lib/rating/__tests__/storage-mode-callers.test.ts` — the Storage mode guard
+  - `src/lib/league-phase/__tests__/rating-rebuild-storage-mode.test.ts` — each default rebuild (league delete, restore, tournament delete, test flag, reconcile) takes the mixed storage in phase mode and the legacy one in legacy mode
+  - `src/lib/rating/__tests__/storage-mode-rebuilds.local.test.ts` (LIVE-LOCAL, opt-in `LOCAL_RATING_STORAGE_MODE` or the phase pass of `test:db`) — on a phase-mode stack, a league delete, tournament delete, reconcile and test-flag round trip keep every counter, the rating and the peak of a player with league history; the legacy replay refuses
   - `src/lib/supabase/queries/__tests__/match-finalize-integrity.local.test.ts` (LIVE-LOCAL, opt-in) — the replay cursor past 1000 rows and the live writers against a local stack
 - **Testing Approach**: Pure unit tests for math + classifier; integration testing through match confirmation/reset paths for persistence.
 

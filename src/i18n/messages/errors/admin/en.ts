@@ -47,6 +47,11 @@ export default {
   rating_rebuild_plan_too_large:
     'Rebuilding these ratings would pull in more than {limit} players to heal rating history gaps, so nothing was rebuilt. A developer must inspect the rating history before rebuilding.',
 
+  // Legacy-only rating replay refused outside legacy storage mode (src/lib/rating/storage-mode.ts): it would drop every
+  // league-phase match from the players' records (409, nothing written)
+  legacy_rating_replay_refused:
+    'This rating rebuild reads only standalone tournament matches, so it refuses to run while league phases are stored separately (storage mode "{mode}"). Nothing was written.',
+
   // Entity delete warnings (sent with a 200 in data.rebuild_warning by the season, tournament and phase DELETE routes):
   // the delete committed, the derived-data rebuild after it failed (details in the server log and the audit record).
   // One code per failed step (src/lib/api/delete-rebuild-warning.ts); derived_data_rebuild_failed for anything else.

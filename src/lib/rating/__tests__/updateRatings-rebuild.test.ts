@@ -29,6 +29,11 @@ vi.mock('@/lib/supabase/queries/players', () => ({
   getPlayersByIds: vi.fn(),
 }));
 
+// The legacy replay runs only in legacy storage mode (src/lib/rating/storage-mode.ts; refusal: storage-mode.test.ts).
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({
+  readPhaseStorageMode: vi.fn(async () => 'legacy'),
+}));
+
 // ─── Import after mocks ────────────────────────────────────────────
 
 import {

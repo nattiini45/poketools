@@ -43,7 +43,7 @@ import { deleteMatchPrepAnalysesByMatch } from '@/lib/supabase/queries/match-pre
 import { deleteMatchSnapshots } from '@/lib/supabase/queries/match-snapshots';
 import { planRatingRebuild, rebuildRatingsForPlayers, rebuildRatingsForPlayersWithStorage } from '@/lib/rating/updateRatings';
 import { recomputeStreaks, recomputeStreaksWithStorage } from '@/lib/gamification/streaks';
-import { requireOpenPhaseRouteMode } from '@/lib/league-phase/route-mode';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { updateSignatures } from '@/lib/gamification/signatures';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
 import { repairSeasonEvolution } from '@/lib/reconcile/evolution-rebuild';
@@ -568,7 +568,7 @@ export async function createStandaloneCorrectionPipeline() {
 }
 
 async function getTournamentCorrectionPipeline() {
-  return await requireOpenPhaseRouteMode() === 'phase'
+  return await resolveRatingStorageMode() === 'phase'
     ? (await createStandaloneCorrectionPipeline()).pipeline
     : createGamePipeline(legacyGamePipelineStorage());
 }

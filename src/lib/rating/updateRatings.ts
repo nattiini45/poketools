@@ -16,6 +16,7 @@ import {
   type RatingHistoryInsertInput,
 } from '@/lib/supabase/queries/ratings';
 import { getPlayersByIds } from '@/lib/supabase/queries/players';
+import { assertLegacyRatingReplayAllowed } from '@/lib/rating/storage-mode';
 import { GLICKO2_DEFAULTS, type PlayerRating, type RatingHistoryEntry } from '@/types/rating';
 
 import type { RatingCompletionIdentity, RatingStoragePort, RatingStreamMatch } from './storage';
@@ -1161,7 +1162,12 @@ export async function rebuildRatingsForPlayer(playerId: string): Promise<Rebuild
  * each result's `changed` says whether its write moved anything).
  */
 export function rebuildRatingsForPlayers(playerIds: string[]): Promise<RebuildRatingsResult[]> {
-  return rebuildRatingsForPlayersWithStorage(playerIds, legacyRatingStorage);
+  // The legacy port replays `matches` alone: in phase mode that would drop every phase match from the players'
+  // counters, rating and peak, so it refuses there (src/lib/rating/storage-mode.ts).
+  return withRebuildLock(async () => {
+    await assertLegacyRatingReplayAllowed();
+    return rebuildBatchUnlocked(playerIds, legacyRatingStorage);
+  });
 }
 
 export function rebuildRatingsForPlayersWithStorage(

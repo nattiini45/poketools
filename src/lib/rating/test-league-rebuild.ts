@@ -55,6 +55,7 @@ import { listSeasonCompletedMatchPlayerIds } from '@/lib/supabase/queries/rating
 import { rebuildRatingsForPlayers, type RebuildRatingsResult } from '@/lib/rating/updateRatings';
 import { recomputeStreaks } from '@/lib/gamification/streaks';
 import { expireRatingReads } from '@/lib/revalidation';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 
 /** The most passes of one flag rebuild that may still change a player. One
  * more pass confirms the last of them; a run still changing then reports
@@ -161,10 +162,23 @@ const legacyRebuilder = createTestLeagueRatingRebuilder({
   expireRatingReads: (ids) => expireRatingReads(ids),
 });
 
+/**
+ * The rebuilder for the current storage mode: in phase mode the league's matches are `phase_matches` and the legacy
+ * storage would replay the standalone matches alone, so phase mode lists the players and replays through the mixed
+ * storage (both streams).
+ */
+async function rebuilderForMode(): Promise<ReturnType<typeof createTestLeagueRatingRebuilder>> {
+  if (await resolveRatingStorageMode() === 'phase') {
+    const { createMixedTestLeagueRatingRebuilder } = await import('@/lib/league-phase/test-league-rating-rebuild');
+    return createMixedTestLeagueRatingRebuilder();
+  }
+  return legacyRebuilder;
+}
+
 export async function rebuildRatingsSettled(playerIds: readonly string[]): Promise<SettledRatingRebuild> {
-  return legacyRebuilder.rebuildRatingsSettled(playerIds);
+  return (await rebuilderForMode()).rebuildRatingsSettled(playerIds);
 }
 
 export async function rebuildRatingsAfterTestFlagChange(seasonId: string, isTestSeason: boolean): Promise<TestFlagRatingRebuildSummary> {
-  return legacyRebuilder.rebuildRatingsAfterTestFlagChange(seasonId, isTestSeason);
+  return (await rebuilderForMode()).rebuildRatingsAfterTestFlagChange(seasonId, isTestSeason);
 }
