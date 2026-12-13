@@ -76,8 +76,17 @@ Written by the Ruleset Studio routes ([Ruleset Studio](./ruleset-studio.md#api))
 | `ruleset.pin` | `POST .../pins`; one event per moved target | `season` or `tournament` | `ruleset_id` before/after (version ids); `ruleset` (slug), `version_no`, `started` |
 | `ruleset.seed` | `POST /api/seed-rulesets` | `ruleset` | `count` of rulesets created |
 
+## Showdown Actions
+Written by the self-hosted Showdown integration ([Showdown](./showdown.md)). Resource type `showdown_battle`, the Showdown battle id as `resource_id`.
+
+| Action | Written by | `metadata` |
+|---|---|---|
+| `showdown.battle_ingest` | the evaluation of a received battle (`src/lib/showdown/ingest.ts`), reached from `POST /api/showdown/battle-result` and from the admin retry; actor System (`actor_id` null, `actor_name` `showdown-webhook`) | `status` (the outcome: `recorded`, `unmatched`, `ambiguous`, `roster_violation` or `failed`), `format_id`, `match_id`, `game_id` (the phase match and game when the battle belongs to a phase), `error_code` |
+| `showdown.battle_retry` | `POST /api/admin/showdown/battles/[battleId]/retry` (site admins), after the battle is reset to `received` and evaluated again, so a retry also writes a `showdown.battle_ingest` entry | `from_status`, `outcome`, `match_id`, `game_id`, `error_code` |
+| `showdown.battle_assign` | `POST /api/admin/showdown/battles/[battleId]/assign` (any admin who administers the target match: `requireAnyAdmin`, then `canAdministerReplayMatch`), through `assignShowdownBattleToMatch` | `match_id`, `game_id`, `kind` (`match` or `phase`), `override_roster` |
+
 ## Data Flows
-- **Writers**: API routes across modules call `logAuditEvent` after mutations (actions span players, tournaments, games, matches, rounds, Discord webhooks, admin, cast/broadcast, wiki, resource admin, seasons, point-buy lists).
+- **Writers**: API routes across modules call `logAuditEvent` after mutations (actions span players, tournaments, games, matches, rounds, Discord webhooks, admin, cast/broadcast, wiki, resource admin, seasons, point-buy lists, Showdown battles).
 - **Storage**: all entries land in the Supabase `audit_log` table.
 - **Readers**: the admin UI calls `GET /api/admin/audit-log`, which validates filters, runs `listAuditLogEntries`, and returns paginated `AuditLogRecord`s rendered by `AuditLogBrowser`.
 
