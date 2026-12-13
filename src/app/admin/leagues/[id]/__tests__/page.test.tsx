@@ -664,8 +664,10 @@ describe('site-admin parts follow the live access check', () => {
       'its storylines',
       'its league admins, Discord webhooks, social integrations and wiki notes',
       'recalculated without it',
-      'Cast sessions, agent suggestions and teams outside the league',
-      'The audit log and the draft action log are kept.',
+      'Cast sessions, agent suggestions, Showdown battles and teams outside the league',
+      "including teams in another league's phases",
+      'Win streaks whose last match was one of its matches lose that link for good',
+      'The audit log, the draft action log and the site-wide statistics rebuild lock are kept.',
       'Running drafts are paused',
     ])
       expect(text).toContain(part);
@@ -677,7 +679,7 @@ describe('site-admin parts follow the live access check', () => {
     const de = visibleText(await render('danger'));
     expect(de).toContain('Verschiebt die Liga in den Papierkorb. Der Superadmin kann sie 90 Tage lang wiederherstellen');
     expect(de).toContain('ihren Phasen mit Gruppen, Runden und Berichten');
-    expect(de).toContain('Das Audit-Log und das Draft-Aktionslog bleiben erhalten.');
+    expect(de).toContain('Das Audit-Log, das Draft-Aktionslog und die seitenweite Sperre für den Statistik-Neuaufbau bleiben erhalten.');
     expect(de).not.toContain('endgültig, zusammen mit');
   });
 

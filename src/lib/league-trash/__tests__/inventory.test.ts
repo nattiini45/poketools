@@ -143,6 +143,14 @@ describe('the replay sees the schema (sanity)', () => {
     expect(doc('season.md')).toContain(`rating history and their four phase counterparts; ${derived})`);
     expect(doc('season.md')).toContain(`a restore; ${POINTERS.length})`);
   });
+
+  it('docs/season.md names every kept table and states their count (issue #389)', () => {
+    const season = readFileSync(path.join(process.cwd(), 'docs', 'season.md'), 'utf8');
+    const clause = /\*\*kept\*\* \(([^)]*); (\d+)\)/.exec(season);
+    const kept = [...INVENTORY].filter(([, c]) => c === 'kept').map(([rel]) => rel);
+    expect(clause?.[2], 'the count of the **kept** clause').toBe(String(kept.length));
+    for (const rel of kept) expect(clause?.[1] ?? '', rel).toContain(`\`${rel}\``);
+  });
 });
 
 describe('every table the league reaches is classified', () => {

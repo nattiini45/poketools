@@ -98,8 +98,8 @@ export default defineDe<typeof en>()({
     deleteDerived:
       'Statistiken, Ratings und Siegesserien, in die ihre Matches eingeflossen sind, werden ohne sie neu aufgebaut, und nach einer Wiederherstellung noch einmal.',
     deleteUnlinked:
-      'Cast-Sessions, Agent-Vorschläge und Teams außerhalb der Liga, die auf sie verweisen, bleiben ohne diese Verbindung erhalten. Eine Wiederherstellung verbindet sie wieder.',
-    deleteKept: 'Das Audit-Log und das Draft-Aktionslog bleiben erhalten.',
+      'Cast-Sessions, Agent-Vorschläge, Showdown-Kämpfe und Teams außerhalb der Liga, die auf sie verweisen, auch Teams in den Phasen einer anderen Liga, bleiben ohne diese Verbindung erhalten. Eine Wiederherstellung verbindet sie wieder. Siegesserien, deren letztes Match eines ihrer Matches war, verlieren diese Verbindung endgültig und werden neu berechnet.',
+    deleteKept: 'Das Audit-Log, das Draft-Aktionslog und die seitenweite Sperre für den Statistik-Neuaufbau bleiben erhalten.',
     deleteFinal:
       'Laufende Drafts werden beim Löschen pausiert und kommen nach einer Wiederherstellung pausiert zurück. Solange die Liga im Papierkorb liegt, lassen sich ihre Spieler, Regelwerke und Point-Buy-Listen nicht löschen.',
     deleteSiteAdminOnly: 'Nur Site-Admins können eine Liga löschen.',
