@@ -231,6 +231,24 @@ describe('finalizeMatchCompletion', () => {
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
   });
 
+  it('finalizes through the legacy path on an install without the phase_storage_state table', async () => {
+    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce({
+      code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache",
+    });
+    const result = await finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' });
+    expect(result).toEqual({ finalized: true, complete: true, failed_steps: [] });
+    expect(updateRatings).toHaveBeenCalledWith('player-1', 'player-2', false, 'match-1');
+    expect(createMixedRatingStorage).not.toHaveBeenCalled();
+  });
+
+  it('does not finalize when the storage-mode read fails for any other reason', async () => {
+    const failure = { code: 'PGRST301', message: 'JWT expired' };
+    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(failure);
+    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' })).rejects.toBe(failure);
+    expect(updateRatings).not.toHaveBeenCalled();
+    expect(markMatchFinalized).not.toHaveBeenCalled();
+  });
+
   it('uses mixed projections for verified standalone completions in phase mode', async () => {
     vi.stubEnv('READ_PHASE_STORAGE_STATE', 'true');
     vi.mocked(readPhaseStorageMode).mockResolvedValueOnce('phase');

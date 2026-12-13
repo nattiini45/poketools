@@ -5,10 +5,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ mode: 'phase' as string }));
+const h = vi.hoisted(() => ({ mode: 'phase' as string, error: null as unknown }));
 
 vi.mock('@/lib/supabase/queries/phase-storage', () => ({
-  readPhaseStorageMode: vi.fn(async () => h.mode),
+  readPhaseStorageMode: vi.fn(async () => {
+    if (h.error) throw h.error;
+    return h.mode;
+  }),
 }));
 vi.mock('@/lib/supabase/queries/ratings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supabase/queries/ratings')>()),
@@ -36,6 +39,7 @@ const PLAYER = '11111111-1111-4111-8111-111111111111';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.error = null;
 });
 
 describe('resolveRatingStorageMode reads the stored mode, whatever READ_PHASE_STORAGE_STATE says', () => {
@@ -59,6 +63,33 @@ describe('resolveRatingStorageMode reads the stored mode, whatever READ_PHASE_ST
     vi.stubEnv('READ_PHASE_STORAGE_STATE', 'false');
     h.mode = mode;
     await expect(resolveRatingStorageMode()).rejects.toMatchObject({ code: 'phase_storage_unavailable', statusCode: 503 });
+  });
+});
+
+describe('an install without the phase schema (no phase_storage_state table)', () => {
+  const missing = [
+    { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" },
+    { code: '42P01', message: 'relation "public.phase_storage_state" does not exist' },
+  ];
+
+  it.each(missing)('resolves legacy and lets the legacy replay run when the read answers $code', async (error) => {
+    h.error = error;
+    await expect(resolveRatingStorageMode()).resolves.toBe('legacy');
+    await expect(assertLegacyRatingReplayAllowed()).resolves.toBeUndefined();
+    await rebuildRatingsForPlayers([PLAYER]);
+    expect(replacePlayerRatingCurve).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { code: '42P01', message: 'relation "public.some_other_table" does not exist' },
+    { code: 'PGRST301', message: 'JWT expired' },
+    new Error('fetch failed'),
+  ])('fails closed on any other read error (%j)', async (error) => {
+    h.error = error;
+    await expect(resolveRatingStorageMode()).rejects.toBe(error);
+    await expect(assertLegacyRatingReplayAllowed()).rejects.toBe(error);
+    await expect(rebuildRatingsForPlayers([PLAYER])).rejects.toBe(error);
+    expect(replacePlayerRatingCurve).not.toHaveBeenCalled();
   });
 });
 
