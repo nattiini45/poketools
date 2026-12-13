@@ -6,9 +6,19 @@ This loop exists because findings arrive repeatedly and ad-hoc remediation is ex
 
 ## 0. Automated surfaces (inputs to this loop)
 
-Review bots and any LLM-generated comment on a PR are **leads, never verified findings** — they see the diff, not the running system. The truth-grounding step below is mandatory even when a bot's diagnosis sounds confident. CI itself is the `build-and-test` job in `.github/workflows/ci.yml`, which is the authoritative list of its steps (a red step names the failing gate; the logs tell you why); `npm run verify:ci` runs the same steps locally in a clean clone. Some gates are easy to miss:
+Review bots and any LLM-generated comment on a PR are **leads, never verified findings** — they see the diff, not the running system. The truth-grounding step below is mandatory even when a bot's diagnosis sounds confident. CI is the set of status checks the `main-protection` ruleset requires, and each comes from its own workflow file, which is the authoritative list of its steps (a red step names the failing gate; the logs tell you why):
 
-- **Workflow steps:** `npm audit --omit=dev --audit-level=high` (blocking) and `npm audit --audit-level=high` (report only), lint with zero warnings, `ENFORCE=1 node scripts/check-safe-error-response.mjs`, `ENFORCE=1 node scripts/check-mojibake.mjs`, the i18n hard-coded string check `ENFORCE=1 node scripts/check-i18n-strings.mjs --all` (a bare run prints findings and exits 0; CI sets `ENFORCE=1`), the design guardrails `npm run design:guards` (exits 1 on any hit outside the frozen surfaces), and the example-pack type-check `npm run typecheck:example` (CI's only type gate; the build skips its own).
+| Required context | Source |
+|---|---|
+| `build-and-test` | `.github/workflows/ci.yml` |
+| `security / gitleaks` | `.github/workflows/security.yml` (secret scan) |
+| `security / workflow-lint` | `.github/workflows/security.yml` (actionlint) |
+| `title / pr-title` | `.github/workflows/pr-title.yml` (Conventional-Commits PR title) |
+| `pawcommit-review` | the external review app; no workflow file |
+
+The other jobs are advisory and never block a merge: `database`, `e2e` and `visual` in `ci.yml`, `security / semgrep` in `security.yml`, and `codeql / javascript-typescript` and `codeql / actions` in `.github/workflows/codeql.yml`. Renaming a required job's `name:` blocks every PR until the ruleset follows. `npm run verify:ci` runs the `build-and-test` steps locally in a clean clone; it does not run the other required contexts. Some `build-and-test` gates are easy to miss:
+
+- **Workflow steps:** `npm audit --omit=dev --audit-level=high` (blocking) and `npm audit --audit-level=high` (report only), lint with zero warnings, `ENFORCE=1 node scripts/check-safe-error-response.mjs` (every catch block in a non-test source file under `src/`), `ENFORCE=1 node scripts/check-mojibake.mjs` (every tracked text file, whatever its extension), the i18n hard-coded string check `ENFORCE=1 node scripts/check-i18n-strings.mjs --all` (a bare run prints findings and exits 0; CI sets `ENFORCE=1`), the design guardrails `npm run design:guards` (exits 1 on any hit outside the frozen surfaces), and the example-pack type-check `npm run typecheck:example` (CI's only type gate; the build skips its own).
 - **Inside the Vitest run:** repo-wide guards that no workflow step names. `src/lib/__tests__/source-line-endings.test.ts` fails on a lone CR or a NUL byte in a tracked source file, because git then treats the file as binary: `git diff` prints "Binary files differ" and review tools hide the change. Fix a lone CR with `tr -d '\r'`; write a NUL as the `\0` escape.
 
 Agentic audits (a full-codebase security harness run, not a diff review) also land here as leads.
@@ -57,7 +67,7 @@ ENFORCE=1 node scripts/check-i18n-strings.mjs --all
 npm run design:guards
 ```
 
-All green before moving on — these are the same gates CI runs (PowerShell: set `$env:ENFORCE = '1'` first); finding a failure here instead of CI is the win. `npm run verify:ci` runs the whole workflow in a clean clone when in doubt.
+All green before moving on — these are the gates of the `build-and-test` job (PowerShell: set `$env:ENFORCE = '1'` first); finding a failure here instead of CI is the win. `npm run verify:ci` runs that whole job in a clean clone when in doubt. The other required contexts (section 0) run only on GitHub: a red one is read from its own job log.
 
 ## 5. Update the PR and monitor
 

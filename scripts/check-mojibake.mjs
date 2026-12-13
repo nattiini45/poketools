@@ -2,8 +2,13 @@
 // On 2026-07-08 a remediation pass double-encoded 14 markdown files (UTF-8 read
 // as cp1252, re-saved as UTF-8) -- "Poke" gained an "A-tilde + copyright" and
 // em-dashes gained an "a-circumflex + euro" prefix. This guard prevents
-// recurrence by scanning tracked text files -- Markdown, the TS/JS family
-// (.ts/.tsx/.js/.jsx/.mjs/.cjs), JSON, SQL, HTML and CSS -- for those patterns.
+// recurrence by scanning every tracked text file for those patterns, whatever
+// its extension: Markdown, the TS/JS family, JSON, SQL, YAML, TOML, CSV, shell,
+// snapshots, dotfiles, LICENSE and the rest. A file is skipped only when it is
+// binary: its extension is in BINARY_EXTENSIONS (images, fonts, models, wasm,
+// archives), or its content holds a NUL byte. Untracked-but-not-ignored files
+// are read too, except under SKIP_DIRS (local tool and build directories). The
+// file list lives in scripts/mojibake-files.mjs.
 //
 // Runs in two modes controlled by the `ENFORCE` env var:
 //   - report-only (default): prints offenders, exits 0
@@ -17,79 +22,19 @@
 //   node scripts/check-mojibake.mjs           # report-only
 //   ENFORCE=1 node scripts/check-mojibake.mjs # enforce
 
-import { spawnSync } from 'node:child_process';
-import { closeSync, fstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
+import { sep } from 'node:path';
+import { gitFiles, walk } from './mojibake-files.mjs';
 import { scanText } from './mojibake-scan.mjs';
 
-const enforce = process.env.ENFORCE === '1';
-
-const EXTENSIONS = new Set([
-  '.md',
-  '.ts',
-  '.tsx',
-  '.js',
-  '.jsx',
-  '.mjs',
-  '.cjs',
-  '.json',
-  '.sql',
-  '.html',
-  '.css',
-]);
-// Build output and dependency dirs are not tracked source. The file list comes
-// from `git ls-files` (tracked plus untracked-but-not-ignored), so gitignored
-// scratch output (profiles, captures, build trees) is never read; the walk
-// below is only the fallback when git is unavailable.
-const SKIP_DIRS = new Set([
-  'node_modules',
-  '.git',
-  '.next',
-  '.vercel',
-  '.turbo',
-  'coverage',
-  'dist',
-  'build',
-  '.claude',
-]);
 // No hand-written text file comes near this; anything bigger is generated data
 // and reading it whole can exceed V8's maximum string length (ERR_STRING_TOO_LONG).
 const MAX_BYTES = 8 * 1024 * 1024;
 
-function extname(name) {
-  const dot = name.lastIndexOf('.');
-  return dot === -1 ? '' : name.slice(dot);
-}
-
-function walk(dir, acc = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name), acc);
-    } else if (entry.isFile() && EXTENSIONS.has(extname(entry.name))) {
-      acc.push(join(dir, entry.name));
-    }
-  }
-  return acc;
-}
-
-/** Tracked and untracked-not-ignored text files, or null when git cannot list them. */
-function gitFiles() {
-  const res = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-    encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (res.status !== 0 || typeof res.stdout !== 'string') return null;
-  const seen = new Set();
-  for (const rel of res.stdout.split('\0')) {
-    if (!rel || seen.has(rel)) continue;
-    if (rel.split('/').some((part) => SKIP_DIRS.has(part))) continue;
-    if (EXTENSIONS.has(extname(rel))) seen.add(rel);
-  }
-  return [...seen];
-}
-
+const enforce = process.env.ENFORCE === '1';
 const files = gitFiles() ?? walk('.');
 const skipped = [];
+const binary = [];
 const offenders = [];
 
 let scanned = 0;
@@ -117,6 +62,10 @@ for (const file of files) {
   } finally {
     closeSync(fd);
   }
+  if (text.includes('\0')) {
+    binary.push(rel);
+    continue;
+  }
   scanned += 1;
   for (const o of scanText(text)) {
     offenders.push({ file: rel, ...o });
@@ -125,6 +74,10 @@ for (const file of files) {
 
 if (skipped.length > 0) {
   console.log(`[mojibake] skipped ${skipped.length} file(s) over ${MAX_BYTES} bytes: ${skipped.join(', ')}`);
+}
+
+if (binary.length > 0) {
+  console.log(`[mojibake] skipped ${binary.length} file(s) with a NUL byte (binary): ${binary.join(', ')}`);
 }
 
 if (offenders.length === 0) {
