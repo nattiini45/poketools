@@ -16,7 +16,7 @@ import { getRatingHistoryByMatch, getRatingHistoryByMatches, loadRatingScope } f
 import { matchCountsForRatings } from '@/lib/rating/rating-scope';
 import { getRoundById } from '@/lib/supabase/queries/rounds';
 import { runEpbMatchdayHooks } from '@/lib/match/epb-matchday';
-import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
+import { resolveForwardRatingStorageMode } from '@/lib/rating/storage-mode';
 import { creditMatchRealKills } from '@/lib/match/evolution-match-evaluator';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
 import { buildFinalizationNotifications } from './finalization-notifications';
@@ -203,13 +203,13 @@ async function standaloneFinalizer(tournamentId: string) {
 }
 
 export async function finalizeMatchCompletion(input: FinalizeMatchCompletionInput): Promise<FinalizeMatchCompletionResult> {
-  return await resolveRatingStorageMode() === 'phase'
+  return await resolveForwardRatingStorageMode() === 'phase'
     ? finalizeStandaloneMatchCompletion(input)
     : finalizer.finalizeMatchCompletion(input);
 }
 
 export async function healMatchFinalization(match: MatchWithPlayers): Promise<HealMatchFinalizationResult> {
-  return await resolveRatingStorageMode() === 'phase'
+  return await resolveForwardRatingStorageMode() === 'phase'
     ? healStandaloneMatchFinalization(match)
     : finalizer.healMatchFinalization(match);
 }

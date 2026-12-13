@@ -241,6 +241,16 @@ describe('finalizeMatchCompletion', () => {
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
   });
 
+  it('records the streak step as failed when the legacy streak replay refuses the same missing-table read', async () => {
+    const missing = { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" };
+    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(missing);
+    vi.mocked(recomputeStreaks).mockRejectedValue(missing);
+    const result = await finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' });
+    expect(result).toMatchObject({ finalized: true, complete: false, failed_steps: expect.arrayContaining(['streaks']) });
+    expect(updateRatings).toHaveBeenCalledWith('player-1', 'player-2', false, 'match-1');
+    expect(markMatchFinalized).not.toHaveBeenCalled();
+  });
+
   it('does not finalize when the storage-mode read fails for any other reason', async () => {
     const failure = { code: 'PGRST301', message: 'JWT expired' };
     vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(failure);
@@ -1340,6 +1350,17 @@ describe('finalizeMatchCompletion', () => {
           metadata: expect.objectContaining({ not_rerun: ['achievements', 'announcements'] }),
         })
       );
+    });
+
+    it('heals through the legacy path on an install without the phase_storage_state table', async () => {
+      vi.mocked(readPhaseStorageMode).mockRejectedValueOnce({
+        code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache",
+      });
+      vi.mocked(recomputeStreaks).mockResolvedValue(STREAK_CHANGES);
+
+      expect(await healMatchFinalization(completed)).toEqual({ healed: true, failed_steps: [] });
+      expect(recomputeStreaks).toHaveBeenCalledWith('player-1');
+      expect(recomputeStreaksWithStorage).not.toHaveBeenCalled();
     });
 
     it('heals verified standalone streaks from both match stores without reapplying ratings', async () => {

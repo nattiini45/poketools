@@ -9,7 +9,8 @@
  * new caller before it ships.
  *
  * A new importer fails here until it is added to `CALLERS`: either it picks the mixed storage in phase mode through
- * `resolveRatingStorageMode()` (`resolves`), or it states why a legacy write is right in every mode (`exempt`).
+ * `resolveRatingStorageMode()` (`resolves`), or it applies one match forward and may take `resolveForwardRatingStorageMode()`
+ * (`forward`, with its reason), or it states why a legacy write is right in every mode (`exempt`).
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,7 @@ export const LEGACY_RATING_WRITERS: Readonly<Record<string, readonly string[]>> 
   '@/lib/supabase/queries/streaks': ['upsertPlayerStreaks'],
 };
 
-type Caller = { kind: 'resolves' } | { kind: 'exempt'; reason: string };
+type Caller = { kind: 'resolves' } | { kind: 'forward'; reason: string } | { kind: 'exempt'; reason: string };
 
 /** Every module that imports a legacy rating writer, reviewed. Paths are repository-relative. */
 const CALLERS: Readonly<Record<string, Caller>> = {
@@ -35,7 +36,10 @@ const CALLERS: Readonly<Record<string, Caller>> = {
   'src/lib/reconcile/reconcile-season.ts': { kind: 'resolves' },
   'src/lib/rating/test-league-rebuild.ts': { kind: 'resolves' },
   'src/lib/pkmn/game-pipeline.ts': { kind: 'resolves' },
-  'src/lib/match/finalize.ts': { kind: 'resolves' },
+  'src/lib/match/finalize.ts': {
+    kind: 'forward',
+    reason: 'finalize and heal apply one match on top of the stored rows; the streak step reaches the legacy replay, which reads the mode strictly',
+  },
   'src/lib/match/reopen.ts': { kind: 'resolves' },
   'src/app/api/admin/backfill-gamification/route.ts': { kind: 'resolves' },
   'src/lib/reconcile/reconcile-streaks.ts': { kind: 'resolves' },
@@ -139,6 +143,14 @@ describe('legacy rating writers are reached only through the storage-mode entry 
       .map(([file]) => file)
       .filter((file) => !/\bresolveRatingStorageMode\(\)/.test(readFileSync(path.join(ROOT, file), 'utf8')));
     expect(missing).toEqual([]);
+  });
+
+  it('only a forward caller uses the forward resolver, and every forward caller does', () => {
+    const forward = Object.entries(CALLERS).filter(([, caller]) => caller.kind === 'forward').map(([file]) => file);
+    const pattern = /\bresolveForwardRatingStorageMode\(\)/;
+    expect(forward.filter((file) => !pattern.test(readFileSync(path.join(ROOT, file), 'utf8')))).toEqual([]);
+    const users = SOURCE_DIRS.flatMap((dir) => sourceFiles(dir)).filter((file) => file !== 'src/lib/rating/storage-mode.ts' && pattern.test(readFileSync(path.join(ROOT, file), 'utf8')));
+    expect(users.sort()).toEqual(forward.sort());
   });
 
   it('lists no caller that no longer imports a legacy writer', () => {
