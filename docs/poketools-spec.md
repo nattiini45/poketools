@@ -829,7 +829,10 @@ This map covers the main pages and the routes whose contracts the rest of the sp
                                failed") and the panel becomes { tab: 'unavailable' } (a notice);
                                the world payload's failure still fails the page.
                                Season table: generic formats show the Buchholz column the
-                               scoring note names; EPB the evolution points. Group tables count
+                               scoring note names; EPB the evolution points. A custom league on
+                               the kit engine whose table stages define `columns` shows those
+                               columns instead (season table, Swiss/groups tab, Swiss phase
+                               page; kitTableColumns) and no generic scoring note. Group tables count
                                kill difference from the games of the matches they count only.
                                Phase and round chips show the stored status unless the matches
                                prove it further along (displayStageStatus/displayRoundStatus);

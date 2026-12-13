@@ -97,21 +97,34 @@ function Panel({
   switch (panel.tab) {
     case 'standings': {
       // The tiebreak column the note names is shown, so tied rows read in
-      // order: Buchholz for the generic table, evolution points for EPB.
+      // order: Buchholz for the generic table, evolution points for EPB. A kit
+      // league whose stages define their table shows those columns instead, and
+      // no generic scoring note (it would name scoring the league does not use).
       const gymTypes = Object.fromEntries(participants.map((participant) => [participant.id, participant.gym_type]));
+      const specColumns = panel.tableColumns ?? null;
       const columns = {
         movement: true,
         evolution: panel.isEvolutionPointBuy,
         buchholz: !panel.isEvolutionPointBuy,
       };
-      const scoring = panel.isEvolutionPointBuy ? copy.seasonEvolutionScoring : copy.seasonScoring;
+      const scoring = specColumns
+        ? null
+        : panel.isEvolutionPointBuy
+          ? copy.seasonEvolutionScoring
+          : copy.seasonScoring;
       const groupStandings = panel.groupStandings ?? [];
       const byPointsPerMatch = panel.standingsRanking === 'points_per_match';
       const finalTable = panel.finalPlacings ? (
         <div className="space-y-2" data-hub-final-placings>
           <h4 className="font-heading text-title text-fg">{copy.finalPlacings}</h4>
           <p className="text-caption text-fg-muted">{copy.finalPlacingsNote}</p>
-          <HubStandingsTable rows={panel.finalPlacings} copy={copy} caption={copy.finalPlacings} gymTypes={gymTypes} />
+          <HubStandingsTable
+            rows={panel.finalPlacings}
+            copy={copy}
+            caption={copy.finalPlacings}
+            gymTypes={gymTypes}
+            specColumns={specColumns}
+          />
         </div>
       ) : null;
       // No groups, or a single league group (its table IS the combined
@@ -121,7 +134,7 @@ function Panel({
           <div className="space-y-2">
             {finalTable}
             <p className="text-caption text-fg-muted">
-              {panel.finalPlacings ? copy.groupStageNote : copy.standingsNote} {scoring}
+              {[panel.finalPlacings ? copy.groupStageNote : copy.standingsNote, scoring].filter(Boolean).join(' ')}
               {byPointsPerMatch ? ` ${copy.combinedByPointsPerMatch}` : ''}
             </p>
             <HubStandingsTable
@@ -130,6 +143,7 @@ function Panel({
               caption={copy.tabs.standings}
               gymTypes={gymTypes}
               columns={byPointsPerMatch ? { ...columns, matches: true, pointsPerMatch: true } : columns}
+              specColumns={specColumns}
             />
           </div>
         );
@@ -140,7 +154,7 @@ function Panel({
         <div className="space-y-6" data-hub-group-standings>
           {finalTable}
           <p className="text-xs text-arena-ink-secondary">
-            {copy.groupTablesNote} {scoring}
+            {[copy.groupTablesNote, scoring].filter(Boolean).join(' ')}
           </p>
           <div
             className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2"
@@ -156,6 +170,7 @@ function Panel({
                   caption={`${copy.tabs.standings} · ${group.name}`}
                   gymTypes={gymTypes}
                   columns={{ ...columns, matches: true }}
+                  specColumns={specColumns}
                 />
               </div>
             ))}
@@ -171,6 +186,7 @@ function Panel({
               caption={copy.combinedTable}
               gymTypes={gymTypes}
               columns={{ ...columns, matches: true, pointsPerMatch: byPointsPerMatch }}
+              specColumns={specColumns}
             />
           </div>
         </div>

@@ -27,20 +27,23 @@ export default function HubGroupsPanel({ stages, isEvolutionPointBuy, copy, grid
 
   return (
     <div className="space-y-10">
-      {stages.map(({ stage, scoring, advancementRule: rule, tables }) => {
+      {stages.map(({ stage, scoring, columns: specColumns, advancementRule: rule, tables }) => {
+        // A kit stage that defines its table shows its own columns and no generic scoring note.
         const notes = [
-          isEvolutionPointBuy
-            ? copy.evolutionScoring
-            : scoring === 'swiss'
-              ? copy.swissScoring
-              : copy.roundRobinScoring,
+          specColumns
+            ? null
+            : isEvolutionPointBuy
+              ? copy.evolutionScoring
+              : scoring === 'swiss'
+                ? copy.swissScoring
+                : copy.roundRobinScoring,
           rule ? copy.advances(rule.count, rule.per_group) : null,
         ].filter((note): note is string => note !== null);
         return (
           <div key={stage.id} className="space-y-4">
             <HubStageHeader
               name={stage.name}
-              meta={`${copy.bracketType[stage.bracket_type] ?? stage.bracket_type} · ${notes.join(' · ')}`}
+              meta={[copy.bracketType[stage.bracket_type] ?? stage.bracket_type, ...notes].join(' · ')}
               status={stage.status}
               statusLabel={copy.status[stage.status] ?? stage.status}
               href={hubStageHref(stage.id, phaseSeasonId)}
@@ -69,6 +72,7 @@ export default function HubGroupsPanel({ stages, isEvolutionPointBuy, copy, grid
                         decisionTie: isEvolutionPointBuy && scoring === 'round_robin',
                         buchholz: scoring === 'swiss' && !isEvolutionPointBuy,
                       }}
+                      specColumns={specColumns}
                     />
                     {scoring === 'round_robin' && table.members.length > 1 && (
                       <details className="group">

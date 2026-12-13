@@ -214,7 +214,7 @@ export async function loadKitStandingsData(
   for (const phase of phases) {
     const stage = await stageOf(phase);
     full.push(stage);
-    stages[phase.id] = { key: stage.key, scoring: stage.scoring, rank: stage.rank };
+    stages[phase.id] = { key: stage.key, scoring: stage.scoring, rank: stage.rank, columns: stage.columns };
   }
   const killPhaseIds = phases.filter((_, i) => stageCountsKills(full[i])).map((phase) => phase.id);
   const [matchRows, outcomeRows, members, adjustmentRows, gameCounts, kills] = await Promise.all([

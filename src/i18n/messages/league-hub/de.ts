@@ -46,6 +46,8 @@ export default defineDe<typeof en>()({
     games: 'Spiele',
     killDiff: 'KO-Diff.',
     buchholz: 'Buchholz',
+    faintsDealt: 'KOs',
+    faintsTaken: 'KOs erlitten',
     movement: 'Trend',
     advancementZone: 'Weiter',
     tie: 'Gleichstand',

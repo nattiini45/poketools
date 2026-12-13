@@ -343,3 +343,23 @@ describe('the season table scores a Swiss bye by the stage that stored it', () =
     expect(kitStandings(data!, ['a'], {}, [], {}, { byes: [{ player_id: 'a', round_number: 1 }] })[0].points).toBe(0);
   });
 });
+
+describe('loadKitStandingsData stage rules', () => {
+  it('carries each stage’s own table columns, so the public tables can show them', async () => {
+    const swiss = stage('swiss', {
+      pairing: { kind: 'swiss', rounds: 6, avoid_repeats: true, no_consecutive_repeats: true },
+      scoring: { win: 30, loss: 10, bye: 0, per_opponent_faint: 1 },
+      rank: [{ kind: 'metric', metric: 'points', direction: 'desc' }, { kind: 'decision_match' }],
+      columns: ['points', 'wins', 'losses', 'faints_dealt'],
+    });
+    vi.mocked(getKitPhases).mockResolvedValue([phaseRow('ph-swiss', swiss)] as never);
+    vi.mocked(getPhaseMembers).mockResolvedValue([]);
+    const data = await loadKitStandingsData(SEASON);
+    expect(data?.stages['ph-swiss']).toEqual({
+      key: 'swiss',
+      scoring: swiss.scoring,
+      rank: swiss.rank,
+      columns: ['points', 'wins', 'losses', 'faints_dealt'],
+    });
+  });
+});

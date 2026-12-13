@@ -18,7 +18,10 @@ import {
   type StandingsPlacement,
 } from './standings';
 
-export type KitStageRules = Pick<Stage, 'key' | 'scoring' | 'rank'>;
+export type KitStageRules = Pick<Stage, 'key' | 'scoring' | 'rank'> & {
+  /** The stage's own table columns (builtin metric keys); absent in data cached before the stage rules carried them. */
+  columns?: Stage['columns'];
+};
 
 /**
  * The custom metrics of one phase's stage (`metric.define` of player, `score.placement`): expressions are public rules,
@@ -72,6 +75,39 @@ export interface KitStandingsData {
 /** Whether a standings call of a league should rank with the kit. */
 export function ranksWithKit(formatType: string | null | undefined, kit: KitStandingsData | undefined): kit is KitStandingsData {
   return formatType === 'custom' && kit !== undefined && kit.engine === 'kit';
+}
+
+/** The builtin metrics every standings row carries, so a stage may show them as table columns. */
+const KIT_TABLE_COLUMNS = ['points', 'wins', 'losses', 'games_played', 'kill_differential', 'buchholz', 'faints_dealt', 'faints_taken'] as const;
+export type KitTableColumn = (typeof KIT_TABLE_COLUMNS)[number];
+
+function isKitTableColumn(column: string): column is KitTableColumn {
+  return (KIT_TABLE_COLUMNS as readonly string[]).includes(column);
+}
+
+/**
+ * The columns a standings table of a kit league shows: the columns of the stages the table ranks (`phaseIds`, in that
+ * order, each once), or null when the table keeps its generic columns (a league that does not rank with the kit, or
+ * stages that define none the table can show). Only the builtin metrics a row carries are columns; `seed`, `rating`
+ * and custom metrics are not shown, so stages that name only those keep the generic table.
+ */
+export function kitTableColumns(
+  formatType: string | null | undefined,
+  kit: KitStandingsData | undefined,
+  phaseIds: readonly string[],
+): KitTableColumn[] | null {
+  if (!ranksWithKit(formatType, kit)) return null;
+  const columns = [...new Set(phaseIds.flatMap((id) => kit.stages[id]?.columns ?? []))].filter(isKitTableColumn);
+  return columns.length > 0 ? columns : null;
+}
+
+/** A row's value in a table column; a row computed without KO tallies reads 0 for them. */
+export function kitTableValue(row: Standing, column: KitTableColumn): number {
+  if (column === 'faints_dealt' || column === 'faints_taken') {
+    const value: unknown = (row as Partial<Record<KitTableColumn, unknown>>)[column];
+    return typeof value === 'number' ? value : 0;
+  }
+  return row[column];
 }
 
 /**
