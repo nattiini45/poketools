@@ -93,3 +93,16 @@ describe('logger', () => {
     expect(lastLine(errorSpy)).toMatchObject({ level: 'error', tag: 'api', message: 'circular' });
   });
 });
+
+
+describe('logger line breaks (CodeQL js/log-injection)', () => {
+  it('escapes the line breakers JSON.stringify leaves raw, and keeps the value', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const value = 'a\u2028b\u2029c\u0085d\u007fe\r\nf';
+    logger.error('test', `message ${value}`, { value });
+    const line = String(spy.mock.calls[0][0]);
+    expect(line).not.toMatch(/[\r\n\u007f-\u009f\u2028\u2029]/);
+    expect(JSON.parse(line)).toMatchObject({ message: `message ${value}`, value });
+    spy.mockRestore();
+  });
+});

@@ -250,3 +250,17 @@ describe('importAllStats', () => {
     expect(results[1].status).toBe('success');
   });
 });
+
+describe('importFormatStats request path (CodeQL js/request-forgery)', () => {
+  it.each(['../../../../evil/x', 'gen9ou/../../../x', 'gen9ou?x=', 'gen9ou#', '@evil.example', 'GEN9OU', ''])('refuses the format id %j without a request', async (format) => {
+    const result = await importFormatStats(format);
+    expect(result).toMatchObject({ status: 'error', error: 'Invalid format id', pokemonCount: 0 });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a redirect away from the stats file', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(makeStatsFile({})) });
+    await importFormatStats('gen9ou');
+    expect(mockFetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ redirect: 'error' }));
+  });
+});

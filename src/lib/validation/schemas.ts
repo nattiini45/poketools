@@ -17,6 +17,7 @@ import { LEGACY_POINTS_MAX, LEGACY_ROUNDS } from '@/lib/draft/points-limits';
 import { formatPack } from '@/lib/format-pack';
 import type { BroadcastMomentType } from '@/types/broadcast';
 import { ADMIN_OUTCOME_KINDS } from '@/types/match-outcome';
+import { SMOGON_FORMAT_ID_PATTERN } from '@/lib/smogon/format-id';
 import {
   MOMENT_DESCRIPTION_MAX_LENGTH,
   MOMENT_MAX_PER_GAME,
@@ -1395,8 +1396,20 @@ export const adminImportSetsSchema = z.object({
   generation: z.number().int().min(1).max(9),
 });
 
+const smogonFormatId = z.string().trim().max(FIELD_LIMITS.NAME).regex(SMOGON_FORMAT_ID_PATTERN);
+
 export const adminImportStatsSchema = z.object({
-  format: z.string().trim().min(1).max(FIELD_LIMITS.NAME),
+  format: smogonFormatId,
+});
+
+/** Body of `POST /api/admin/import-usage-stats`: no `formats` imports every importable format. */
+export const adminImportUsageStatsSchema = z.object({
+  formats: z.array(smogonFormatId).min(1).max(200).optional(),
+});
+
+/** Body of `POST /api/admin/import-sample-sets`: no `generations` imports every generation. */
+export const adminImportSampleSetsSchema = z.object({
+  generations: z.array(z.number().int().min(1).max(9)).min(1).max(9).optional(),
 });
 
 // ─── Team Library / Share / Fork Schemas ────────────────────────────

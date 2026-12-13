@@ -114,3 +114,18 @@ describe('POST /api/admin/import-stats', () => {
     expect(json.error).toBe('Failed to import stats');
   });
 });
+
+describe('POST /api/admin/import-stats format validation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireAdmin).mockResolvedValue(undefined as never);
+  });
+
+  it.each(['../../../../evil/x', 'gen9ou/../x', 'gen9ou?x=', 'Gen9OU'])('answers 400 validation_failed for format %j', async (format) => {
+    const res = await POST(makeRequest({ format }));
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json).toMatchObject({ success: false, code: 'validation_failed' });
+    expect(importFormatStats).not.toHaveBeenCalled();
+  });
+});

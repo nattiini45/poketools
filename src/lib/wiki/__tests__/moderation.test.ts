@@ -12,3 +12,20 @@ describe('scanWikiNoteContent', () => {
     expect(flags).toContain('repeated_characters');
   });
 });
+
+describe('scanWikiNoteContent html_markup (CodeQL js/polynomial-redos)', () => {
+  it('flags a tag start followed by a closing bracket, and nothing else', () => {
+    expect(scanWikiNoteContent('Use <b>Protect</b> first')).toContain('html_markup');
+    expect(scanWikiNoteContent('see </div here and then > there')).toContain('html_markup');
+    expect(scanWikiNoteContent('<a without a closing bracket')).not.toContain('html_markup');
+    expect(scanWikiNoteContent('speed 3 < 5 > 2')).not.toContain('html_markup');
+    expect(scanWikiNoteContent('> before <a')).not.toContain('html_markup');
+  });
+
+  it('stays linear on many unclosed tag starts', () => {
+    const content = '<a'.repeat(50_000);
+    const started = performance.now();
+    expect(scanWikiNoteContent(content)).not.toContain('html_markup');
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});

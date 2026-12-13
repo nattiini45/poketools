@@ -10,6 +10,7 @@
 import type { SetImportResult } from '@/types/sample-sets';
 import type { SmogonMoveset } from '@/types/sample-sets';
 import { upsertSampleSetBatch } from '@/lib/supabase/queries/sample-sets';
+import { isSmogonGeneration } from './format-id';
 
 const SETS_BASE = 'https://pkmn.github.io/smogon/data/sets';
 const ANALYSES_BASE = 'https://pkmn.github.io/smogon/data/analyses';
@@ -115,11 +116,15 @@ function toSmogonMoveset(raw: RawMoveset): SmogonMoveset {
 }
 
 export async function importGenerationSets(gen: number): Promise<SetImportResult> {
+  if (!isSmogonGeneration(gen)) {
+    return { generation: gen, setsCount: 0, analysesCount: 0, status: 'error', error: 'Invalid generation' };
+  }
+  const file = `gen${encodeURIComponent(gen)}.json`;
   try {
     // Fetch sets and analyses in parallel
     const [setsRes, analysesRes] = await Promise.all([
-      fetch(`${SETS_BASE}/gen${gen}.json`),
-      fetch(`${ANALYSES_BASE}/gen${gen}.json`),
+      fetch(`${SETS_BASE}/${file}`, { redirect: 'error' }),
+      fetch(`${ANALYSES_BASE}/${file}`, { redirect: 'error' }),
     ]);
 
     if (!setsRes.ok) {

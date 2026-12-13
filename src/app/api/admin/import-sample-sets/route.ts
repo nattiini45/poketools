@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { safeErrorResponse } from '@/lib/api/error-response';
 import { importAllSets, importGenerationSets } from '@/lib/smogon/import-sets';
+import { adminImportSampleSetsSchema, formatZodErrors } from '@/lib/validation';
+import type { ApiResult } from '@/types/api';
 
 export const maxDuration = 300; // 5 minutes
 
@@ -9,8 +11,15 @@ export async function POST(req: Request) {
   try {
     await requireAdmin();
 
-    const body = await req.json().catch(() => ({}));
-    const generations: number[] | undefined = body.generations;
+    const zodResult = adminImportSampleSetsSchema.safeParse(await req.json().catch(() => ({})));
+    if (!zodResult.success) {
+      const issues = formatZodErrors(zodResult.error);
+      return NextResponse.json<ApiResult<never>>(
+        { success: false, error: issues, code: 'validation_failed', params: { issues } },
+        { status: 400 }
+      );
+    }
+    const { generations } = zodResult.data;
 
     const start = Date.now();
     const results = generations
