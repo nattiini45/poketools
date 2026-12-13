@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getRatingTier, RATING_TIER_META } from '../tiers';
+import { getRatingTier, getRatingTierForDisplay, PROVISIONAL_GAMES, RATING_TIER_META } from '../tiers';
 
 describe('getRatingTier', () => {
   it('returns Poké Ball for ratings below 1400', () => {
@@ -42,6 +42,23 @@ describe('getRatingTier', () => {
     // No promotion to Master without RD evidence — caps at Ultra.
     expect(getRatingTier(2000, 0)).toBe('ultra');
     expect(getRatingTier(2000, null)).toBe('ultra');
+  });
+});
+
+describe('getRatingTierForDisplay', () => {
+  it('is provisional while the player has fewer than 10 rated games, whatever the RD', () => {
+    expect(PROVISIONAL_GAMES).toBe(10);
+    expect(getRatingTierForDisplay(1500, 60, 0).provisional).toBe(true);
+    expect(getRatingTierForDisplay(1500, 60, 9).provisional).toBe(true);
+    expect(getRatingTierForDisplay(1500, 150, 10).provisional).toBe(false);
+    expect(getRatingTierForDisplay(1500, 350, 33).provisional).toBe(false);
+  });
+
+  it('keeps the tier on the rating thresholds and the Master RD gate', () => {
+    expect(getRatingTierForDisplay(1650, 150, 4).tier).toBe('ultra');
+    expect(getRatingTierForDisplay(1650, 150, 24).tier).toBe('ultra');
+    expect(getRatingTierForDisplay(1950, 40, 30).tier).toBe('master');
+    expect(getRatingTierForDisplay(1950, 51, 30).tier).toBe('ultra');
   });
 });
 

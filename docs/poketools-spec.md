@@ -1843,6 +1843,8 @@ Master Ball  rating ≥ 1900                         rd ≤ 50
 - The Master Ball `rd ≤ 50` gate (≈ 20+ rated games at a settled rating) keeps a high-variance early spike from earning Master Ball after one event.
 - `rd ≤ 0` (or `null`/`undefined`) is the "RD unknown" sentinel used by call sites that did not fetch RD (the public players directory used to do this before `PublicPlayerDirectoryEntry.rd` was added). When RD is unknown the provisional check and the Master gate are both skipped — the badge degrades gracefully to a rating-only classification capped at Ultra Ball.
 
+**The "Provisional" label** (the leaderboard's tier chip and the profile's rating plate, through `getRatingTierForDisplay`) shows while the player has fewer than `PROVISIONAL_GAMES` = 10 rated games (`player_ratings` wins + losses + draws), whatever the RD. The owner chose this on 2026-12-13: with one-day rating periods and weekly play, RD rarely falls under 100, so an RD rule kept every player provisional. The tiers above, including the strict `getRatingTier` RD gate for rewards and overlays, are unchanged.
+
 Ball icons are rendered by `src/components/shared/PokeballIcon.tsx`, a server-safe component (no `'use client'`, no hooks, no network) that draws the Showdown itemicons spritesheet at fixed offsets cached in `src/lib/pkmn/ball-sprites.ts`.
 
 ---

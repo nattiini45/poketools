@@ -98,23 +98,33 @@ describe('gamification components in both languages', () => {
   });
 
   it('RatingBadge plate shows the rating, the deviation and the tier name', () => {
-    const plate = renderWithI18n(<RatingBadge rating={1648.2} rd={61.5} variant="plate" />);
+    const plate = renderWithI18n(<RatingBadge rating={1648.2} rd={61.5} variant="plate" ratedGames={12} />);
     expect(plate).toContain('1648');
     expect(plate).toContain('± 62');
     expect(plate).toContain('Ultra Ball');
     expect(plate).not.toContain('Provisional');
-    expect(renderWithI18n(<RatingBadge rating={1500} rd={150} variant="plate" />, { locale: 'de' })).toContain('Vorläufig');
+    expect(renderWithI18n(<RatingBadge rating={1500} rd={150} variant="plate" ratedGames={9} />, { locale: 'de' })).toContain('Vorläufig');
+  });
+
+  it('RatingBadge marks a rating provisional by rated games (fewer than 10), not by RD', () => {
+    expect(renderWithI18n(<RatingBadge rating={1500} rd={150} variant="plate" ratedGames={10} />)).not.toContain('Provisional');
+    expect(renderWithI18n(<RatingBadge rating={1500} rd={60} variant="plate" ratedGames={3} />)).toContain('Provisional');
+    const settled = renderWithI18n(<RatingBadge rating={1650} rd={140} variant="tier" ratedGames={24} />);
+    expect(settled).toContain('Ultra Ball');
+    expect(settled).not.toContain('Provisional');
+    expect(settled).not.toContain('(provisional)');
+    expect(renderWithI18n(<RatingBadge rating={1650} rd={60} variant="tier" ratedGames={9} />)).toContain('(provisional)');
   });
 
   it('RatingBadge keeps ungrouped numbers and localizes the ball name', () => {
     const numeric = renderWithI18n(<RatingBadge rating={1500.4} rd={50} />);
     expect(numeric).toContain('1500 ± 50');
 
-    const enTier = renderWithI18n(<RatingBadge rating={1500} rd={150} variant="tier" />);
+    const enTier = renderWithI18n(<RatingBadge rating={1500} rd={150} variant="tier" ratedGames={4} />);
     expect(enTier).toContain('Provisional');
     expect(enTier).toContain('(provisional)');
 
-    const deTier = renderWithI18n(<RatingBadge rating={1500} rd={150} variant="tier" />, { locale: 'de' });
+    const deTier = renderWithI18n(<RatingBadge rating={1500} rd={150} variant="tier" ratedGames={4} />, { locale: 'de' });
     expect(deTier).toContain('Vorläufig');
     expect(deTier).toContain('(vorläufig)');
     expect(deTier).not.toContain(' Ball<');

@@ -75,8 +75,10 @@ export const RATING_TIER_META: Record<RatingTier, RatingTierMeta> = {
   },
 };
 
-/** RD above this threshold means the rating is too provisional to tier above Poké Ball. */
+/** RD above this threshold means the rating is too provisional to tier above Poké Ball (the strict tier only). */
 const PROVISIONAL_RD = 100;
+/** A rating shows the "Provisional" label while the player has fewer rated games (wins + losses + draws) than this. */
+export const PROVISIONAL_GAMES = 10;
 /** Master Ball requires RD at or below this value (≈ ~20+ rated games settled). */
 const MASTER_RD_GATE = 50;
 
@@ -119,7 +121,10 @@ export function getRatingTier(
  * streak can't earn it). Provisional status is surfaced separately via the
  * `provisional` flag so UIs can render the would-be tier alongside a
  * "Provisional" indicator instead of collapsing every high-RD player to Poké
- * Ball.
+ * Ball. The label depends on rated games, not RD: `ratedGames` (wins + losses
+ * + draws) below {@link PROVISIONAL_GAMES}. With one-day rating periods and
+ * weekly play, RD rarely drops under 100, so an RD rule kept every player
+ * provisional.
  *
  * The strict {@link getRatingTier} is still the source of truth for
  * gamification rewards, broadcast overlays, and achievements — do not swap
@@ -128,9 +133,10 @@ export function getRatingTier(
 export function getRatingTierForDisplay(
   rating: number,
   rd: number | null | undefined,
+  ratedGames: number,
 ): { tier: RatingTier; provisional: boolean } {
   const hasRd = typeof rd === 'number' && rd > 0;
-  const provisional = hasRd && rd > PROVISIONAL_RD;
+  const provisional = ratedGames < PROVISIONAL_GAMES;
 
   let tier: RatingTier;
   if (rating < 1400) {

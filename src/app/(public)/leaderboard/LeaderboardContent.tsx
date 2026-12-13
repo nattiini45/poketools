@@ -9,6 +9,7 @@ import RatingBadge from '@/components/gamification/RatingBadge';
 import Table, { type Column } from '@/components/ui/Table';
 import type { ApiResult } from '@/types/api';
 import type { RatingLeaderboardEntry } from '@/types/rating';
+import { SIGNATURE_THRESHOLDS } from '@/types/signature';
 import { useDataLocale, useT } from '@/i18n/client';
 import { insightsMessages } from '@/i18n/messages/insights';
 import { localizeSpecies } from '@/lib/pkmn/i18n/names/species';
@@ -91,7 +92,9 @@ export default function LeaderboardContent({ initialRows }: LeaderboardContentPr
       header: t('leaderboard.rating'),
       sortable: true,
       sortValue: (row) => row.rating,
-      render: (row) => <RatingBadge rating={row.rating} rd={row.rd} size="sm" variant="tier" />,
+      render: (row) => (
+        <RatingBadge rating={row.rating} rd={row.rd} size="sm" variant="tier" ratedGames={row.wins + row.losses + row.draws} />
+      ),
     },
     {
       key: 'peak_rating',
@@ -167,6 +170,7 @@ export default function LeaderboardContent({ initialRows }: LeaderboardContentPr
           defaultSort={{ key: 'rating', direction: 'desc' }}
         />
       )}
+      <p className="mt-3 text-caption text-fg-muted">{t('leaderboard.signaturesHint', { count: SIGNATURE_THRESHOLDS[0] })}</p>
     </div>
   );
 }
