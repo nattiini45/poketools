@@ -60,7 +60,7 @@ describe('optional historical statistics API composition', () => {
     const response = await GET(request('scope=all_time'));
     const body = await response.json();
     expect(body.data[0]).toMatchObject({ total_appearances: 7, total_games: 9, kos_dealt: 12 });
-    expect(body.data[0].usage_percent).toBeCloseTo(7 / 15 * 100);
+    expect(body.data[0].usage_percent).toBeCloseTo(7 / (15 * 2) * 100);
     expect(body.history.state).toBe('ready');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
@@ -69,7 +69,7 @@ describe('optional historical statistics API composition', () => {
     mocks.supplement.mockResolvedValue({ state: 'excluded' });
     const response = await GET(request('scope=all_time'));
     const body = await response.json();
-    expect(body.data[0]).toMatchObject({ total_appearances: 4, total_games: 6, kos_dealt: 3, usage_percent: 40 });
+    expect(body.data[0]).toMatchObject({ total_appearances: 4, total_games: 6, kos_dealt: 3, usage_percent: 20 });
     expect(body.history.state).toBe('excluded');
     expect(mocks.historical).not.toHaveBeenCalled();
     expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -78,7 +78,7 @@ describe('optional historical statistics API composition', () => {
   it('serves archive usage without querying any live scope', async () => {
     const response = await GET(request('scope=archive&scope_id=fictional-cup'));
     const body = await response.json();
-    expect(body.data[0]).toMatchObject({ total_appearances: 3, usage_percent: 60, kos_dealt: 9, koed_rate: null });
+    expect(body.data[0]).toMatchObject({ total_appearances: 3, usage_percent: 30, kos_dealt: 9, koed_rate: null });
     expect(mocks.aggregates).not.toHaveBeenCalled();
     expect(mocks.count).not.toHaveBeenCalled();
     expect(mocks.historical).toHaveBeenCalledWith({ scopeType: 'archive', scopeId: 'fictional-cup' }, { viewerPlayerId: null });

@@ -1,6 +1,7 @@
 import type { Aggregate, PokemonDetailStats } from '@/types/game';
 import type { HistoricalUsageContribution } from '@/lib/pack-extensions/historical-statistics-types';
 import { combinePokemonUsage, type HistoricalStatisticsView } from './combined-statistics';
+import { teamSheetPercent } from './team-sheet-share';
 
 export function pokemonDetailStats(
   pokemonName: string,
@@ -17,7 +18,7 @@ export function pokemonDetailStats(
     pokemon_name: pokemonName,
     total_appearances: aggregate?.total_appearances ?? 0,
     total_games_in_scope: liveBattleCount + (historical?.battleCount ?? 0),
-    usage_percent: aggregate && liveBattleCount > 0 ? aggregate.total_appearances / liveBattleCount * 100 : 0,
+    usage_percent: aggregate ? teamSheetPercent(aggregate.total_appearances, liveBattleCount) : 0,
     kos_dealt: aggregate?.total_kos_dealt ?? 0,
     koed_rate: aggregate && aggregate.total_appearances > 0 ? aggregate.total_koed / aggregate.total_appearances * 100 : 0,
     bring_rate: aggregate && aggregate.total_games > 0 ? aggregate.total_brought / aggregate.total_games * 100 : null,

@@ -16,7 +16,7 @@ describe('combinePokemonUsage', () => {
     });
     expect(row.total_appearances).toBe(7);
     expect(row.total_games).toBe(9);
-    expect(row.usage_percent).toBeCloseTo(7 / 15 * 100);
+    expect(row.usage_percent).toBeCloseTo(7 / (15 * 2) * 100);
     expect(row.win_rate).toBeCloseTo(4 / 7 * 100);
     expect(row.kos_dealt).toBe(12);
     expect(row.sourceCounts).toEqual({ liveAppearances: 4, historicalAppearances: 3, liveKos: 3, historicalKos: 9 });
@@ -58,14 +58,14 @@ describe('combinePokemonUsage', () => {
       battleCount: 5, coverage: [],
       pokemon: [{ pokemonName: 'Eevee', appearances: 2, wins: null, kos: null }],
     });
-    expect(row.usage_percent).toBe(40);
+    expect(row.usage_percent).toBe(20);
     expect(row.win_rate).toBeNull();
     expect(row.kos_dealt).toBeNull();
   });
 
   it('retains live-only counters when no historical data applies', () => {
     const [row] = combinePokemonUsage([live], 10, { battleCount: 0, pokemon: [], coverage: [] });
-    expect(row).toMatchObject({ total_appearances: 4, total_games: 6, usage_percent: 40, kos_dealt: 3, win_rate: 50 });
+    expect(row).toMatchObject({ total_appearances: 4, total_games: 6, usage_percent: 20, kos_dealt: 3, win_rate: 50 });
     expect(combinePokemonUsage([], 0, { battleCount: 0, pokemon: [], coverage: [] })).toEqual([]);
   });
 

@@ -36,6 +36,7 @@ import type { CasterData, CasterPokemonInfo, CasterH2H } from '@/types/caster';
 import { isValidUuid } from '@/lib/utils/uuid';
 import type { MatchRecord, Standing } from '@/lib/tournament/types';
 import type { PhaseMatchWithPlayers } from '@/types/league-phase-match';
+import { teamSheetPercent } from '@/lib/stats/team-sheet-share';
 
 // ─── Helpers ────────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ function enrichPokemon(
     moves: set.moves,
     spriteUrl: siteSpriteUrl(set.species),
     itemSpriteUrl: set.item ? getItemSpriteUrl(set.item) : null,
-    usagePct: agg && totalGames > 0 ? Math.round((agg.total_appearances / totalGames) * 1000) / 10 : null,
+    usagePct: agg && totalGames > 0 ? Math.round(teamSheetPercent(agg.total_appearances, totalGames) * 10) / 10 : null,
     leadPct: agg && agg.total_appearances > 0 ? Math.round((agg.total_led / agg.total_appearances) * 1000) / 10 : null,
     bringPct: agg && agg.total_appearances > 0 ? Math.round((agg.total_brought / agg.total_appearances) * 1000) / 10 : null,
     koDealt: playerAgg?.total_kos_dealt ?? 0,

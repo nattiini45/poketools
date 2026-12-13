@@ -197,7 +197,7 @@ describe('Insights standings', () => {
     const tabs = (await renderPage({})).find((child) => child?.type === InsightsTabs) as ReactElement<{
       usageRows: { usage_percent: number }[];
     }>;
-    expect(tabs.props.usageRows[0].usage_percent).toBe(40);
+    expect(tabs.props.usageRows[0].usage_percent).toBe(20);
     expect(h.phasePublicReads.allTimeGameTotal).toHaveBeenCalledOnce();
     expect(h.publicReads.totalGames).not.toHaveBeenCalled();
   });

@@ -5,6 +5,7 @@ import { getRulesetById } from '@/lib/supabase/queries/rulesets';
 import type { ReportDefinition } from '../registry';
 import type { PromptTask, PipelineMode, ValidationResult, ReportParams } from '../types';
 import type { MetaReportContent } from '@/types/tournament-report';
+import { teamSheetPercent } from '@/lib/stats/team-sheet-share';
 
 // ─── Fact Pack ──────────────────────────────────────────────────────
 
@@ -39,7 +40,7 @@ async function buildFactPack(params: ReportParams): Promise<MetaReportFactPack> 
 
   const usageData = aggregates.map((a) => ({
     pokemonName: a.pokemon_name,
-    usagePct: totalGames > 0 ? Math.round((a.total_brought / totalGames) * 100) : 0,
+    usagePct: Math.round(teamSheetPercent(a.total_brought, totalGames)),
     totalKos: a.total_kos_dealt,
     winRate: a.total_games > 0 ? Math.round((a.total_wins / a.total_games) * 100) : 0,
     totalAppearances: a.total_brought,

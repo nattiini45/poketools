@@ -1818,7 +1818,7 @@ Stats page shows Bring/Lead/Win columns **only when viewing a doubles-format lea
 |--------|--------|-------|
 | `#` | row index | |
 | `Pokemon` | `aggregates.pokemon_name` | linked to `/pokemon/[name]` |
-| `Usage%` | `total_appearances / totalGames` | rendered with `UsageBar` |
+| `Usage%` | `total_appearances / (2 × totalGames)` | share of team sheets in scope (two per game, one per player); capped at 100%; rendered with `UsageBar` |
 | `Eff` | `total_kos_dealt / total_brought` | nullable; `—` when brought data is missing (global meta fallback). Same formula and `.toFixed(2)` formatting as the `Eff` column on the Kill Ranking tab. |
 | `KOs` | `total_kos_dealt` | |
 | `KO'd%` | `total_koed / total_appearances` | |

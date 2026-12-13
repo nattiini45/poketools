@@ -63,8 +63,8 @@ describe('GET /api/stats', () => {
     const global = await GET(makeRequest({ scope: 'all_time' }));
     expect(league.status).toBe(200);
     expect(global.status).toBe(200);
-    expect((await league.json()).data[0].usage_percent).toBe(50);
-    expect((await global.json()).data[0].usage_percent).toBe(25);
+    expect((await league.json()).data[0].usage_percent).toBe(25);
+    expect((await global.json()).data[0].usage_percent).toBe(12.5);
     expect(getPhaseSeasonGameTotal).toHaveBeenCalledExactlyOnceWith(LEAGUE_ID);
     expect(getTotalGamesInMixedScope).toHaveBeenCalledExactlyOnceWith('all_time', null);
     expect(getTotalGamesInScope).not.toHaveBeenCalled();
@@ -298,7 +298,7 @@ describe('GET /api/stats', () => {
 
     const row = body.data[0];
     expect(row.pokemon_name).toBe('Garchomp');
-    expect(row.usage_percent).toBe((10 / 20) * 100);
+    expect(row.usage_percent).toBe((10 / (20 * 2)) * 100);
     expect(row.koed_rate).toBe((3 / 10) * 100);
     expect(res.headers.get('Cache-Control')).toBe(
       'public, s-maxage=60, stale-while-revalidate=60',

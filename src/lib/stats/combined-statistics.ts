@@ -1,5 +1,6 @@
 import type { Aggregate, PokemonUsageRow } from '@/types/game';
 import type { HistoricalStatisticsCoverage, HistoricalUsageContribution } from '@/lib/pack-extensions/historical-statistics-types';
+import { teamSheetPercent } from './team-sheet-share';
 
 export type CombinedPokemonUsageRow = Omit<PokemonUsageRow,
   'usage_percent' | 'total_appearances' | 'total_games' | 'koed_rate' | 'kos_dealt'> & {
@@ -41,7 +42,7 @@ export function combinePokemonUsage(
     const winsKnown = historicalAppearances === null || historicalAppearances === 0 || historicalRow?.wins !== null && historicalRow?.wins !== undefined;
     return {
       pokemon_name,
-      usage_percent: appearances !== null && battleCount > 0 ? appearances / battleCount * 100 : null,
+      usage_percent: appearances !== null && battleCount > 0 ? teamSheetPercent(appearances, battleCount) : null,
       total_appearances: appearances,
       total_games: historicalRow?.appearances !== null && (liveRow || historicalAppearances !== null)
         ? (liveRow?.total_games ?? 0) + (historicalAppearances ?? 0) : null,

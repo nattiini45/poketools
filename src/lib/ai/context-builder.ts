@@ -17,6 +17,7 @@ import type { PokemonSet } from '@/types/team';
 import type { BattleFrame } from '@/types/replay-viewer';
 import { parseGenFromFormat } from './format';
 import { renderAllowlists, renderTeamConstraints, renderCoreAssignments } from './league-context';
+import { teamSheetPercent } from '@/lib/stats/team-sheet-share';
 
 // ─── System Prompt ──────────────────────────────────────────────────
 
@@ -748,7 +749,7 @@ export function buildMetaSection(aggregates: Aggregate[], totalGames: number, is
   const lines = [`## ${scopeLabel} META (top 10 by usage)`];
 
   for (const agg of top10) {
-    const usage = ((agg.total_appearances / totalGames) * 100).toFixed(1);
+    const usage = teamSheetPercent(agg.total_appearances, totalGames).toFixed(1);
     const winRate = agg.total_appearances > 0
       ? ((agg.total_wins / agg.total_appearances) * 100).toFixed(1)
       : '0.0';

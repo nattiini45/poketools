@@ -812,7 +812,7 @@ describe('queries/usage-hybrid', () => {
       const garchomp = result.data.find((d) => d.pokemon_name === 'Garchomp');
       expect(garchomp).toBeDefined();
       expect(garchomp!.source).toBe('hybrid');
-      expect(garchomp!.usage_pct).toBeCloseTo(0.5);
+      expect(garchomp!.usage_pct).toBeCloseTo(0.25);
       const landorus = result.data.find((d) => d.pokemon_name === 'Landorus');
       expect(landorus).toBeDefined();
       expect(landorus!.source).toBe('league');
@@ -840,7 +840,7 @@ describe('queries/usage-hybrid', () => {
 
       const result = await getHybridUsageList({ format: 'gen9ou', seasonId: 's1' });
       expect(result.source).toBe('league');
-      expect(result.data[0].usage_pct).toBeCloseTo(0.2);
+      expect(result.data[0].usage_pct).toBeCloseTo(0.1);
     });
 
     it('returns league-only source when no meta pokemon overlap', async () => {
@@ -866,7 +866,7 @@ describe('queries/usage-hybrid', () => {
       expect(result.source).toBe('league');
       expect(result.data).toHaveLength(1);
       expect(result.data[0].pokemon_name).toBe('Landorus');
-      expect(result.data[0].usage_pct).toBeCloseTo(0.25);
+      expect(result.data[0].usage_pct).toBeCloseTo(0.125);
     });
 
     it('applies search filter on league-merged list', async () => {
@@ -1005,7 +1005,7 @@ describe('queries/usage-hybrid', () => {
       });
       expect(result).not.toBeNull();
       expect(result!.source).toBe('league');
-      expect(result!.usage_pct).toBeCloseTo(0.4);
+      expect(result!.usage_pct).toBeCloseTo(0.2);
       expect(result!.moves.Earthquake).toBe(50);
     });
 
@@ -1056,7 +1056,7 @@ describe('queries/usage-hybrid', () => {
         seasonId: 's1',
       });
       expect(result!.source).toBe('hybrid');
-      expect(result!.usage_pct).toBeCloseTo(0.5);
+      expect(result!.usage_pct).toBeCloseTo(0.25);
     });
   });
 });

@@ -83,8 +83,8 @@ describe('metaReportDefinition', () => {
     it('calculates usage percentages correctly', async () => {
       const fp = await metaReportDefinition.buildFactPack({ tournamentId: 't1', roundId: 'r1' });
       const usageData = (fp as Record<string, unknown>).usageData as Array<Record<string, number>>;
-      // Pikachu: 8/10 = 80%
-      expect(usageData[0].usagePct).toBe(80);
+      // Pikachu: brought on 8 of 20 team sheets (10 games × 2) = 40%
+      expect(usageData[0].usagePct).toBe(40);
       // Pikachu win rate: 7/10 = 70%
       expect(usageData[0].winRate).toBe(70);
     });

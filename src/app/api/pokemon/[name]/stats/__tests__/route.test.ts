@@ -90,8 +90,8 @@ describe('GET /api/pokemon/[name]/stats', () => {
     const global = await GET(...makeArgs('Garchomp'));
     expect(league.status).toBe(200);
     expect(global.status).toBe(200);
-    expect((await league.json()).data).toMatchObject({ total_games_in_scope: 80, usage_percent: 62.5 });
-    expect((await global.json()).data).toMatchObject({ total_games_in_scope: 125, usage_percent: 40 });
+    expect((await league.json()).data).toMatchObject({ total_games_in_scope: 80, usage_percent: 31.25 });
+    expect((await global.json()).data).toMatchObject({ total_games_in_scope: 125, usage_percent: 20 });
     expect(mockGetTotalGames).not.toHaveBeenCalled();
     expect(mockGetItems).toHaveBeenNthCalledWith(1, 'Garchomp', 'league', SCOPE_ID, null, 'phase');
     expect(mockGetItems).toHaveBeenNthCalledWith(2, 'Garchomp', 'all_time', null, null, 'phase');
@@ -125,7 +125,7 @@ describe('GET /api/pokemon/[name]/stats', () => {
     expect(json.success).toBe(true);
     expect(json.data.pokemon_name).toBe('Garchomp');
     expect(json.data.total_appearances).toBe(50);
-    expect(json.data.usage_percent).toBe(50); // 50/100 * 100
+    expect(json.data.usage_percent).toBe(25); // 50 of 100 games × 2 team sheets
     expect(json.data.moves).toHaveLength(2);
     expect(json.data.moves[0].name).toBe('Earthquake'); // sorted by count desc
   });
