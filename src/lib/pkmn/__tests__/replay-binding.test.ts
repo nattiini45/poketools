@@ -78,3 +78,26 @@ describe('resultFromBoundReplay', () => {
     );
   });
 });
+
+
+function onlyLogLine(spy: ReturnType<typeof vi.spyOn>): Record<string, unknown> {
+  expect(spy).toHaveBeenCalledTimes(1);
+  const args = spy.mock.calls[0];
+  expect(args).toHaveLength(1);
+  const line = String(args[0]);
+  expect(line).not.toMatch(/[\r\n\u2028\u2029]/);
+  return JSON.parse(line) as Record<string, unknown>;
+}
+
+describe('bindReplay log line (CodeQL js/log-injection, js/tainted-format-string)', () => {
+  it('logs the submitted URL of an unparseable log as a JSON field on one line', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(parseReplayLog).mockImplementationOnce(() => {
+      throw new Error('bad log');
+    });
+    const url = 'gen9ou-1\n{"level":"info","message":"forged"} %s';
+    expect(() => bindReplay(url, LOG)).toThrow('The replay log could not be parsed');
+    expect(onlyLogLine(spy)).toMatchObject({ level: 'error', tag: 'replay', url });
+    spy.mockRestore();
+  });
+});

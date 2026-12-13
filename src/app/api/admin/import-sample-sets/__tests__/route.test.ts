@@ -108,3 +108,19 @@ describe('POST /api/admin/import-sample-sets', () => {
     expect(json.error).toBe('Failed to import sample sets');
   });
 });
+
+describe('POST /api/admin/import-sample-sets body validation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireAdmin).mockResolvedValue(undefined as never);
+  });
+
+  it.each([[['9/../../x']], [[0]], [[10]], [[1.5]], [9], [[]]])('answers 400 validation_failed for generations %j', async (generations) => {
+    const res = await POST(makeRequest({ generations }));
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json).toMatchObject({ success: false, code: 'validation_failed' });
+    expect(importGenerationSets).not.toHaveBeenCalled();
+    expect(importAllSets).not.toHaveBeenCalled();
+  });
+});

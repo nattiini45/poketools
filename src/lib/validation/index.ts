@@ -169,6 +169,8 @@ export {
   broadcastPresetUpdateSchema,
   adminImportSetsSchema,
   adminImportStatsSchema,
+  adminImportUsageStatsSchema,
+  adminImportSampleSetsSchema,
 
   // Avatar schemas
   avatarGenerateSchema,

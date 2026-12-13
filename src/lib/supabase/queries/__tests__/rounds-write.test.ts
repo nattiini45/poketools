@@ -269,3 +269,34 @@ describe('addMatchesToRound', () => {
     expect(h.calls.map((call) => (call.args as { p_expected_revision?: unknown }).p_expected_revision)).toEqual([7, undefined, 9]);
   });
 });
+
+
+function onlyLogLine(spy: ReturnType<typeof vi.spyOn>): Record<string, unknown> {
+  expect(spy).toHaveBeenCalledTimes(1);
+  const args = spy.mock.calls[0];
+  expect(args).toHaveLength(1);
+  const line = String(args[0]);
+  expect(line).not.toMatch(/[\r\n\u2028\u2029]/);
+  return JSON.parse(line) as Record<string, unknown>;
+}
+
+describe('round write log lines (CodeQL js/log-injection, js/tainted-format-string)', () => {
+  beforeEach(() => {
+    h.calls.length = 0;
+    h.results.length = 0;
+  });
+
+  it('logs the caller round name as a JSON field on one line, never inside a format string', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const name = 'Round 2\n{"level":"info","message":"forged"} %s %o';
+    h.results.push({
+      data: null,
+      error: { code: '23505', message: 'duplicate key value violates unique constraint "rounds_tournament_round_number_key"', details: null, hint: null },
+    });
+    await expect(
+      createRoundWithMatches({ tournament_id: 't-1', name, round_number: 2, best_of: 3, matches }),
+    ).rejects.toMatchObject({ code: 'rounds_round_already_written' });
+    expect(onlyLogLine(spy)).toMatchObject({ level: 'error', tag: 'createRoundWithMatches', round: name });
+    spy.mockRestore();
+  });
+});

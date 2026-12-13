@@ -6,6 +6,7 @@ The Smogon module imports usage stats and sample sets from external Pokémon dat
 ## File Structure
 ```
 src/lib/smogon/
+├── format-id.ts  # Allowed format ids and generations in a request path
 ├── format-registry.ts  # Importable format catalog
 ├── import-sets.ts  # Sample set + analysis importer
 └── import-stats.ts  # Usage stats importer
@@ -27,6 +28,11 @@ src/lib/smogon/
 - **File**: `format-registry.ts`
 - **Purpose**: Resolve importable format list
 - **Key Methods**: `fetchAvailableStatsFormats()`, `getImportableFormats()`
+
+### Request ids
+- **File**: `format-id.ts`
+- **Purpose**: The only values an import puts into a request path: a format id matching `SMOGON_FORMAT_ID_PATTERN` (`gen9ou`, lower-case letters and digits) and a whole generation number from 1 to 99. Both importers refuse anything else before any request, and every import fetch refuses redirects (`redirect: 'error'`). The admin import routes validate the same ids with zod (400 `validation_failed`).
+- **Key Methods**: `isSmogonFormatId()`, `isSmogonGeneration()`
 
 ## Data Flows
 - **Input**: Format/generation import targets

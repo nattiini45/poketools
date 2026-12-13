@@ -2,6 +2,7 @@ import { fetchReplay, parseReplayLog } from '@/lib/pkmn/replay';
 import { ReplayUnparseableError } from '@/lib/pkmn/replay-reference';
 import { computeReplayHash } from '@/lib/pkmn/replay-identity';
 import { UserFacingError } from '@/lib/api/user-facing-error';
+import { logger } from '@/lib/logger';
 import type { BattleStatInsert, ParsedBattleStats } from '@/types/game';
 
 /**
@@ -32,7 +33,7 @@ export function bindReplay(url: string, log: string): BoundReplay {
   try {
     parsed = parseReplayLog(log);
   } catch (err) {
-    console.error(`[replay] the battle log of ${url} could not be parsed:`, err);
+    logger.error('replay', 'the battle log of a replay could not be parsed', { url, error: err });
     throw new ReplayUnparseableError('The replay log could not be parsed');
   }
   return { url, hash: computeReplayHash(log), parsed } as BoundReplay;

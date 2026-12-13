@@ -360,7 +360,9 @@ describe('POST /api/parse-replay', () => {
 
       expect(res.status).toBe(422);
       expect((await res.json()).code).toBe('replay_unparseable');
-      expect(spy).toHaveBeenCalledWith(expect.stringContaining('[replay]'), cause);
+      const replayLines = spy.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>).filter((line) => line.tag === 'replay');
+      expect(replayLines).toHaveLength(1);
+      expect(replayLines[0]).toMatchObject({ url: REPLAY_URL, error: { message: cause.message } });
       spy.mockRestore();
     });
   });

@@ -1,5 +1,6 @@
 import { supabase } from '../client';
 import { UserFacingError } from '@/lib/api/user-facing-error';
+import { logger } from '@/lib/logger';
 import { isUniqueViolationOf } from '../unique-violation';
 import type { Json, Tables } from '@/types/database';
 import type { Round, RoundStatus } from '@/types/round';
@@ -203,7 +204,7 @@ export class RoundAlreadyWrittenError extends UserFacingError {
  */
 function mapRoundWriteError(error: { code?: string; message?: string }, roundName: string, tag: string): unknown {
   if (isUniqueViolationOf(error, ROUNDS_TOURNAMENT_ROUND_NUMBER_KEY)) {
-    console.error(`[${tag}] round "${roundName}" of the tournament already exists (concurrent generation)`, error);
+    logger.error(tag, 'the round of the tournament already exists (concurrent generation)', { round: roundName, error });
     return new RoundAlreadyWrittenError(roundName);
   }
   // Two pairings of one match plan, or a pairing another writer already put in the round (issue #131).

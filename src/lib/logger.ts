@@ -76,8 +76,20 @@ function stringify(entry: Record<string, unknown>): string {
   }
 }
 
+/**
+ * `JSON.stringify` escapes CR, LF and the other C0 controls, so a logged value cannot end the line. DEL, the C1
+ * controls (NEL U+0085 among them) and the Unicode line and paragraph separators pass it unescaped, and some log
+ * viewers break lines on them. They can only appear inside a JSON string, so their `\uXXXX` escape keeps the line
+ * valid JSON and the value readable.
+ */
+const UNESCAPED_LINE_BREAKERS = /[\u007f-\u009f\u2028\u2029]/g;
+
+export function escapeLogLine(line: string): string {
+  return line.replace(UNESCAPED_LINE_BREAKERS, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 function log(level: LogLevel, tag: string, message: string, meta?: Record<string, unknown>) {
-  const line = stringify({ timestamp: new Date().toISOString(), level, tag, message, ...normalizeMeta(meta) });
+  const line = escapeLogLine(stringify({ timestamp: new Date().toISOString(), level, tag, message, ...normalizeMeta(meta) }));
   if (level === 'error') {
     console.error(line);
   } else if (level === 'warn') {

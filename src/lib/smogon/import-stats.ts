@@ -10,6 +10,7 @@ import type { DisplayUsageStatistics, LegacyDisplayUsageStatistics } from '@pkmn
 import type { ImportResult } from '@/types/usage';
 import { upsertUsageBatch } from '@/lib/supabase/queries/meta-usage';
 import { getImportableFormats } from './format-registry';
+import { isSmogonFormatId } from './format-id';
 
 const STATS_BASE = 'https://pkmn.github.io/smogon/data/stats';
 
@@ -26,9 +27,13 @@ function isDisplayUsageStatistics(
 }
 
 export async function importFormatStats(format: string): Promise<ImportResult> {
+  if (!isSmogonFormatId(format)) {
+    return { format: String(format), pokemonCount: 0, status: 'error', error: 'Invalid format id' };
+  }
   try {
     const res = await fetch(`${STATS_BASE}/${format}.json`, {
       signal: AbortSignal.timeout(30_000),
+      redirect: 'error',
     });
     if (!res.ok) {
       if (res.status === 404) {

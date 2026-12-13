@@ -5,6 +5,8 @@ import { importAllStats, importFormatStats } from '@/lib/smogon/import-stats';
 import { getImportableFormats } from '@/lib/smogon/format-registry';
 import { getUsageCoverage } from '@/lib/supabase/queries/meta-usage';
 import { expirePublicTags, publicTags } from '@/lib/revalidation';
+import { adminImportUsageStatsSchema, formatZodErrors } from '@/lib/validation';
+import type { ApiResult } from '@/types/api';
 
 export const maxDuration = 300; // 5 minutes — imports can be large
 
@@ -33,8 +35,15 @@ export async function POST(req: Request) {
   try {
     await requireAdmin();
 
-    const body = await req.json().catch(() => ({}));
-    const formats: string[] | undefined = body.formats;
+    const zodResult = adminImportUsageStatsSchema.safeParse(await req.json().catch(() => ({})));
+    if (!zodResult.success) {
+      const issues = formatZodErrors(zodResult.error);
+      return NextResponse.json<ApiResult<never>>(
+        { success: false, error: issues, code: 'validation_failed', params: { issues } },
+        { status: 400 }
+      );
+    }
+    const { formats } = zodResult.data;
 
     const start = Date.now();
     const results = formats

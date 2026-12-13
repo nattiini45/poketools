@@ -237,3 +237,24 @@ describe('importAllSets', () => {
     expect(results[1].status).toBe('skipped');
   });
 });
+
+describe('importGenerationSets request path (CodeQL js/request-forgery)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([0, -1, 1.5, 100, Number.NaN, '9/../../../x', '9?x='])('refuses the generation %j without a request', async (gen) => {
+    const result = await importGenerationSets(gen as number);
+    expect(result).toMatchObject({ status: 'error', error: 'Invalid generation', setsCount: 0 });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a redirect away from the sets and analyses files', async () => {
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({}) })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({}) });
+    await importGenerationSets(9);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    for (const call of mockFetch.mock.calls) expect(call[1]).toMatchObject({ redirect: 'error' });
+  });
+});
