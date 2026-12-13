@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, it, expect } from 'vitest';
+import { gitFiles, isTextCandidate } from '../check-mojibake.mjs';
 import { scanText, MARKERS, ALLOW_MARKER } from '../mojibake-scan.mjs';
+import { QUIET_GIT_CONFIG, rmTree } from './temp-repo.mjs';
 
 // All mojibake fixtures are built from raw code points via `fromCharCode` so
 // THIS test file stays pure ASCII on disk -- otherwise the CI guard (which scans
@@ -126,5 +133,73 @@ describe('MARKERS', () => {
 
   it('compiles every marker as a global regex', () => {
     for (const { re } of MARKERS) expect(re.flags).toContain('g');
+  });
+});
+
+describe('check-mojibake file list', () => {
+  const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+  it('reads every tracked text file, whatever its extension', () => {
+    const files = new Set(gitFiles(REPO));
+    for (const rel of [
+      '.github/workflows/ci.yml',
+      'scripts/design/check-design-guards.mts',
+      'supabase/config.toml',
+      'scripts/pkmn-i18n/__tests__/fixtures/item_names.csv',
+      'src/lib/format-studio/__tests__/__snapshots__/golden.test.ts.snap',
+      '.env.example',
+      '.gitignore',
+      'LICENSE',
+      '.claude/launch.json',
+      'docs/i18n.md',
+    ]) {
+      expect(files.has(rel), rel).toBe(true);
+    }
+  });
+
+  it('leaves out binary formats by extension only', () => {
+    for (const rel of ['public/a.png', 'b.JPG', 'fonts/c.woff2', 'models/d.glb', 'e.wasm']) expect(isTextCandidate(rel)).toBe(false);
+    for (const rel of ['a.yml', 'b.mts', 'c.csv', 'd.toml', 'e.sh', 'LICENSE', '.npmrc', 'f.snap', 'g.py']) expect(isTextCandidate(rel)).toBe(true);
+  });
+});
+
+describe('check-mojibake CLI', () => {
+  const CLI = resolve(dirname(fileURLToPath(import.meta.url)), '../check-mojibake.mjs');
+  let root = null;
+  afterEach(() => {
+    if (root) rmTree(root);
+    root = null;
+  });
+
+  const run = (tree) => {
+    root = mkdtempSync(join(tmpdir(), 'mojibake-'));
+    for (const [rel, data] of Object.entries(tree)) {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), data);
+    }
+    spawnSync('git', [...QUIET_GIT_CONFIG, 'init', '-q'], { cwd: root });
+    spawnSync('git', [...QUIET_GIT_CONFIG, 'add', '-A'], { cwd: root });
+    return spawnSync(process.execPath, [CLI], { cwd: root, encoding: 'utf8', env: { ...process.env, ENFORCE: '1' } });
+  };
+
+  it.each([
+    ['a workflow YAML', '.github/workflows/ci.yml'],
+    ['an .mts source', 'scripts/design/guard.mts'],
+    ['a CSV fixture', 'fixtures/names.csv'],
+    ['a TOML config', 'supabase/config.toml'],
+    ['a snapshot', '__snapshots__/a.test.ts.snap'],
+    ['a shell script', 'scripts/run.sh'],
+    ['a file without an extension', 'LICENSE'],
+  ])('fails on a double-encoded marker in %s', (_name, rel) => {
+    const res = run({ [rel]: `name: Pok${E_ACUTE}Tools\n`, 'docs/ok.md': 'clean\n' });
+    expect(res.status).toBe(1);
+    expect(res.stdout).toContain(`${rel}:1:10`);
+  });
+
+  it('skips a binary file by its NUL byte and passes a clean tree', () => {
+    const res = run({ 'assets/blob.dat': Buffer.from([0x00, 0xc3, 0x83, 0xc2, 0xa9]), 'docs/ok.md': 'clean\n' });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain('across 1 text files');
+    expect(res.stdout).toContain('assets/blob.dat');
   });
 });

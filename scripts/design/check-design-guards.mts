@@ -1,8 +1,9 @@
 // usage: npx --no-install tsx scripts/design/check-design-guards.mts [--paths "<files>"]
 // Direction B guardrails (redesign F3, error level since Z1): fails with exit 1 when any file uses what new and
-// redesigned code should not. Frozen surfaces (src/lib/design/frozen-surfaces.ts) are skipped. --paths limits the run to the
-// given files. Every hit prints as file:line. Files in scripts/design/guard-exceptions.json (rendered by a frozen
-// surface) are skipped and counted. docs/design.md, "Guardrails".
+// redesigned code should not. It reads every tracked .tsx/.ts under src/components and every tracked .tsx under
+// src/app, the root files of src/app included (PATHSPECS). Frozen surfaces (src/lib/design/frozen-surfaces.ts) are
+// skipped. --paths limits the run to the given files. Every hit prints as file:line. Files in
+// scripts/design/guard-exceptions.json (rendered by a frozen surface) are skipped and counted. docs/design.md, "Guardrails".
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isFrozenSource } from '../../src/lib/design/frozen-surfaces';
@@ -19,10 +20,13 @@ const RULES: Array<{ id: string; why: string; test: (line: string, file: string)
   { id: 'raw-select', why: 'use the Select primitive', test: (line, file) => file.endsWith('.tsx') && !file.endsWith('components/ui/Select.tsx') && /<select\b/.test(line) },
 ];
 
+// `:(glob)` makes `**/` match zero or more directories. Without it git's default pathspec reads `src/app/**/*.tsx` as
+// "at least one directory below src/app" and leaves out the root files (layout, error, not-found, loading).
+const PATHSPECS = [':(glob)src/components/**/*.tsx', ':(glob)src/components/**/*.ts', ':(glob)src/app/**/*.tsx'];
 const argv = process.argv.slice(2);
 const pathsArg = argv.indexOf('--paths');
 const exceptions = new Set((JSON.parse(readFileSync('scripts/design/guard-exceptions.json', 'utf8')) as Array<{ file: string }>).map((entry) => entry.file));
-const candidates = (pathsArg >= 0 ? argv[pathsArg + 1].split(/\s+/) : execFileSync('git', ['ls-files', 'src/components/**/*.tsx', 'src/components/**/*.ts', 'src/app/**/*.tsx'], { encoding: 'utf8' }).split('\n'))
+const candidates = (pathsArg >= 0 ? argv[pathsArg + 1].split(/\s+/) : execFileSync('git', ['ls-files', ...PATHSPECS], { encoding: 'utf8' }).split('\n'))
   .filter((file) => file && !file.includes('__tests__') && !isFrozenSource(file.replace(/^src\//, '')));
 const files = candidates.filter((file) => !exceptions.has(file));
 const excepted = candidates.length - files.length;

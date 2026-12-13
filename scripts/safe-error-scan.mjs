@@ -3,7 +3,8 @@
 // directly in scripts/__tests__/safe-error-scan.test.mjs.
 //
 // Semantics (per-occurrence, not per-block): every `return NextResponse...` /
-// `return new Response...` INSIDE a catch block is an offender unless
+// `return new Response...` / `return Response.json(...)` (also after `await` or
+// an opening paren) INSIDE a catch block is an offender unless
 //   (1) the same catch block calls `logger.error(...)` (or `logger.warn(...)`,
 //       or the legacy `console.error(...)`) with the caught identifier among its
 //       arguments as an expression (a mention inside a string literal does not count)
@@ -15,7 +16,10 @@
 // exempt by construction — no substring or `throw` block-level exemptions
 // exist (those were the two bypass holes in the original design).
 
-const RAW_RETURN = /\breturn\s+(?:NextResponse\b|new\s+NextResponse\b|new\s+Response\b)/g;
+// `return`, then optionally `await` and/or an opening paren, then a NextResponse (factory or constructor), a
+// `new Response`, or the static `Response.json` / `Response.redirect` / `Response.error` factories.
+const RAW_RETURN =
+  /\breturn\s+(?:await\s+)?(?:\(\s*)*(?:NextResponse\b|new\s+NextResponse\b|new\s+Response\b|Response\s*\.\s*(?:json|redirect|error)\b)/g;
 export const ALLOW_MARKER = 'safe-error-response-allow:';
 
 // A call that logs the caught error: the structured logger (src/lib/logger.ts) or console.error.

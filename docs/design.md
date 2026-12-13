@@ -292,7 +292,8 @@ diff (`docs/visual-harness.md`). They were built against an 18 px root, so:
 ## Guardrails
 
 `npm run design:guards` (`scripts/design/check-design-guards.mts`) is an error-level
-check. Outside the frozen surfaces (`src/lib/design/frozen-surfaces.ts`) it fails
+check over every tracked `.tsx`/`.ts` file under `src/components` and every `.tsx` under
+`src/app`, the root files (`layout.tsx`, `error.tsx`, `not-found.tsx` …) included. Outside the frozen surfaces (`src/lib/design/frozen-surfaces.ts`) it fails
 with exit code 1, and prints the file and line of each hit, when code uses text
 below 11 px, `uppercase` or `tracking-*`, a static Tailwind palette colour, or a
 raw `<select>`. CI runs it as its own step ("Design guardrails"), as does

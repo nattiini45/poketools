@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { agentError } from '@/app/api/admin/agent/_lib/errors';
+import type { safeErrorResponse } from '@/lib/api/error-response';
 import type { AuthErrorCode } from '@/lib/auth/helpers';
+import type { refuse } from '@/lib/format-engine/runtime/refusal';
 import { REASON_CODES } from '@/lib/draft-ui/reasons';
 import type commonEn from '../messages/errors/common/en';
 import { ERROR_CATALOGS, errorsCommon, type ApiErrorCode } from '../messages/errors';
@@ -11,11 +14,13 @@ import { ERROR_CATALOGS, errorsCommon, type ApiErrorCode } from '../messages/err
  *
  * 1. Codes are flat keys, unique across every catalog.
  * 2. Every `code: '<x>'` / `code: "<x>"` literal in non-test files under
- *    `src/app/api/**` and `src/lib/**` is a key of some catalog. This also
- *    catches untyped `NextResponse.json` bodies that `tsc` cannot check.
- *    Files in NOT_API_ERROR_FILES use a `code:` field for something that is
- *    not an API error and are skipped. Two literal kinds are not API errors
- *    and pass per literal, never per file:
+ *    `src/**` is a key of some catalog. This also catches untyped
+ *    `NextResponse.json` bodies that `tsc` cannot check. NOT_SCANNED_DIRS
+ *    (the message catalogs themselves and the gitignored companion overlay)
+ *    are not read. Files in NOT_API_ERROR_FILES use a `code:` field for
+ *    something that is not an API error and are skipped; each must still
+ *    carry such a literal, so a stale exemption fails. Two literal kinds are
+ *    not API errors and pass per literal, never per file:
  *    - zod issue codes inside `ctx.addIssue({ code: '<zod code>', … })`;
  *    - draftability `ReasonCode`s (`{ code: 'SIGNED_OUT' }` ReasonDTOs, which
  *      render via `draft/shared.reasons`, not `errors/*`) under `src/lib/**`.
@@ -24,18 +29,27 @@ import { ERROR_CATALOGS, errorsCommon, type ApiErrorCode } from '../messages/err
  *      characters of `[0-9A-Z]` with at least one digit — the shape of a
  *      SQLSTATE (2-char class + 3-char subclass) that no catalog key has
  *      (catalog keys are snake_case or UPPER_SNAKE words).
+ * 3. A code passed as an argument (`safeErrorResponse(err, text, status, code)`,
+ *    `refuse(code)`, `agentError(code, …)`, `new UserFacingError(text, { code })`)
+ *    is not read by the scan: those parameters are typed to the catalog keys
+ *    (`ApiErrorCode`), so `npm run typecheck` refuses a code no catalog has.
+ *    The compile-time checks below fail if one of them widens to `string`.
  */
 
 const SRC = path.resolve(__dirname, '../..');
 const ERRORS_DIR = path.resolve(__dirname, '../messages/errors');
-const SCAN_ROOTS = [path.join(SRC, 'app', 'api'), path.join(SRC, 'lib')];
+const SCAN_ROOTS = [SRC];
+/**
+ * Directories under src/ the scan does not read, relative to src/.
+ * - `i18n/messages/`: the catalogs and message trees themselves; a `code:` there is a message key or its text.
+ * - `format-packs/private/`: the gitignored companion overlay (docs/format-packs.md). A public checkout and CI do not
+ *   have it, and its `code:` fields are the pack's own report codes.
+ */
+const NOT_SCANNED_DIRS = ['i18n/messages/', 'format-packs/private/'];
 const CODE_LITERAL = /\bcode\s*:\s*(['"])([^'"\r\n]+)\1/g;
 const KEY = /^[A-Za-z0-9_]+$/;
 /**
  * Files whose `code: '<x>'` literals are not API error codes, relative to src/.
- * - `lib/draft/reconciliation-report.ts`: finding codes of the admin import's
- *   reconciliation report (a Markdown/JSON report field, never an HTTP error
- *   body); they belong to the report's own namespace, not to `errors/*`.
  * - `lib/league-trash/restore-warnings.ts`: the `warnings` of a league restore
  *   (`parent_missing_nulled`, `replay_hash_released`, `columns_ignored`, `pointer_unknown`). They
  *   are data the restore function reports next to a SUCCESSFUL restore, parsed
@@ -49,9 +63,12 @@ const KEY = /^[A-Za-z0-9_]+$/;
  *   the `code` of an HTTP error body.
  * - `lib/format-engine/runtime/team.ts`: the `kit_*` issue codes of a team's league constraints. They land in a
  *   TeamValidationResult and render from the `teambuilder` validation messages, never as the `code` of an error body.
+ * - `app/(public)/ruleset-preview/surfaces/fake-api.ts`: the preview's stand-in for a league restore; its `code:`
+ *   literals are the restore warnings above, returned as data next to a successful restore.
+ * - `app/(public)/draft-preview/fake-source.ts`: the preview's stand-in for the draftability source; its `code:`
+ *   literals are draftability `ReasonCode`s (ReasonDTOs), as under `src/lib/**`.
  */
 const NOT_API_ERROR_FILES = new Set([
-  'lib/draft/reconciliation-report.ts',
   'lib/league-trash/restore-warnings.ts',
   'lib/studio-core/text-schema.ts',
   'lib/format-engine/runtime/actions.ts',
@@ -59,6 +76,8 @@ const NOT_API_ERROR_FILES = new Set([
   'lib/format-engine/runtime/checks.ts',
   'lib/format-engine/runtime/tunables.ts',
   'lib/format-engine/runtime/team.ts',
+  'app/(public)/ruleset-preview/surfaces/fake-api.ts',
+  'app/(public)/draft-preview/fake-source.ts',
 ]);
 /**
  * Directories whose `code: '<x>'` literals are not API error codes, relative to src/.
@@ -172,6 +191,15 @@ type CommonInApiCodes = keyof typeof commonEn extends ApiErrorCode ? true : fals
 const authCodesInCommon: AuthCodesInCommon = true;
 const commonInApiCodes: CommonInApiCodes = true;
 
+// Compile-time: the code parameters the scan does not read accept catalog keys only, never any string.
+type RefusesNonCatalog<T> = string extends T ? false : 'zz_not_a_catalog_code' extends T ? false : true;
+const codeParamsTyped: [
+  RefusesNonCatalog<ApiErrorCode>,
+  RefusesNonCatalog<NonNullable<Parameters<typeof safeErrorResponse>[3]>>,
+  RefusesNonCatalog<Parameters<typeof refuse>[0]>,
+  RefusesNonCatalog<Parameters<typeof agentError>[0]>,
+] = [true, true, true, true];
+
 // Walks the source tree: under a loaded full suite or a cold clone the walk can pass the
 // 5 s default (engine-r3-contract.test.ts uses the same bound).
 const FILE_WALK_TIMEOUT_MS = 30_000;
@@ -216,13 +244,18 @@ describe('error catalogs', { timeout: FILE_WALK_TIMEOUT_MS }, () => {
     }
   });
 
-  it('has a catalog key for every code literal in src/app/api and src/lib', () => {
+  it('types the code arguments the scan does not read', () => {
+    expect(codeParamsTyped).toEqual([true, true, true, true]);
+  });
+
+  it('has a catalog key for every code literal under src/', () => {
     const known = catalogKeys();
     const missing: string[] = [];
     let seen = 0;
     for (const root of SCAN_ROOTS) {
       for (const file of sourceFiles(root)) {
         const rel = relToSrc(file);
+        if (NOT_SCANNED_DIRS.some((dir) => rel.startsWith(dir))) continue;
         if (NOT_API_ERROR_FILES.has(rel)) continue;
         if (NOT_API_ERROR_DIRS.some((dir) => rel.startsWith(dir))) continue;
         const text = fs.readFileSync(file, 'utf8');
@@ -243,7 +276,17 @@ describe('error catalogs', { timeout: FILE_WALK_TIMEOUT_MS }, () => {
 
   it('skips only files that exist, so a stale exclusion cannot hide anything', () => {
     for (const rel of NOT_API_ERROR_FILES) expect(fs.existsSync(path.join(SRC, rel))).toBe(true);
+    expect(fs.statSync(path.join(SRC, 'i18n/messages')).isDirectory()).toBe(true);
     for (const rel of NOT_API_ERROR_DIRS) expect(fs.statSync(path.join(SRC, rel)).isDirectory()).toBe(true);
+  });
+
+  it('exempts only files that carry a code literal no catalog has', () => {
+    const known = catalogKeys();
+    const idle = [...NOT_API_ERROR_FILES].filter((rel) => {
+      const text = fs.readFileSync(path.join(SRC, rel), 'utf8');
+      return ![...text.matchAll(CODE_LITERAL)].some((match) => !known.has(match[2]));
+    });
+    expect(idle).toEqual([]);
   });
 
   it('the scan pattern matches the shapes routes use, and nothing else', () => {

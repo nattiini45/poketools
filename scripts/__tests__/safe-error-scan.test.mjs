@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, it, expect } from 'vitest';
+import { isScannedFile, listScannedFiles } from '../check-safe-error-response.mjs';
 import { scanSource, findCatchBlocks } from '../safe-error-scan.mjs';
+import { rmTree } from './temp-repo.mjs';
 
 // Regression fixtures for the two bypass holes found in code review, plus the
 // documented exemptions. Each fixture is a minimal route-shaped source string.
@@ -222,5 +229,92 @@ ${body}
     const src = wrap(`  logger.info('players', 'note', { error: err });
   return NextResponse.json({ success: false }, { status: 500 });`);
     expect(scanSource(src)).toHaveLength(1);
+  });
+});
+
+describe('scanSource return forms', () => {
+  const wrap = (ret) => `
+try {
+  work();
+} catch (err) {
+  ${ret}
+}`;
+
+  it.each([
+    ['the static Response.json factory', "return Response.json({ success: false }, { status: 500 });"],
+    ['the static Response.redirect factory', "return Response.redirect(url, 303);"],
+    ['an awaited NextResponse', "return await NextResponse.json({ success: false }, { status: 500 });"],
+    ['a parenthesised NextResponse', "return (NextResponse.json({ success: false }, { status: 500 }));"],
+    ['an awaited, parenthesised new Response', "return await (new Response('x', { status: 500 }));"],
+  ])('flags %s', (_name, ret) => {
+    expect(scanSource(wrap(ret))).toHaveLength(1);
+  });
+
+  it('does not flag safeErrorResponse or a helper whose name only starts like a response', () => {
+    expect(scanSource(wrap("return safeErrorResponse(err, 'Failed');"))).toHaveLength(0);
+    expect(scanSource(wrap('return ResponseCache.get(key);'))).toHaveLength(0);
+    expect(scanSource(wrap('return responseJson(body);'))).toHaveLength(0);
+  });
+});
+
+describe('the scanned file list', () => {
+  const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+  const files = new Set(listScannedFiles(REPO));
+
+  it('is derived from the tree: route handlers, src/lib helpers and components alike', () => {
+    for (const rel of [
+      'src/app/api/players/route.ts',
+      'src/lib/match/auto-confirm.ts',
+      'src/lib/match/process-aggregates.ts',
+      'src/lib/match/match-decisions-core.ts',
+      'src/lib/match/match-children.ts',
+      'src/lib/match/epb-matchday.ts',
+      'src/app/layout.tsx',
+    ]) {
+      expect(files.has(rel), rel).toBe(true);
+    }
+    expect([...files].some((rel) => rel.startsWith('src/components/'))).toBe(true);
+  });
+
+  it('skips tests, declaration files and anything outside src/', () => {
+    expect(isScannedFile('src/lib/match/__tests__/auto-confirm.test.ts')).toBe(false);
+    expect(isScannedFile('src/lib/match/auto-confirm.test.ts')).toBe(false);
+    expect(isScannedFile('src/lib/match/auto-confirm.spec.tsx')).toBe(false);
+    expect(isScannedFile('src/types/global.d.ts')).toBe(false);
+    expect(isScannedFile('scripts/check-safe-error-response.mjs')).toBe(false);
+    expect(isScannedFile('src/lib/showdown/ingest.ts')).toBe(true);
+    expect(isScannedFile('src/proxy.ts')).toBe(true);
+    expect([...files].every((rel) => isScannedFile(rel))).toBe(true);
+  });
+});
+
+describe('check-safe-error-response CLI', () => {
+  const CLI = resolve(dirname(fileURLToPath(import.meta.url)), '../check-safe-error-response.mjs');
+  let root = null;
+  afterEach(() => {
+    if (root) rmTree(root);
+    root = null;
+  });
+
+  const run = (tree) => {
+    root = mkdtempSync(join(tmpdir(), 'safe-error-'));
+    for (const [rel, text] of Object.entries(tree)) {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), text);
+    }
+    return spawnSync(process.execPath, [CLI], { cwd: root, encoding: 'utf8', env: { ...process.env, ENFORCE: '1' } });
+  };
+  const offending = "export function f() {\n  try {\n    return work();\n  } catch (err) {\n    return NextResponse.json({ success: false }, { status: 500 });\n  }\n}\n";
+
+  it('fails on an offender in a non-route file under src/lib', () => {
+    const res = run({ 'src/lib/showdown/zz-plant.ts': offending, 'src/app/api/ok/route.ts': 'export const GET = () => null;\n' });
+    expect(res.status).toBe(1);
+    expect(res.stdout).toContain('src/lib/showdown/zz-plant.ts:5');
+  });
+
+  it('passes a clean tree and ignores test files', () => {
+    const res = run({ 'src/lib/showdown/__tests__/zz.test.ts': offending, 'src/app/api/ok/route.ts': 'export const GET = () => null;\n' });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain('across 1 source files');
   });
 });

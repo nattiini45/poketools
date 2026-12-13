@@ -76,9 +76,9 @@ Runs on push to `main` and PRs targeting `main`. Concurrency: cancel in-progress
 2. **Security audit** — `npm audit --omit=dev --audit-level=high` (blocking, what ships), then `npm audit --audit-level=high` over all dependencies (report only)
 3. **Lint** — `npm run lint` (`src/` and tracked `scripts/`, `--max-warnings=0`: a warning fails the step)
 4. **Safe error response guard** — `ENFORCE=1 node scripts/check-safe-error-response.mjs`
-5. **Mojibake guard** — `ENFORCE=1 node scripts/check-mojibake.mjs`
+5. **Mojibake guard** — `ENFORCE=1 node scripts/check-mojibake.mjs`, over every tracked text file whatever its extension (YAML, TOML, CSV, `.mts`, snapshots and dotfiles included); only binary files are skipped, by extension or by a NUL byte
 6. **i18n hard-coded string check** — `ENFORCE=1 node scripts/check-i18n-strings.mjs --all`
-7. **Design guardrails** — `npm run design:guards`, which exits 1 on a type size below 11 px, `uppercase` or `tracking-*`, a Tailwind palette colour or a raw `<select>` outside the frozen surfaces (`docs/design.md`, "Guardrails")
+7. **Design guardrails** — `npm run design:guards`, which exits 1 on a type size below 11 px, `uppercase` or `tracking-*`, a Tailwind palette colour or a raw `<select>` outside the frozen surfaces, in every `.tsx`/`.ts` under `src/components` and every `.tsx` under `src/app` (`docs/design.md`, "Guardrails")
 8. **Type-check (example format pack)** — `npm run typecheck:example`, the only type-check of the run
 9. **Build** — `npm run build` with `FORMAT_PACK=example`, placeholder env vars and `CI_SKIP_BUILD_TYPECHECK=1` (`next.config.mjs` maps that variable alone to `typescript.ignoreBuildErrors`, so the build does not type-check a second time; never `CI`, which Vercel sets too)
 10. **Tests and coverage** — `npm run test:coverage`, the only Vitest run (floors on `src/lib/**` and API route handlers; components and pages are report-only)
@@ -94,7 +94,23 @@ Besides the required `build-and-test` job, `ci.yml` has jobs that are **advisory
 - **`database`** — starts an ephemeral Supabase stack on the runner (`supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor`; postgres-meta stays for `gen types`), runs `supabase db reset --local` (every migration on an empty database), `npm run db:types:check`, exports `supabase status -o env`, and runs `npm run test:db` with `LOCAL_STACK_CI=1`.
 - **`e2e`** — its own ephemeral stack (Mailpit included), `supabase db reset --local`, `npm run build:e2e` (a production build against the local stack and the local asset mirrors), `npx playwright install --with-deps chromium`, then `npm run test:e2e`: the Playwright smoke suite in `e2e/` (public pages, email sign-up through Mailpit, report and confirm a result, admin match history, broadcast overlay, German switch). On failure it uploads the HTML report and the traces (`playwright-report` artifact). Running and updating it: [CONTRIBUTING.md](../../CONTRIBUTING.md#end-to-end-tests).
 
+- **`visual`** — pull requests only: its own ephemeral stack, the deterministic visual seed, then frozen-surface captures of the PR's base and head, compared at zero diff; it uploads the `visual-report` artifact. The harness and how to run it: [docs/visual-harness.md](../../docs/visual-harness.md).
+
 They use no Supabase secret and reach no hosted project; `src/test/local-stack.ts` keeps a real-DB suite off on CI unless `LOCAL_STACK_CI=1`, and refuses every non-loopback host. `npm run verify:ci` mirrors `build-and-test` only.
+
+### Other workflows and the required checks
+
+The `main-protection` ruleset requires five status-check contexts: `build-and-test` (above), `security / gitleaks`, `security / workflow-lint`, `title / pr-title` and `pawcommit-review` (an external review app with no workflow file). The job `name:` of each workflow job is its status-check context, so renaming a required one blocks every PR until the ruleset follows.
+
+| Workflow | Job context | Required? | What it runs |
+|---|---|---|---|
+| `.github/workflows/security.yml` | `security / gitleaks` | required | gitleaks secret scan (pinned, checksum-verified binary) |
+| `.github/workflows/security.yml` | `security / semgrep` | advisory | semgrep SAST on application code |
+| `.github/workflows/security.yml` | `security / workflow-lint` | required | actionlint (blocking) and zizmor (advisory step) over the workflow files |
+| `.github/workflows/pr-title.yml` | `title / pr-title` | required | the PR title follows Conventional Commits |
+| `.github/workflows/codeql.yml` | `codeql / javascript-typescript`, `codeql / actions` | advisory | CodeQL code scanning |
+
+`scripts/__tests__/ci-docs.test.mjs` fails when a workflow gains, loses or renames a job this page does not name, or when a required context no longer names a workflow job.
 
 ### CI Environment
 Build and tests use placeholder env vars (`NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co`, etc.). Real secrets are never needed for CI, and CI never reaches a Supabase project.
@@ -103,7 +119,7 @@ Build and tests use placeholder env vars (`NEXT_PUBLIC_SUPABASE_URL=https://plac
 
 **Files:** `scripts/check-safe-error-response.mjs`, `scripts/safe-error-scan.mjs`
 
-Custom CI guard that scans all route handler files for catch blocks that return a `NextResponse` or `Response` without first logging the caught error (`logger.error`) or calling `safeErrorResponse()`.
+Custom CI guard that scans every non-test source file under `src/` (route handlers, `src/lib`, components; derived from the tree on each run, `__tests__/` and `*.test.*` skipped) for catch blocks that return a `NextResponse`, a `new Response(…)` or a `Response.json(…)` / `Response.redirect(…)` without first logging the caught error (`logger.error`) or calling `safeErrorResponse()`.
 
 ### What it enforces
 - Every catch block that returns a response must log the error server-side first

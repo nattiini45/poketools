@@ -25,7 +25,7 @@ An `Error` anywhere in the meta is serialised the same way (`serializeError` in 
 ## Rules for code
 
 - `console.*` is an ESLint error in `src/app/api` (`eslint.config.mjs`, non-test files). Log with `logger.error(tag, message, { ...fields, error: err })`. `src/lib` keeps its own conventions; new server code there should use `logger` too.
-- Every catch block returns `safeErrorResponse(err, fallback)` (`src/lib/api/error-response.ts`). A branch that builds its own error response must call `logger.error` or `logger.warn` with the caught error first. `ENFORCE=1 node scripts/check-safe-error-response.mjs` (CI) fails on a raw response in a catch block without that call (`scripts/safe-error-scan.mjs`).
+- Every catch block returns `safeErrorResponse(err, fallback)` (`src/lib/api/error-response.ts`). A branch that builds its own error response must call `logger.error` or `logger.warn` with the caught error first. `ENFORCE=1 node scripts/check-safe-error-response.mjs` (CI) fails on a raw response in a catch block without that call (`scripts/safe-error-scan.mjs`). It reads every non-test source file under `src/` (route handlers, `src/lib`, components; the list is derived from the tree on each run) and counts `return NextResponse…`, `return new Response(…)` and `return Response.json(…)` / `Response.redirect(…)`, also after `await` or an opening paren.
 - Do not interpolate ids into the message when a field will do: `logger.error('cron/auto-confirm', 'could not auto-confirm match', { matchId, error: err })`.
 
 ## Request ids

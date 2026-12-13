@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 - Use `UserFacingError` (`src/lib/api/user-facing-error.ts`) for new user-facing error types
 
 ### CI enforcement
-`ENFORCE=1 node scripts/check-safe-error-response.mjs` fails the build on any raw `NextResponse` return inside a catch block that doesn't `logger.error` first. Escape hatch: `// safe-error-response-allow: <reason>`.
+`ENFORCE=1 node scripts/check-safe-error-response.mjs` fails the build on any raw `NextResponse` / `Response` return inside a catch block of a non-test source file under `src/` that doesn't `logger.error` first. Escape hatch: `// safe-error-response-allow: <reason>`.
 
 ## Input Validation
 
