@@ -11,7 +11,7 @@ import { roundRobinMatchPoints } from '@/lib/tournament/standings-rules';
 import { scoringByeRecords } from '@/lib/tournament/byes';
 import { buildTournamentHero, parseTournamentTab, tournamentPageTabs, TOURNAMENT_TAB_PARAM, type TournamentPageTab } from '@/lib/tournament/page-view';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
-import { kitForPhase } from '@/lib/format-engine/context';
+import { kitForPhase, kitTableColumns } from '@/lib/format-engine/context';
 import {
   resolveViewerWorld,
   getWorldByRouteThemeId,
@@ -202,7 +202,8 @@ export async function renderCompetitionDetail(
       />
     );
   } else if (competition.bracket_type === 'swiss') {
-    standingsContent = <SwissStandings standings={standings} />;
+    // A kit stage that defines its table shows its own columns (no Buchholz unless it names it).
+    standingsContent = <SwissStandings standings={standings} columns={kitTableColumns(seasonFormatType, kit, [id])} />;
   }
 
   const [t, locale] = await Promise.all([getT(tournamentsMessages), getLocale()]);

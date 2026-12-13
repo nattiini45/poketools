@@ -7,14 +7,33 @@ import Table, { type Column } from '@/components/ui/Table';
 import type { Standing } from '@/lib/tournament/types';
 import PlayerAvatar from '@/components/shared/PlayerAvatar';
 import GymTypedName from '@/components/shared/GymTypedName';
+import { kitTableValue, type KitTableColumn } from '@/lib/format-engine/context';
 
 interface SwissStandingsProps {
   standings: Standing[];
+  /**
+   * The columns a kit stage defines for its table (`kitTableColumns`). They replace the generic stat columns, and the
+   * rows keep the order the stage's rank chain gave them (no default sort by points).
+   */
+  columns?: readonly KitTableColumn[] | null;
 }
 
-export default function SwissStandings({ standings }: SwissStandingsProps) {
+const SPEC_LABEL = {
+  points: 'standings.points',
+  wins: 'standings.wins',
+  losses: 'standings.losses',
+  games_played: 'standings.games',
+  kill_differential: 'standings.killDiff',
+  buchholz: 'standings.buchholz',
+  faints_dealt: 'standings.faintsDealt',
+  faints_taken: 'standings.faintsTaken',
+} as const satisfies Record<KitTableColumn, string>;
+
+const SPEC_TONE: Partial<Record<KitTableColumn, string>> = { points: 'font-medium', wins: 'text-win', losses: 'text-loss' };
+
+export default function SwissStandings({ standings, columns: specColumns = null }: SwissStandingsProps) {
   const t = useT(bracketMessages);
-  const columns: Column<Standing>[] = [
+  const identity: Column<Standing>[] = [
     {
       key: 'rank',
       header: '#',
@@ -38,6 +57,8 @@ export default function SwissStandings({ standings }: SwissStandingsProps) {
         </Link>
       ),
     },
+  ];
+  const generic: Column<Standing>[] = [
     {
       key: 'wins',
       header: t('standings.wins'),
@@ -89,13 +110,25 @@ export default function SwissStandings({ standings }: SwissStandingsProps) {
       ),
     },
   ];
+  const spec: Column<Standing>[] = (specColumns ?? []).map((column) => ({
+    key: column,
+    header: t(SPEC_LABEL[column]),
+    align: 'center' as const,
+    sortable: true,
+    sortValue: (row) => kitTableValue(row, column),
+    render: (row: Standing) => (
+      <span className={SPEC_TONE[column] ?? 'text-fg-muted'}>
+        {kitTableValue(row, column)}
+      </span>
+    ),
+  }));
 
   return (
     <Table
-      columns={columns}
+      columns={[...identity, ...(specColumns ? spec : generic)]}
       data={standings}
       keyExtractor={(row) => row.player_id}
-      defaultSort={{ key: 'points', direction: 'desc' }}
+      defaultSort={specColumns ? null : { key: 'points', direction: 'desc' }}
     />
   );
 }

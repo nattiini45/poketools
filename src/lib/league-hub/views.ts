@@ -12,7 +12,7 @@ import type { Round, RoundStatus } from '@/types/round';
 import type { TournamentStatus } from '@/types/tournament';
 import { stageKind } from './tabs';
 import { splitGroupTables } from '@/lib/tournament/group-standings';
-import { kitForPhase } from '@/lib/format-engine/context';
+import { kitForPhase, kitTableColumns, type KitTableColumn } from '@/lib/format-engine/context';
 
 /**
  * Pure view builders for the league hub tabs. Every input is a row the page
@@ -356,8 +356,13 @@ export interface HubGroupTable {
 export interface HubTableStage {
   /** The phase, with its displayed status (`displayStageStatus`). */
   stage: HubStage;
-  /** Round robin scores 3/0 with kill difference; Swiss 1/½ with Buchholz. */
+  /** Round robin scores 3/0 with kill difference; Swiss 1/½ with Buchholz (a kit stage with `columns` shows its own). */
   scoring: 'round_robin' | 'swiss';
+  /**
+   * A kit stage that defines its table: its columns (`kitTableColumns`), shown instead of the generic ones and
+   * without the generic scoring note. Absent or null for every other phase.
+   */
+  columns?: KitTableColumn[] | null;
   /** The advancement rule the hub shows for this phase; null when it shows none (`showsAdvancement`). */
   advancementRule: AdvancementRule | null;
   tables: HubGroupTable[];
@@ -526,6 +531,7 @@ export function buildTableStage(input: TableStageInput): HubTableStage {
   const scoring = stage.bracket_type === 'swiss' ? 'swiss' : 'round_robin';
   const completed = matches.filter((match) => match.status === 'completed');
   const advancementRule = input.showAdvancement === false ? null : stage.advancement_rule;
+  const columns = kitTableColumns(context.formatType, context.kit, [stage.id]) ?? undefined;
 
   const avatars: Record<string, string | null> = {};
   const names: Record<string, string> = {};
@@ -622,6 +628,7 @@ export function buildTableStage(input: TableStageInput): HubTableStage {
     return {
       stage,
       scoring,
+      columns,
       advancementRule,
       tables: split.map(({ group, standings }) => {
         const members = new Set(group.playerIds);
@@ -643,6 +650,7 @@ export function buildTableStage(input: TableStageInput): HubTableStage {
     return {
       stage,
       scoring,
+      columns,
       advancementRule,
       tables: ordered.map((group) => {
         const members = membersByGroup.get(group.id) ?? [];
@@ -677,6 +685,7 @@ export function buildTableStage(input: TableStageInput): HubTableStage {
   return {
     stage,
     scoring,
+    columns,
     advancementRule,
     tables:
       memberIds.length === 0

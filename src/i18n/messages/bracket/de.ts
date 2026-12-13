@@ -31,6 +31,8 @@ export default defineDe<typeof en>()({
     evolutionPoints: 'EP',
     killDiff: 'Kill-Diff.',
     buchholz: 'Buchholz',
+    faintsDealt: 'KOs',
+    faintsTaken: 'KOs erlitten',
     tie: 'Gleichstand',
     tieTitle: 'Ungelöster Gleichstand – Entscheidungsspiel nötig',
   },

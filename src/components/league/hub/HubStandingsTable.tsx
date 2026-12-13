@@ -4,6 +4,7 @@ import { FOCUS_RING } from '@/components/world/panel';
 import SkewChip from '@/components/ui/SkewChip';
 import { HUB_TABLE_HEAD } from './hub-style';
 import type { Standing } from '@/lib/tournament/types';
+import { kitTableValue, type KitTableColumn } from '@/lib/format-engine/context';
 import type { LeagueHubCopy } from '@/lib/league-hub/copy';
 import { matchesPlayed, pointsPerMatch } from '@/lib/tournament/group-standings';
 
@@ -38,6 +39,12 @@ interface HubStandingsTableProps {
   gymTypes?: Readonly<Record<string, string | null>>;
   /** Accessible table caption. */
   caption: string;
+  /**
+   * The stat columns a kit stage defines for its table (`kitTableColumns`), in its order. They replace the generic
+   * stat columns (games, W, L, D, evolution points, KO difference, Buchholz, points); rank, trainer and the optional
+   * movement, matches and points-per-match columns stay.
+   */
+  specColumns?: readonly KitTableColumn[] | null;
 }
 
 /** The top four ranks sit on the tier plates. */
@@ -69,12 +76,29 @@ export default function HubStandingsTable({
   advanceCount = null,
   gymTypes,
   caption,
+  specColumns = null,
 }: HubStandingsTableProps) {
   if (rows.length === 0) {
     return <p className="text-sm text-arena-ink-secondary">{copy.noResults}</p>;
   }
   const cut = advanceCount !== null && advanceCount > 0 && advanceCount < rows.length ? advanceCount : null;
   const cell = 'px-2 py-2 text-right tabular-nums';
+  const specHeader: Record<KitTableColumn, string> = {
+    points: copy.table.points,
+    wins: copy.table.wins,
+    losses: copy.table.losses,
+    games_played: copy.table.games,
+    kill_differential: copy.table.killDiff,
+    buchholz: copy.table.buchholz,
+    faints_dealt: copy.table.faintsDealt,
+    faints_taken: copy.table.faintsTaken,
+  };
+  const specTone = (column: KitTableColumn): string =>
+    column === 'points'
+      ? 'font-heading text-subtitle text-fg'
+      : column === 'wins' || column === 'losses'
+        ? 'text-arena-ink'
+        : 'text-arena-ink-secondary';
 
   return (
     <div className="overflow-x-auto">
@@ -98,38 +122,48 @@ export default function HubStandingsTable({
                 {copy.table.matchesPlayed}
               </th>
             )}
-            {columns.games && (
-              <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-                {copy.table.games}
-              </th>
+            {specColumns ? (
+              specColumns.map((column) => (
+                <th key={column} scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                  {specHeader[column]}
+                </th>
+              ))
+            ) : (
+              <>
+                {columns.games && (
+                  <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                    {copy.table.games}
+                  </th>
+                )}
+                <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                  {copy.table.wins}
+                </th>
+                <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                  {copy.table.losses}
+                </th>
+                <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                  {copy.table.draws}
+                </th>
+                {columns.evolution && (
+                  <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                    {copy.table.evolutionPoints}
+                  </th>
+                )}
+                {columns.killDiff && (
+                  <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                    {copy.table.killDiff}
+                  </th>
+                )}
+                {columns.buchholz && (
+                  <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                    {copy.table.buchholz}
+                  </th>
+                )}
+                <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
+                  {copy.table.points}
+                </th>
+              </>
             )}
-            <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-              {copy.table.wins}
-            </th>
-            <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-              {copy.table.losses}
-            </th>
-            <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-              {copy.table.draws}
-            </th>
-            {columns.evolution && (
-              <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-                {copy.table.evolutionPoints}
-              </th>
-            )}
-            {columns.killDiff && (
-              <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-                {copy.table.killDiff}
-              </th>
-            )}
-            {columns.buchholz && (
-              <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-                {copy.table.buchholz}
-              </th>
-            )}
-            <th scope="col" className="w-12 whitespace-nowrap px-2 py-2 text-right">
-              {copy.table.points}
-            </th>
             {columns.pointsPerMatch && (
               <th scope="col" className="w-14 whitespace-nowrap px-2 py-2 text-right">
                 {copy.table.pointsPerMatch}
@@ -189,18 +223,31 @@ export default function HubStandingsTable({
                   </td>
                 )}
                 {columns.matches && <td className={`${cell} text-arena-ink-secondary`}>{matchesPlayed(row)}</td>}
-                {columns.games && <td className={`${cell} text-arena-ink-secondary`}>{row.games_played}</td>}
-                <td className={`${cell} text-arena-ink`}>{row.wins}</td>
-                <td className={`${cell} text-arena-ink`}>{row.losses}</td>
-                <td className={`${cell} text-arena-ink-secondary`}>{row.draws}</td>
-                {columns.evolution && (
-                  <td className={`${cell} text-arena-ink-secondary`}>{evo?.points ?? 0}</td>
+                {specColumns ? (
+                  specColumns.map((column) => {
+                    const value = kitTableValue(row, column);
+                    return (
+                      <td key={column} className={`${cell} ${specTone(column)}`}>
+                        {column === 'kill_differential' ? signed(value) : value}
+                      </td>
+                    );
+                  })
+                ) : (
+                  <>
+                    {columns.games && <td className={`${cell} text-arena-ink-secondary`}>{row.games_played}</td>}
+                    <td className={`${cell} text-arena-ink`}>{row.wins}</td>
+                    <td className={`${cell} text-arena-ink`}>{row.losses}</td>
+                    <td className={`${cell} text-arena-ink-secondary`}>{row.draws}</td>
+                    {columns.evolution && (
+                      <td className={`${cell} text-arena-ink-secondary`}>{evo?.points ?? 0}</td>
+                    )}
+                    {columns.killDiff && (
+                      <td className={`${cell} text-arena-ink-secondary`}>{signed(row.kill_differential)}</td>
+                    )}
+                    {columns.buchholz && <td className={`${cell} text-arena-ink-secondary`}>{row.buchholz}</td>}
+                    <td className={`${cell} font-heading text-subtitle text-fg`}>{row.points}</td>
+                  </>
                 )}
-                {columns.killDiff && (
-                  <td className={`${cell} text-arena-ink-secondary`}>{signed(row.kill_differential)}</td>
-                )}
-                {columns.buchholz && <td className={`${cell} text-arena-ink-secondary`}>{row.buchholz}</td>}
-                <td className={`${cell} font-heading text-subtitle text-fg`}>{row.points}</td>
                 {columns.pointsPerMatch && (
                   <td className={`${cell} font-heading text-subtitle text-fg`}>{copy.pointsPerMatchValue(pointsPerMatch(row))}</td>
                 )}

@@ -41,6 +41,8 @@ export default {
     evolutionPoints: 'EP',
     killDiff: 'Kill Diff',
     buchholz: 'Buchholz',
+    faintsDealt: 'KOs',
+    faintsTaken: 'KOs taken',
     tie: 'Tie',
     tieTitle: 'Unresolved tie — decision match required',
   },

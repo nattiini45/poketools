@@ -58,6 +58,8 @@ export default {
     games: 'Games',
     killDiff: 'KO diff',
     buchholz: 'Buchholz',
+    faintsDealt: 'KOs',
+    faintsTaken: 'KOs taken',
     movement: 'Move',
     advancementZone: 'Advancement zone',
     tie: 'Tie',

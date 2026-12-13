@@ -66,6 +66,10 @@ export interface LeagueHubCopy {
     killDiff: string;
     evolutionPoints: string;
     buchholz: string;
+    /** Opponent Pokémon that fainted (a kit stage's `faints_dealt` column). */
+    faintsDealt: string;
+    /** Own Pokémon that fainted (`faints_taken`). */
+    faintsTaken: string;
     movement: string;
     advancementZone: string;
     tie: string;

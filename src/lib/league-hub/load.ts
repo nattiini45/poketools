@@ -13,6 +13,8 @@ import type { LeagueGroupStandings, LeagueStage, LeagueStanding } from '@/lib/su
 import type { CombinedRanking } from '@/lib/tournament/group-standings';
 import type { PublicSeasonParticipant, PublicTournamentParticipant } from '@/lib/players/public-player';
 import { worldStandingsContext, type WorldRouteData } from '@/lib/worlds/route-data';
+import { kitTableColumns, type KitTableColumn } from '@/lib/format-engine/context';
+import { groupStageIds } from '@/lib/tournament/league-placings';
 import type { KillRankingRow, PokemonUsageRow } from '@/types/game';
 import type { PublicCompetitionMatch } from '@/lib/match/public-match';
 import type { FormatRules } from '@/types/format-rules';
@@ -104,6 +106,11 @@ export type LeagueHubPanelData =
       /** How `standings` is ranked: `points` (also when absent) unless a grouped league's match counts differ. */
       standingsRanking?: CombinedRanking;
       isEvolutionPointBuy: boolean;
+      /**
+       * A kit league whose table stages define their columns: those columns (`kitTableColumns`) replace the generic
+       * ones and the generic scoring note. Absent for every other league.
+       */
+      tableColumns?: KitTableColumn[];
     }
   | { tab: 'matches'; stages: HubStageMatches[] }
   | { tab: 'groups'; stages: HubTableStage[]; isEvolutionPointBuy: boolean }
@@ -209,6 +216,8 @@ export async function loadLeagueHubPanel(
     case 'standings': {
       const data = await ctx.routeData;
       if (!data) return null;
+      // The season table ranks the table stages only (`groupStageRanking`), so it shows their columns.
+      const tableColumns = kitTableColumns(league.format_type, data.kit, groupStageIds(stages));
       // A league without groups carries neither field (its payload is unchanged): no group tables, points.
       return {
         tab,
@@ -217,6 +226,7 @@ export async function loadLeagueHubPanel(
         groupStandings: data.groupStandings ?? [],
         standingsRanking: data.standingsRanking ?? 'points',
         isEvolutionPointBuy: epb,
+        ...(tableColumns ? { tableColumns } : {}),
       };
     }
 
