@@ -88,8 +88,8 @@ function isKitTableColumn(column: string): column is KitTableColumn {
 /**
  * The columns a standings table of a kit league shows: the columns of the stages the table ranks (`phaseIds`, in that
  * order, each once), or null when the table keeps its generic columns (a league that does not rank with the kit, or
- * stages that define none). Only the builtin metrics a row carries are columns; `seed`, `rating` and custom metrics
- * are not shown.
+ * stages that define none the table can show). Only the builtin metrics a row carries are columns; `seed`, `rating`
+ * and custom metrics are not shown, so stages that name only those keep the generic table.
  */
 export function kitTableColumns(
   formatType: string | null | undefined,
@@ -97,9 +97,8 @@ export function kitTableColumns(
   phaseIds: readonly string[],
 ): KitTableColumn[] | null {
   if (!ranksWithKit(formatType, kit)) return null;
-  const defined = phaseIds.flatMap((id) => kit.stages[id]?.columns ?? []);
-  if (defined.length === 0) return null;
-  return [...new Set(defined)].filter(isKitTableColumn);
+  const columns = [...new Set(phaseIds.flatMap((id) => kit.stages[id]?.columns ?? []))].filter(isKitTableColumn);
+  return columns.length > 0 ? columns : null;
 }
 
 /** A row's value in a table column; a row computed without KO tallies reads 0 for them. */

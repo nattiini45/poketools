@@ -42,6 +42,14 @@ describe('kitTableColumns', () => {
     expect(kitTableColumns('custom', { ...KIT, stages: { swiss: { ...KIT.stages.swiss, columns: undefined } } }, ['swiss'])).toBeNull();
   });
 
+  it('keeps the generic table when no column a stage names can be shown (seed, rating, a custom metric)', () => {
+    const onlyHidden: KitStandingsData = {
+      ...KIT,
+      stages: { pool: { key: 'pool', scoring: { win: 3, loss: 0, bye: 0 }, rank: [], columns: ['seed', 'rating', 'style_score'] } },
+    };
+    expect(kitTableColumns('custom', onlyHidden, ['pool'])).toBeNull();
+  });
+
   it('reads a column value from a row, 0 for a KO tally the row does not carry', () => {
     const row = { points: 36, wins: 1, losses: 0, faints_dealt: 6 } as unknown as Standing;
     expect(kitTableValue(row, 'points')).toBe(36);
