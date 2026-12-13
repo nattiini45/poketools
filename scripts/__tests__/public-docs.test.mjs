@@ -50,6 +50,8 @@ function section(text, heading) {
 // ── Route resolution ─────────────────────────────────────────────────────────────────────────────
 
 const isDynamic = (seg) => /^\[.*\]$/.test(seg);
+const isCatchAll = (seg) => /^\[\[?\.\.\.[^\]]+\]\]?$/.test(seg);
+const segmentMatches = (docSeg, routeSeg) => (isDynamic(docSeg) ? isDynamic(routeSeg) : docSeg === routeSeg);
 
 /** App Router route entries: URL segments (route groups dropped) of every page.tsx / route.ts. */
 export function appRoutes(files) {
@@ -69,24 +71,58 @@ export function appRoutes(files) {
 /**
  * Does a documented path match a route entry? A literal segment matches only the same literal
  * folder; a dynamic doc segment (`[id]`) matches only a dynamic folder, whatever its name. So
- * `/teams/library` never falls through to `/teams/[id]`.
+ * `/teams/library` never falls through to `/teams/[id]`. A catch-all folder (`[...nextauth]`)
+ * takes one or more trailing segments, an optional one (`[[...rest]]`) zero or more (issue #383:
+ * `/api/auth/session` is served by `api/auth/[...nextauth]`).
  */
 export function pathMatches(docPath, route) {
   const segs = docPath.split('/').filter(Boolean);
+  const last = route.segments.at(-1);
+  if (last !== undefined && isCatchAll(last)) {
+    const fixed = route.segments.slice(0, -1);
+    const min = last.startsWith('[[') ? 0 : 1;
+    return segs.length >= fixed.length + min && fixed.every((s, i) => segmentMatches(segs[i], s));
+  }
   if (segs.length !== route.segments.length) return false;
-  return segs.every((s, i) => (isDynamic(s) ? isDynamic(route.segments[i]) : s === route.segments[i]));
+  return segs.every((s, i) => segmentMatches(s, route.segments[i]));
 }
 
 const resolves = (docPath, routes, kinds) => routes.some((r) => kinds.includes(r.kind) && pathMatches(docPath, r));
 
-/** Literal `/api/...` paths in a text; shorthand (`…`, `...`), globs and query strings are skipped. */
+/**
+ * The routes one written path stands for (issue #383): `{a,b}` braces and `a|b` segment
+ * alternatives expand, a one-name brace (`{seasonId}`) or an angle placeholder (`<id>`) is a
+ * dynamic segment. Null when an alternative is a glob or shorthand, which names no single route.
+ */
+export function expandApiPath(path) {
+  const brace = path.match(/\{([^{}]*)\}/);
+  if (brace) {
+    const head = path.slice(0, brace.index);
+    const tail = path.slice(brace.index + brace[0].length);
+    const alts = brace[1].includes(',') ? brace[1].split(',') : [`[${brace[1]}]`];
+    const expanded = alts.map((alt) => expandApiPath(head + alt + tail));
+    return expanded.includes(null) ? null : [...new Set(expanded.flat())];
+  }
+  if (/\*|…|\.\.\./.test(path)) return null;
+  let paths = [''];
+  for (const seg of path.replace(/<([\w-]+)>/g, '[$1]').split('/').filter(Boolean)) {
+    const alts = seg.split('|').filter(Boolean);
+    paths = paths.flatMap((p) => alts.map((alt) => `${p}/${alt}`));
+  }
+  return paths;
+}
+
+/**
+ * Literal `/api/...` paths in a text, braces, alternatives and placeholders expanded
+ * (`expandApiPath`); shorthand (`…`, `...`), globs and query strings are skipped.
+ */
 export function apiPaths(text) {
   const found = new Set();
-  for (const m of text.matchAll(/(?<![\w/.])(\/api\/[A-Za-z0-9_\-/[\]]+)/g)) {
-    const after = text.slice(m.index + m[1].length, m.index + m[1].length + 3);
+  for (const m of text.matchAll(/(?<![\w/.])\/api(?:\/(?:[A-Za-z0-9_\-[\]|]|\{[^{}\s`]*\}|<[\w-]+>)+)+/g)) {
+    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 4).replace(/^\//, '');
     // A glob (`/api/cron/*`) or shorthand (`/api/x/…`, `/api/x/...`) names no single route.
     if (after.startsWith('*') || after.startsWith('…') || after.startsWith('...')) continue;
-    found.add(m[1].replace(/\/+$/, ''));
+    for (const p of expandApiPath(m[0]) ?? []) found.add(p);
   }
   return [...found];
 }
@@ -126,6 +162,28 @@ describe('route matcher', () => {
     const text = 'GET /api/a/[id] x; POST …/b; `/api/cron/*` and /api/c/… and POST /api/d/route.';
     expect(apiPaths(text).sort()).toEqual(['/api/a/[id]', '/api/d/route']);
   });
+
+  it('expands braces, alternatives and placeholders, and skips a glob inside a brace (issue #383)', () => {
+    const text = '`/api/x/{a,b/[id]}`, `/api/teams/[id]/share|fork`, `/api/m/<id>`, `/api/s/{seasonId}/t`, `/api/{p,q}/**`, `/api/r/{c,d/**}`';
+    expect(apiPaths(text).sort()).toEqual([
+      '/api/m/[id]',
+      '/api/s/[seasonId]/t',
+      '/api/teams/[id]/fork',
+      '/api/teams/[id]/share',
+      '/api/x/a',
+      '/api/x/b/[id]',
+    ]);
+  });
+
+  it('lets a catch-all folder take the trailing segments (issue #383)', () => {
+    const auth = appRoutes(['src/app/api/auth/[...nextauth]/route.ts', 'src/app/creator/wiki/[[...rest]]/page.tsx']);
+    expect(resolves('/api/auth/session', auth, ['route'])).toBe(true);
+    expect(resolves('/api/auth/callback/discord', auth, ['route'])).toBe(true);
+    expect(resolves('/api/auth', auth, ['route'])).toBe(false);
+    expect(resolves('/api/other/session', auth, ['route'])).toBe(false);
+    expect(resolves('/creator/wiki', auth, ['page'])).toBe(true);
+    expect(resolves('/creator/wiki/pokemon/x', auth, ['page'])).toBe(true);
+  });
 });
 
 // ── The spec ─────────────────────────────────────────────────────────────────────────────────────
@@ -160,6 +218,69 @@ describe('docs/poketools-spec.md section 5 (route map)', () => {
   it('documents no co-pilot route (struck: never built)', () => {
     expect(SPEC).not.toMatch(/\/api\/teams\/co-pilot/);
     expect(SPEC).not.toMatch(/AI_SLOT_COACH_DAILY_LIMIT|TEAM_LIBRARY_ENABLED/);
+  });
+});
+
+/**
+ * Paths a doc names as the namespace of a family of routes, not as one route (`/api/admin`
+ * routes, "the routes under `…/wiki/moderation`"). Each must still be the prefix of a route.
+ */
+export const API_NAMESPACES = [
+  { path: '/api/admin', reason: 'the admin API as a whole (docs/admin.md: "all other `/api/admin` routes")' },
+  { path: '/api/seasons/[id]/phases/[phaseId]/wiki/moderation', reason: 'docs/wiki.md: the moderation routes sit under it' },
+  { path: '/api/seasons/[id]/format/actions', reason: 'docs/season.md: live-format routes under `format/{…,actions,…}`' },
+  { path: '/api/seasons/[id]/format/relations', reason: 'docs/season.md: live-format routes under `format/{…,relations}`' },
+];
+
+/** Routes a doc names only to say they are gone. Each must still be cited by its doc and still not resolve. */
+export const REMOVED_API_MENTIONS = [
+  { doc: 'docs/teambuilder-reference.md', path: '/api/pkmn/format-defaults', reason: 'the doc says it was removed with the old ruleset builder' },
+  { doc: 'docs/insights.md', path: '/api/matches', reason: 'the doc says the head-to-head card used to call it and it does not exist' },
+];
+
+const prefixesRoute = (docPath, routes) => {
+  const segs = docPath.split('/').filter(Boolean);
+  return routes.some(
+    (r) => r.kind === 'route' && r.segments.length > segs.length && segs.every((s, i) => segmentMatches(s, r.segments[i])),
+  );
+};
+
+describe('live docs name only api routes that exist (issue #383)', () => {
+  it('every literal /api path in a live doc resolves to a route.ts', () => {
+    const namespaces = new Set(API_NAMESPACES.map((n) => n.path));
+    const dead = [];
+    for (const f of citingDocs()) {
+      for (const p of apiPaths(read(f))) {
+        if (resolves(p, ROUTES, ['route'])) continue;
+        if (namespaces.has(p) && prefixesRoute(p, ROUTES)) continue;
+        if (REMOVED_API_MENTIONS.some((e) => e.doc === f && e.path === p)) continue;
+        dead.push(`${f}: ${p}`);
+      }
+    }
+    expect(dead).toEqual([]);
+  });
+
+  it('scans every live doc, the instruction files included', () => {
+    expect(citingDocs()).toEqual(expect.arrayContaining(['docs/teambuilder-editor.md', 'src/app/AGENTS.md', 'README.md', 'openwiki/quickstart.md']));
+  });
+
+  it('keeps every tolerance live: a namespace prefixes a route and is none, a removed route is still cited and still gone', () => {
+    for (const { path, reason } of API_NAMESPACES) {
+      expect(reason.length).toBeGreaterThan(10);
+      expect(prefixesRoute(path, ROUTES)).toBe(true);
+      expect(resolves(path, ROUTES, ['route'])).toBe(false);
+    }
+    for (const { doc, path, reason } of REMOVED_API_MENTIONS) {
+      expect(reason.length).toBeGreaterThan(10);
+      expect(apiPaths(read(doc))).toContain(path);
+      expect(resolves(path, ROUTES, ['route'])).toBe(false);
+    }
+  });
+
+  it('a tolerance covers only its own doc and path (a planted dead route elsewhere fails)', () => {
+    const planted = apiPaths('see `/api/admin/zz-gone` and `/api/pkmn/format-defaults`');
+    expect(planted.filter((p) => !resolves(p, ROUTES, ['route']))).toEqual(['/api/admin/zz-gone', '/api/pkmn/format-defaults']);
+    expect(REMOVED_API_MENTIONS.some((e) => e.doc === 'docs/ai.md')).toBe(false);
   });
 });
 
@@ -684,6 +805,92 @@ export function uncoveredFiles(block, files) {
   return files.filter((f) => !matchers.some((re) => re.test(f)));
 }
 
+const isTreeName = (word) => /^[\w.\-[\]()*{},@+/]+$/.test(word) && (word.endsWith('/') || /\.[A-Za-z0-9]+$/.test(word));
+
+/**
+ * The paths a tree names, each resolved against the directory it sits under (issue #374): a line
+ * at column 0 is a repo path, a `├── ` / `└── ` entry nests four columns per level. An entry may
+ * name several files (`a.ts b.ts`, `a.ts / b.ts`); the names end at two spaces or at the first
+ * word that is not a name, and a line without a branch (a continued description) names nothing.
+ * `dir` is the directory the entry sits in ('' for a root).
+ */
+export function treeEntries(block) {
+  const entries = [];
+  const dirs = [];
+  block.split('\n').forEach((line, i) => {
+    const branch = line.match(/^((?:[│ ] {3})*)[├└]── (.*)$/);
+    let depth;
+    let text;
+    if (branch) {
+      depth = branch[1].length / 4 + 1;
+      text = branch[2];
+    } else if (/^[^\s│├└]/.test(line)) {
+      depth = 0;
+      text = line;
+    } else return;
+    dirs.length = depth;
+    const parent = depth === 0 ? '' : dirs[depth - 1];
+    const names = [];
+    for (const word of text.split(/\s{2,}/)[0].split(' ')) {
+      const name = word.replace(/[,;:]+$/, '');
+      if (name === '/') continue;
+      if (!isTreeName(name)) break;
+      names.push(name);
+    }
+    if (parent === undefined) return;
+    dirs[depth] = names.length === 1 && names[0].endsWith('/') ? parent + names[0] : undefined;
+    for (const name of names) entries.push({ line: i + 1, dir: parent, path: parent + name });
+  });
+  return entries;
+}
+
+/**
+ * The paths a tree path stands for: `{a,b}` braces expand, and so does the two-file shorthand
+ * `name(.server).ts` (both files). A `(group)` that is a whole segment is a route group and stays.
+ */
+export function expandTreePath(path) {
+  const brace = path.match(/\{([^{}]*)\}/);
+  if (brace) {
+    return brace[1].split(',').flatMap((alt) => expandTreePath(path.slice(0, brace.index) + alt + path.slice(brace.index + brace[0].length)));
+  }
+  const optional = path.match(/(?<=[^/])\(([^()/]+)\)/);
+  if (optional) {
+    const before = path.slice(0, optional.index);
+    const after = path.slice(optional.index + optional[0].length);
+    return [...expandTreePath(before + after), ...expandTreePath(before + optional[1] + after)];
+  }
+  return [path];
+}
+
+/** Tree paths only the gitignored companion overlay provides: a public checkout holds none of them. */
+export const TREE_OVERLAY_PREFIXES = [OVERLAY_PATH_PREFIX, 'supabase/migrations-private/', 'docs/format-pack-private/'];
+
+/** Every public file, and every directory above one (with its trailing slash). */
+function publicPathSet() {
+  const known = new Set();
+  for (const f of publicFiles()) {
+    known.add(f);
+    const parts = f.split('/');
+    for (let i = 1; i < parts.length; i++) known.add(`${parts.slice(0, i).join('/')}/`);
+  }
+  return known;
+}
+
+/** Does every path a tree path stands for exist in the public tree? A `*` pattern needs one match. */
+export function treePathExists(path, known) {
+  if (TREE_OVERLAY_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
+  return expandTreePath(path).every((p) => {
+    if (!p.includes('*')) return known.has(p);
+    const re = new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`);
+    return [...known].some((k) => re.test(k));
+  });
+}
+
+/** Docs whose tree is not a map of the repo. */
+export const TREE_EXEMPT_DOCS = [
+  { match: (f) => f === 'docs/module-documentation-template.md', reason: 'the template tree is placeholders (src/lib/[module-name]/)' },
+];
+
 // Top-level files of a module, in the extensions treeMatchers can cover (issue #363 — the .tsx?-only
 // enumeration used to hide a top-level .mjs file: src/lib/security/csp-policy.mjs was compared by
 // nobody). Other file kinds (.json data files) stay outside both sides of the comparison.
@@ -697,6 +904,12 @@ const topLevelFiles = (name) =>
 // nobody). Deliberate scope: a sub-package's own suite directory (src/lib/<module>/<sub>/__tests__/)
 // sits outside the module's own __tests__ tree and is not reached — whether one belongs in its
 // module doc is a documentation decision per module, not this enumerator's.
+// The source files directly in a sub-directory, in the extensions treeMatchers can cover.
+const filesDirectlyIn = (dir) =>
+  publicFiles(dir)
+    .filter((f) => f.startsWith(dir) && !f.slice(dir.length).includes('/') && /\.(tsx?|mjs)$/.test(f))
+    .map((f) => f.slice(dir.length));
+
 const testFilesIn = (dir) =>
   publicFiles(dir).filter((f) => f.startsWith(`${dir}/`) && /\.test\.(tsx?|mjs)$/.test(f));
 
@@ -732,6 +945,92 @@ describe('module docs: file structure trees', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('names only paths that exist (issue #374)', () => {
+    // The checks above start from the live files, so a tree entry for a file that was renamed or
+    // never existed passed: a path bare inside a fence is not backticked, so the dead-path scan
+    // missed it too. Globs, braces, the `name(.x).ts` shorthand and the overlay are accepted.
+    const known = publicPathSet();
+    const dead = [];
+    for (const { f, block } of docsWithTrees) {
+      if (TREE_EXEMPT_DOCS.some((e) => e.match(f))) continue;
+      for (const { path } of treeEntries(block)) if (!treePathExists(path, known)) dead.push(`${f}: ${path}`);
+    }
+    expect(dead).toEqual([]);
+  });
+
+  it('resolves tree entries against their directory and accepts the tree notations (issue #374)', () => {
+    const block = [
+      'src/lib/x/           # root',
+      '├── a.ts b.ts  # two files',
+      '├── c.ts / d.ts      # slash list',
+      '├── sub/             # a sub-directory',
+      '│   ├── e.ts',
+      '│   │                  continued description naming f.ts',
+      '│   └── deep/',
+      '│       └── g.ts',
+      '└── h.ts — prose after one space',
+      '',
+      'src/app/(public)/x/page.tsx   a root file',
+    ].join('\n');
+    expect(treeEntries(block).map((e) => e.path)).toEqual([
+      'src/lib/x/',
+      'src/lib/x/a.ts',
+      'src/lib/x/b.ts',
+      'src/lib/x/c.ts',
+      'src/lib/x/d.ts',
+      'src/lib/x/sub/',
+      'src/lib/x/sub/e.ts',
+      'src/lib/x/sub/deep/',
+      'src/lib/x/sub/deep/g.ts',
+      'src/lib/x/h.ts',
+      'src/app/(public)/x/page.tsx',
+    ]);
+    expect(expandTreePath('src/lib/pkmn/catalog-index(.server).ts')).toEqual(['src/lib/pkmn/catalog-index.ts', 'src/lib/pkmn/catalog-index.server.ts']);
+    expect(expandTreePath('src/i18n/{a,b}/')).toEqual(['src/i18n/a/', 'src/i18n/b/']);
+    expect(expandTreePath('src/app/(public)/wiki/')).toEqual(['src/app/(public)/wiki/']);
+    const known = new Set(['src/', 'src/lib/', 'src/lib/p/', 'src/lib/p/a.ts', 'src/lib/p/a.server.ts', 'src/lib/p/t/', 'src/lib/p/t/x.ts']);
+    expect(treePathExists('src/lib/p/a(.server).ts', known)).toBe(true);
+    expect(treePathExists('src/lib/p/b(.server).ts', known)).toBe(false);
+    expect(treePathExists('src/lib/p/t/*.ts', known)).toBe(true);
+    expect(treePathExists('src/lib/p/u/*.ts', known)).toBe(false);
+    expect(treePathExists('src/lib/p/{a.ts,t/}', known)).toBe(true);
+    expect(treePathExists('src/lib/p/{a.ts,gone.ts}', known)).toBe(false);
+    expect(treePathExists('src/format-packs/private/extensions/', known)).toBe(true);
+    expect(treePathExists('docs/format-pack-private/', known)).toBe(true);
+    expect(TREE_EXEMPT_DOCS.every((e) => e.reason.length > 10)).toBe(true);
+  });
+
+  it('a sub-directory a module doc lists by filename lists every file in it (issue #373)', () => {
+    // The top-level check stops at the module's own directory. Where the module's own tree opens
+    // one of its sub-directories and lists files under it (format-kit's engine/ and expr/,
+    // social's providers/), that listing claims the directory and must be complete. A
+    // sub-directory described in prose only (`schema/   zod schemas`) claims nothing, and
+    // __tests__ directories belong to the Testing check.
+    const missing = [];
+    for (const { f, block, modules } of moduleDocs) {
+      const listed = new Map();
+      for (const { dir, path } of treeEntries(block)) {
+        if (path.endsWith('/') || dir.split('/').includes('__tests__')) continue;
+        if (!modules.some((m) => dir.startsWith(`src/lib/${m}/`) && dir !== `src/lib/${m}/`)) continue;
+        listed.set(dir, [...(listed.get(dir) ?? []), ...expandTreePath(path.slice(dir.length))]);
+      }
+      for (const [dir, names] of listed) {
+        const matchers = names.map(globToRegExp);
+        for (const file of filesDirectlyIn(dir)) if (!matchers.some((re) => re.test(file))) missing.push(`${f}: ${dir}${file}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('checks the sub-directory listings the module docs make (issue #373)', () => {
+    const subDirs = moduleDocs.flatMap(({ block, modules }) =>
+      treeEntries(block)
+        .filter(({ dir, path }) => !path.endsWith('/') && modules.some((m) => dir.startsWith(`src/lib/${m}/`) && dir !== `src/lib/${m}/`))
+        .map(({ dir }) => dir),
+    );
+    expect(subDirs).toEqual(expect.arrayContaining(['src/lib/format-kit/engine/', 'src/lib/format-kit/expr/', 'src/lib/social/providers/']));
   });
 
   it('has a tree for every doc that names a populated module (issue #128)', () => {
@@ -829,8 +1128,10 @@ describe('module docs: test-file claims', () => {
   // `## Testing` section that names every one of those files — a reader looks there
   // for the suite; a doc that points at another module's tests (or none) hides it.
   describe('testing sections name the module\'s own suite', () => {
+    // Issue #371: a module a doc only summarizes still has its suite named there, so the two module
+    // tables agree. The file-structure half lets the summary skip files; the suite is not skipped.
     const moduleTestDirs = (docName) =>
-      (DOC_MODULES[docName] ?? [docName])
+      [...(DOC_MODULES[docName] ?? [docName]), ...(SUMMARIZED_MODULES[docName] ?? [])]
         .map((m) => `src/lib/${m}/__tests__`)
         .filter((dir) => testFilesIn(dir).length > 0);
 
@@ -858,6 +1159,12 @@ describe('module docs: test-file claims', () => {
       expect(missing).toEqual([]);
     });
 
+    it('reaches the suites of the modules a doc summarizes (issue #371)', () => {
+      const dirsOf = (name) => moduleDocs.find((d) => d.name === name)?.dirs ?? [];
+      expect(dirsOf('worlds')).toContain('src/lib/route-world/__tests__');
+      expect(dirsOf('format-kit')).toEqual(expect.arrayContaining(['src/lib/format-engine/__tests__', 'src/lib/format-studio/__tests__']));
+    });
+
     it('notices a planted omission', () => {
       // Build the doc a file short: the check must name exactly that file.
       const { f, dirs } = moduleDocs.find(({ name }) => name === 'validation');
@@ -868,6 +1175,59 @@ describe('module docs: test-file claims', () => {
       expect(misses).toEqual([dropped]);
       expect(f).toBe('docs/validation.md');
     });
+  });
+});
+
+// ── Visual harness ───────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Rows of docs/visual-harness.md's frozen-surface table: the surface, the backticked path that
+ * reaches it (null when the row says it in words) and its root selector, `full page`, or null for a
+ * surface outside the manifest (the social card PNG).
+ */
+export function frozenTableRows(doc) {
+  return section(doc, '## What it captures')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('|') && !/^\|\s*(Surface\s*\||-)/.test(l))
+    .map((l) => {
+      const cells = l.split('|').slice(1, -1).map((c) => c.trim());
+      const reach = cells[1]?.match(/`(\/[^`]*)`/)?.[1] ?? null;
+      const root = cells[2]?.match(/`([^`]+)`/)?.[1] ?? (/full page/i.test(cells[2] ?? '') ? 'full page' : null);
+      return { surface: cells[0], reach, root };
+    });
+}
+
+/** Does a frozen.json target fit a table row? Same root (or a full-page capture) and, when the row names one, the same path. */
+export function rowCoversTarget(row, target) {
+  const rootFits = row.root === 'full page' ? target.fullPage === true : (target.roots ?? []).includes(row.root);
+  if (!rootFits) return false;
+  if (row.reach === null) return true;
+  const pattern = row.reach.split('?')[0].replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/<[^>]*>/g, '[^/]+').replace(/…/g, '.*');
+  return new RegExp(`^${pattern}$`).test(target.url.split('?')[0]);
+}
+
+describe('docs/visual-harness.md frozen-surface table (issue #382)', () => {
+  const rows = frozenTableRows(read('docs/visual-harness.md')).filter((r) => r.root !== null);
+  const { targets } = JSON.parse(read('scripts/visual/frozen.json'));
+
+  it('reads the table and the manifest', () => {
+    expect(rows.length).toBeGreaterThan(4);
+    expect(targets.length).toBeGreaterThan(4);
+  });
+
+  it('every row names a surface the manifest still freezes', () => {
+    expect(rows.filter((r) => !targets.some((t) => rowCoversTarget(r, t))).map((r) => r.surface)).toEqual([]);
+  });
+
+  it('every frozen target has a row', () => {
+    expect(targets.filter((t) => !rows.some((r) => rowCoversTarget(r, t))).map((t) => t.id)).toEqual([]);
+  });
+
+  it('notices a row whose targets were removed (the old themed-world league pages)', () => {
+    const planted = { surface: 'Themed world league pages', reach: '/leagues/<seeded id>', root: '[data-world]' };
+    expect(targets.some((t) => rowCoversTarget(planted, t))).toBe(false);
+    expect(rowCoversTarget(planted, { url: '/leagues/{leagueSakura}?tier=lite', roots: ['[data-world]'] })).toBe(true);
   });
 });
 

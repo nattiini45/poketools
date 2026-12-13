@@ -51,14 +51,14 @@ src/app/(public)/wiki/
 ├── items/[name]/page.tsx                      # Item entry
 ├── abilities/[name]/page.tsx                  # Ability entry
 └── tera/[type]/page.tsx                       # Tera type entry
-src/app/creator/wiki/[...rest]/page.tsx        # Redirect → /wiki/*
-src/app/broadcast/wiki/                        # OBS overlay versions (see broadcast.md)
+src/app/creator/wiki/[[...rest]]/page.tsx      # Redirect → /wiki/*
+src/app/(broadcast)/broadcast/wiki/            # OBS overlay versions (see broadcast.md)
 ├── pokemon/[name]/page.tsx
 ├── moves/[name]/page.tsx
 ├── items/[name]/page.tsx
 ├── abilities/[name]/page.tsx
 └── tera/[type]/page.tsx
-supabase/migrations/20260409000000_wiki_notes.sql
+supabase/migrations/20260608100000_baseline_professional_schema.sql   # creates wiki_notes
 ```
 
 ## Core Data Sources

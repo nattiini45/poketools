@@ -16,7 +16,7 @@ Module rules for `src/app/` (366 source files). Load when a task touches routes,
 ## Public vs. authenticated surfaces
 
 - Public browse without login: tournaments, leagues, `/insights` (merged stats + rankings hub with `ScopeSelector` global | league | tournament; `/leaderboard` and per-entity `/stats` redirect into it), wiki, broadcast overlays, `/players` directory. `/players/[id]` renders anonymously (only the match sections need login) but is `noindex` and not in the sitemap; `/dashboard` is the registered-player command center. The same scope model is shared with wiki usage and teambuilder.
-- Public player directory APIs: `GET /api/players/public` and `GET /api/players/[id]/public-profile` — do not relax the admin `/api/players` routes.
+- Public player API: `GET /api/players/[id]/public-profile` (the `/players` directory page reads on the server through `publicReads`; there is no directory API) — do not relax the admin `/api/players` routes.
 
 ## i18n
 

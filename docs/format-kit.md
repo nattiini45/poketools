@@ -36,6 +36,7 @@ src/lib/format-kit/
 ├── expr/              the expression language
 │   ├── ast.ts limits.ts measure.ts lexer.ts parser.ts printer.ts normalize.ts
 │   ├── typecheck.ts eval.ts rand.ts
+│   ├── relations-read.ts  the relations an expression reads (keeps a hidden relation out of public results)
 │   ├── schema.ts      zod schema (server only)
 │   ├── validate-json.ts   the zod-free twin of the schema
 │   └── index.ts       client-safe barrel (everything except schema.ts)
@@ -51,6 +52,12 @@ src/lib/format-kit/
 │   ├── plan.ts        participant flow, groups, rounds, brackets
 │   ├── checks-stage.ts  groups, series, match-model gate, scoring, rank chain, metrics
 │   ├── checks-edge.ts   requests against the source, byes, overlaps, threshold expressions
+│   ├── checks-runtime.ts  the Phase 3 sections: attributes, domains, relations, resources, metrics, tunables, events and effects,
+│   │                      player actions, assisted checks, manual adjustments
+│   ├── checks-phase4.ts   the Phase 4 stage fields: bipartite and filtered pairings, team constraints, calendar, end_when,
+│   │                      foreach_group
+│   ├── checks-privacy.ts  a rule whose result everybody sees must not read a relation not everybody sees
+│   ├── runtime-names.ts   the names Phase 3 and 4 expressions may read, per environment (shared with the runtime)
 │   ├── fixes.ts       patch builders for every fix id
 │   ├── capabilities.ts  deriveCapabilities
 │   ├── render.ts      diagnostic and fix sentences
@@ -86,7 +93,7 @@ src/lib/format-studio/                       the read-only Studio (not part of t
 ├── document-guard.ts  assertDocument: the bounded pre-check of a posted document
 ├── api-body.ts        readBoundedJson, readBoundedJsonOrEmpty, assertEnvelopeDocument
 ├── api-schemas.ts     the strict zod envelopes of the format routes, validationFailedResponse
-├── identity.ts        extractIdentity, hasSummary, skeletonDocument
+├── (identity)         moved to src/lib/studio-core/identity.ts (shared with the Ruleset Studio): extractIdentity, hasSummary, skeletonDocument
 ├── library.ts         create, fork, save a draft, publish, change visibility, delete, detail (server only)
 ├── materialise.ts     planStages, mapSeriesOverrides: kit stages to phase rows (pure)
 ├── attach.ts          attachFormatToSeason, detachFormatFromSeason and the readiness and type-change guards (server only)
@@ -768,5 +775,9 @@ Legality is expressed with `when` on `round`, never with the unlock flag of a do
 ## Testing
 
 - **Test Files — `src/lib/format-kit/`**: `src/lib/format-kit/__tests__/` (26 test files): `bipartite-rounds.test.ts`, `capabilities.test.ts`, `checks-privacy.test.ts`, `client-boundary.test.ts`, `compile.test.ts`, `describe-definition.test.ts`, `describe.test.ts`, `diagnostics.test.ts`, `fixes.test.ts`, `gift-exchange.test.ts`, `graph.test.ts`, `limits.test.ts`, `ltext.test.ts`, `memo.test.ts`, `plan.test.ts`, `preset-parity.test.ts`, `presets.test.ts`, `registry.test.ts`, `render.test.ts`, `ruleset-presets.test.ts`, `schedule.test.ts`, `schema.test.ts`, `source-safety.test.ts`, `validate-parity.test.ts`, `validate-spec.test.ts`, `wichtelcup-preset.server.test.ts`.
+
+- **Test Files — `src/lib/format-engine/`**: `src/lib/format-engine/__tests__/` (20 test files): `advance-extras.test.ts`, `advance.test.ts`, `advancement.test.ts`, `auto-advance.test.ts`, `challenge-server.test.ts`, `challenge.test.ts`, `groups.test.ts`, `kit-candidate.test.ts`, `load.test.ts`, `pairing-extras.test.ts`, `pairing-filter.test.ts`, `pairing-server.test.ts`, `pairing.test.ts`, `parity.test.ts`, `route-guards-batch.test.ts`, `route-guards-first-round.test.ts`, `route-guards-open-round.test.ts`, `shadow.test.ts`, `standings-extras.test.ts`, `standings.test.ts`. The sub-package suites (`runtime/__tests__/` and the others) are described under Engine and runtime tests above.
+
+- **Test Files — `src/lib/format-studio/`**: `src/lib/format-studio/__tests__/` (35 test files, `editor/` included): `access.test.ts`, `api-body.test.ts`, `api-schemas.test.ts`, `attach-candidates.test.ts`, `attach-keeps-engine.test.ts`, `attach.test.ts`, `create-league.local.test.ts`, `create-league.test.ts`, `describe-legacy.test.ts`, `document-guard.test.ts`, `document.test.ts`, `editor-boundary.test.ts`, `editor/api.test.ts`, `editor/attach-preview.test.ts`, `editor/catalog.test.ts`, `editor/document.test.ts`, `editor/import-file.test.ts`, `editor/ops.test.ts`, `editor/preview.test.ts`, `editor/readiness.test.ts`, `editor/starts.test.ts`, `editor/state.test.ts`, `editor/targets.test.ts`, `errors.test.ts`, `gate.test.ts`, `golden.test.ts`, `legacy-input.test.ts`, `library.test.ts`, `loader.test.ts`, `materialise.test.ts`, `phase-guards.test.ts`, `readiness-loader.test.ts`, `ruleset-choices.test.ts`, `slug.test.ts`, `view.test.ts`.
 
 - **Running Tests**: `npx vitest run src/lib/<module>/__tests__` (the suite guards this doc).
