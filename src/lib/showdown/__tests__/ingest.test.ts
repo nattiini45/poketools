@@ -559,7 +559,7 @@ describe('ingestShowdownDelivery: the two formats of a league', () => {
     expect(mocks.findOpenMatchesForShowdownBattle).toHaveBeenCalledWith({
       playerAId: 'player-red',
       playerBId: 'player-blue',
-      scope: { seasonId: 'season-1' },
+      scope: { seasonId: 'season-1', rulesetVersionId: 'ver-2' },
     });
     expect(mocks.recordAdminPhaseReplay).toHaveBeenCalledWith(
       { kind: 'phase', phase_id: 'phase-1', season_id: 'season-1' },

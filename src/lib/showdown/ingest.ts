@@ -330,7 +330,10 @@ async function evaluateReceivedBattle(
   const candidates = await findOpenMatchesForShowdownBattle({
     playerAId: p1Player.id,
     playerBId: p2Player.id,
-    scope: format.kind === 'season' ? { seasonId: format.seasonId } : { rulesetVersionId: format.versionId },
+    scope:
+      format.kind === 'season'
+        ? { seasonId: format.seasonId, rulesetVersionId: format.versionId }
+        : { rulesetVersionId: format.versionId },
   });
 
   if (candidates.length === 0) {
