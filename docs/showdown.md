@@ -9,7 +9,7 @@ The Showdown module owns PokéTools' integration with a self-hosted Pokémon Sho
 - RSA-SHA256 login assertion signing (`POST /api/showdown/assertion`) so logged-in PokéTools players sign into Showdown automatically with their linked `ps_username` (with active `ps_username` collision refusal).
 - Constant-time service authentication (`Authorization: Bearer SHOWDOWN_SYNC_SECRET` and HMAC-SHA256 `X-PLC-Timestamp` + `X-PLC-Signature` with `SHOWDOWN_WEBHOOK_SECRET`).
 - Live staff export (`GET /api/showdown/staff`) synced by the server's `plc-bridge` plugin.
-- Live pinned ruleset format export (`GET /api/showdown/formats`) consumed by the Showdown server's format sync script (`sync-plc-formats.mjs` in `poketools-showdown-server`).
+- Live format export (`GET /api/showdown/formats`) consumed by the Showdown server's format sync script (`sync-plc-formats.mjs` in `poketools-showdown-server`): per live league a season format `[PLC] <league>` and a pool format `[PLC] <league> Pool`, per live standalone tournament `[PLC] <ruleset> vN`.
 - Battle-result webhook ingestion (`POST /api/showdown/battle-result`) backed by `showdown_battles`, the `showdown.battle` state machine, draft/EPB roster checks, and the `/admin/showdown` admin inbox (`retry` and `assign`).
 - Replay viewing: a recorded game links to the replay viewer on the Showdown host (`<NEXT_PUBLIC_SHOWDOWN_URL>/replay/<battleId>`), which reads the public log from `GET /api/showdown/battles/[battleId]/log` ([spec](./showdown/README.md#replay-viewer)).
 
@@ -21,7 +21,7 @@ src/lib/showdown/
 ├── auth.ts             # Constant-time Bearer token & HMAC-SHA256 webhook signature verification
 ├── battle-state.ts     # Client-safe showdown.battle state machine (received -> recorded/unmatched/ambiguous/roster_violation/failed)
 ├── config.ts           # Server env readers for assertion, sync secret, and webhook secret
-├── formats.ts          # Pinned live ruleset versions -> PS plc-formats.json payload (no league/player data)
+├── formats.ts          # Live leagues + pinned rulesets -> PS plc-formats.json payload (league names only, no ids or player data)
 ├── ingest.ts           # Battle webhook ingest, open-match auto-matching, draft/EPB roster check, admin assign
 ├── public-url.ts       # Client-safe URL normalization and ENABLE_SHOWDOWN gate
 ├── staff.ts            # PokéTools role -> PS globalAuth rank mapper (~ / @ / %, skipping collisions)
@@ -54,17 +54,17 @@ src/app/
 - `signShowdownAssertion(...)` / `parseChallstr(...)` / `toShowdownId(...)` (`assertion.ts`) — signs PS `validateToken`-compatible RSA-SHA256 assertions (`;name,1,userid,ts,addr;sig`).
 - `verifyBearerSecret(...)` / `verifyShowdownWebhookSignature(...)` (`auth.ts`) — timing-safe Bearer and `±10m` HMAC-SHA256 verification.
 - `buildShowdownStaffList(...)` (`staff.ts`) — maps superadmin (`~`), site admin (`@`), and resource admin (`%`), excluding inactive/invalid/colliding usernames.
-- `buildShowdownFormatsExport(...)` (`formats.ts`) — converts pinned live `ruleset_definition_versions` to PS format entries via `toShowdownFormatEntry` (`src/lib/pkmn/showdown-challenge.ts`).
+- `buildShowdownFormatsExport(...)` / `loadShowdownFormatsExport()` (`formats.ts`) — builds the PS format entries from `listLiveShowdownFormatSources()` via `toShowdownFormatEntry` (`src/lib/pkmn/showdown-challenge.ts`). Each entry carries `plcKind`: `season` (`[PLC] <league>`, the league's pinned ruleset), `pool` (`[PLC] <league> Pool`, the same ruleset narrowed to the league's pool: every stage species of an Evolution Point Buy list or the draft pool entries; a league without a pool keeps the ruleset as is) or `ruleset` (`[PLC] <ruleset> vN` for a standalone tournament). A league's formats use the pin of its current live stage (an active stage before an upcoming one, then the lowest stage order); the season pin applies only when no live stage pins a ruleset. A format id that two sources produce is left out of the export and answered `format_ambiguous` on ingest.
 - `showdownReplayViewerUrl(battleId)` / `replayLinkHref(replayUrl)` (`replay-link.ts`) — the viewer URL a recorded game stores, and the `href` every replay link renders (`showdown://<battleId>` becomes the viewer URL, or no link without a Showdown host; only http(s) links pass).
 - `loadPublicShowdownReplay(battleId)` / `publicReplayLog(rawLog)` (`replay-log.ts`) — a `recorded` battle whose game still exists, in the replay JSON shape, with chat, join, leave and rename lines removed; anything else is null.
 - `showdownBattleMachine` (`battle-state.ts`) — explicit state machine registered in `src/lib/state-machine/registry.ts` (see [State Machines](./state-machines.md)).
-- `ingestShowdownBattle(...)` / `evaluateShowdownBattle(...)` / `assignShowdownBattleToMatch(...)` (`ingest.ts`) — idempotent ingest on `battle_id`, auto-match on a single open tournament or native phase match pinning the format, draft/EPB roster validation, and game recording through `recordGameResult` / `recordAdminPhaseReplay` (landing in `submitted` with the 24 h auto-confirm window; no upload to `replay.pokemonshowdown.com`).
+- `ingestShowdownDelivery(...)` / `ingestShowdownBattle(...)` / `evaluateShowdownBattle(...)` / `assignShowdownBattleToMatch(...)` (`ingest.ts`) — pool-format battles are dropped before anything is stored (`ignored: 'pool_format'`); otherwise idempotent ingest on `battle_id`, auto-match on a single open match of the format's league (season format) or of a tournament or native phase pinning the format (ruleset format), draft/EPB roster validation, and game recording through `recordGameResult` / `recordAdminPhaseReplay` (landing in `submitted` with the 24 h auto-confirm window; no upload to `replay.pokemonshowdown.com`).
 
 ## Data Flows
 
 1. **SSO login:** Player opens `/showdown` → iframe loads self-hosted PS client → PS server emits `|challstr|` → client sends credentialed `POST /api/showdown/assertion` → PokéTools verifies live `requirePlayer()`, strict `Origin === SHOWDOWN_CLIENT_ORIGIN`, rate limit (30 / 10 min), and no `ps_username` collision → returns signed assertion → PS verifies with public key.
 2. **Staff & format sync:** PS server `plc-bridge` polls `GET /api/showdown/staff` every 10 min (`SHOWDOWN_SYNC_SECRET`) and reconciles `Users.globalAuth`. systemd timer runs `sync-plc-formats.mjs` against `GET /api/showdown/formats`, validates every entry with PS `TeamValidator`, and swaps `config/plc-formats.json`.
-3. **Battle-result webhook:** PS `plc-bridge` hooks `onBattleEnd` for `[PLC]` (`plc*`) battles between two logged-in users, writes to an on-disk retry outbox (`logs/plc-outbox/`), and POSTs signed JSON to `/api/showdown/battle-result` → `ingestShowdownBattle` inserts `showdown_battles` (`received`), parses log via `bindReplay`, matches pinned ruleset + players + single open match, checks draft/EPB rosters, and writes the game via the standard pipeline. Unresolved battles appear in `/admin/showdown` for admin `retry` or `assign`.
+3. **Battle-result webhook:** PS `plc-bridge` hooks `onBattleEnd` for `[PLC]` (`plc*`) battles between two logged-in users, skipping pool formats (`plcKind: 'pool'`), writes to an on-disk retry outbox (`logs/plc-outbox/`), and POSTs signed JSON to `/api/showdown/battle-result` → `ingestShowdownBattle` inserts `showdown_battles` (`received`), parses log via `bindReplay`, matches pinned ruleset + players + single open match, checks draft/EPB rosters, and writes the game via the standard pipeline. Unresolved battles appear in `/admin/showdown` for admin `retry` or `assign`.
 
 ## Dependencies
 
@@ -95,8 +95,9 @@ src/app/
 - `src/app/api/showdown/battles/[battleId]/log/__tests__/route.test.ts` — CORS, cache headers, 400/404/429/503, safe 500.
 - `src/app/api/showdown/assertion/__tests__/route.test.ts` — CORS, live auth, suspension, collision, rate limit.
 - `src/app/api/showdown/staff/__tests__/route.test.ts` — Bearer auth + `expectNoPrivatePlayerData`.
-- `src/app/api/showdown/formats/__tests__/route.test.ts` — Bearer auth + zero league/UUID leakage.
-- `src/app/api/showdown/battle-result/__tests__/route.test.ts` — HMAC, timestamp skew, 1 MiB cap, schema validation.
+- `src/lib/showdown/__tests__/formats.test.ts` — season/pool naming, pool envelopes, live-stage pin rule, id collisions.
+- `src/app/api/showdown/formats/__tests__/route.test.ts` — Bearer auth + zero UUID leakage.
+- `src/app/api/showdown/battle-result/__tests__/route.test.ts` — HMAC, timestamp skew, 1 MiB cap, schema validation, pool formats ignored.
 - `src/app/api/admin/showdown/battles/__tests__/routes.test.ts` — admin inbox, retry, assign, resource-admin scope, state-machine guards.
 - `src/app/(player)/showdown/__tests__/page.test.tsx` — iframe rendering and missing-username prompt.
 
