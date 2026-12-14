@@ -15,14 +15,13 @@ import { checkPublicRateLimit, rateLimitedResponse } from '@/lib/utils/rate-limi
  * Discord posts without a PokéTools session, and the viewer runs on another origin. Only battles recorded
  * as a still existing game are served (`loadPublicShowdownReplay`), without chat, joins or renames.
  *
- * CORS allows the Showdown host only (`NEXT_PUBLIC_SHOWDOWN_URL`), no credentials. A served log never
- * changes, so the CDN keeps it for an hour; a miss is cached for a minute.
+ * CORS allows the Showdown host only (`NEXT_PUBLIC_SHOWDOWN_URL`), no credentials. Every answer is cached for
+ * one minute only, so the log of a game deleted later leaves the CDN within that minute.
  */
 
 const LOG_RATE_BUCKET = 'showdown-replay-log';
 const LOG_RATE_LIMIT = { limit: 60, windowSeconds: 60 } as const;
-const FOUND_CACHE_CONTROL = 'public, max-age=300, s-maxage=3600';
-const MISSING_CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
+const CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
 
 function corsHeaders(showdownOrigin: string | null): Record<string, string> {
   return showdownOrigin ? { 'Access-Control-Allow-Origin': showdownOrigin } : {};
@@ -55,7 +54,7 @@ export async function GET(
       });
       return NextResponse.json(
         { success: false, error: 'Invalid Showdown battle id.', code: 'showdown_battle_id_invalid' },
-        { status: 400, headers: { ...cors, 'Cache-Control': MISSING_CACHE_CONTROL } },
+        { status: 400, headers: { ...cors, 'Cache-Control': CACHE_CONTROL } },
       );
     }
 
@@ -74,11 +73,11 @@ export async function GET(
           error: 'No replay of this Showdown battle is available.',
           code: 'showdown_replay_not_found',
         },
-        { status: 404, headers: { ...cors, 'Cache-Control': MISSING_CACHE_CONTROL } },
+        { status: 404, headers: { ...cors, 'Cache-Control': CACHE_CONTROL } },
       );
     }
 
-    return NextResponse.json(replay, { status: 200, headers: { ...cors, 'Cache-Control': FOUND_CACHE_CONTROL } });
+    return NextResponse.json(replay, { status: 200, headers: { ...cors, 'Cache-Control': CACHE_CONTROL } });
   } catch (err) {
     const res = safeErrorResponse(err, 'Failed to load the Showdown battle log', 500, 'showdown_replay_log_failed', request);
     for (const [name, value] of Object.entries(cors)) res.headers.set(name, value);

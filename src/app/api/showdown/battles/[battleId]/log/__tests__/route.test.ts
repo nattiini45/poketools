@@ -58,8 +58,7 @@ describe('GET /api/showdown/battles/[battleId]/log', () => {
     expect(mocks.loadPublicShowdownReplay).toHaveBeenCalledWith(BATTLE_ID);
     expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
     expect(res.headers.get('access-control-allow-credentials')).toBeNull();
-    expect(res.headers.get('cache-control')).toMatch(/^public, /);
-    expect(res.headers.get('cache-control')).toContain('s-maxage=');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=60');
   });
 
   it('answers 404 with a short shared cache for a battle that is not a recorded game', async () => {
