@@ -135,5 +135,11 @@ describe('GET /api/showdown/formats', () => {
     for (const id of ['aaaaaaaa-aaaa', 'bbbbbbbb-bbbb', 'cccccccc-cccc', 'dddddddd-dddd']) {
       expect(raw).not.toContain(id);
     }
+    expect(raw).not.toContain('tournament');
+    expect(raw).not.toContain('seasonId');
+    const shared = new Set(Object.keys(std!));
+    for (const format of body.formats) {
+      expect(Object.keys(format).every((key) => shared.has(key))).toBe(true);
+    }
   });
 });
