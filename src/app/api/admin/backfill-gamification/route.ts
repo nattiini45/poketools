@@ -6,6 +6,7 @@ import { getTournamentById } from '@/lib/supabase/queries/tournaments';
 import { getBattleStatsByMatch } from '@/lib/supabase/queries/games';
 import { upsertPlayerStreaks, type PlayerStreaksUpsertInput } from '@/lib/supabase/queries/streaks';
 import { updateRatings } from '@/lib/rating/updateRatings';
+import { LegacyRatingReplayRefusedError, resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { aggregateMatchKOs } from '@/lib/match/match-kos';
 import { recomputeStreaks, updateStreaks } from '@/lib/gamification/streaks';
 import { updateSignatures } from '@/lib/gamification/signatures';
@@ -85,6 +86,9 @@ function failureLine(subject: string, step: BackfillStep | 'streak recompute', e
 export async function POST() {
   try {
     await requireAdmin();
+    // The backfill replays the standalone `matches` stream only (ratings, and streak rows it zeroes first): in phase mode
+    // it would drop every league-phase match from the players' records, so it refuses there.
+    if (await resolveRatingStorageMode() === 'phase') throw new LegacyRatingReplayRefusedError('phase');
 
     const matches = await listCompletedMatchesInReplayOrder();
     if (matches.length === 0) {

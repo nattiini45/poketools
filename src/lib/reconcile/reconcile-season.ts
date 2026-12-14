@@ -56,6 +56,8 @@ import {
 } from '@/lib/supabase/queries/seasons';
 import { getSeasonTrackers } from '@/lib/supabase/queries/evolutions';
 import { listSeasonCompletedMatchPlayerIds } from '@/lib/supabase/queries/ratings';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
+import { expirePhaseReads } from '@/lib/revalidation';
 import type { SeasonFormatType } from '@/types/season';
 import type { PlayerRating } from '@/types/rating';
 
@@ -501,10 +503,24 @@ function legacySeasonReconcileStorage(): SeasonReconcileStorage {
   };
 }
 
+/**
+ * The reconciler for the current storage mode. In phase mode a league's matches are `phase_matches`, and the legacy
+ * storage would replay each player's standalone matches alone: its dry run reports every league player as a rating
+ * mismatch and its repair overwrites their counters, rating and peak with that partial replay. Phase mode therefore
+ * reconciles through the mixed storage (both streams).
+ */
+async function reconcilerForMode(): Promise<ReturnType<typeof createSeasonReconciler>> {
+  if (await resolveRatingStorageMode() === 'phase') {
+    const { createMixedSeasonReconciler } = await import('@/lib/league-phase/reconciliation');
+    return createMixedSeasonReconciler(async (owner) => expirePhaseReads(owner.phase_id, owner.season_id));
+  }
+  return createSeasonReconciler(legacySeasonReconcileStorage());
+}
+
 export async function reconcileSeasonDerivedData(seasonId: string, opts: ReconcileOptions = {}): Promise<ReconcileReport> {
-  return createSeasonReconciler(legacySeasonReconcileStorage()).reconcileSeasonDerivedData(seasonId, opts);
+  return (await reconcilerForMode()).reconcileSeasonDerivedData(seasonId, opts);
 }
 
 export async function reconcileAllSeasons(opts: ReconcileOptions = {}): Promise<ReconcileReport[]> {
-  return createSeasonReconciler(legacySeasonReconcileStorage()).reconcileAllSeasons(opts);
+  return (await reconcilerForMode()).reconcileAllSeasons(opts);
 }

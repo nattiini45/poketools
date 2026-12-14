@@ -169,7 +169,7 @@ vi.mock('@/lib/gamification/streaks', () => ({
 }));
 
 vi.mock('@/lib/supabase/queries/phase-storage', () => ({
-  readPhaseStorageMode: vi.fn(),
+  readPhaseStorageMode: vi.fn(async () => 'legacy'),
 }));
 
 vi.mock('@/lib/league-phase/rating-streak-streams', () => ({
@@ -2468,6 +2468,7 @@ describe('standalone corrections in phase mode', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.mocked(readPhaseStorageMode).mockResolvedValue('legacy');
   });
 
   it.each([
@@ -2542,11 +2543,13 @@ describe('standalone corrections in phase mode', () => {
     expect(transitionMatchStatus).not.toHaveBeenCalled();
   });
 
-  it('keeps the default legacy correction free of new schema reads and preserves call arities', async () => {
+  it('keeps the default legacy correction on the legacy storage, whatever the route switch, and preserves call arities', async () => {
     vi.stubEnv('READ_PHASE_STORAGE_STATE', 'false');
+    vi.mocked(readPhaseStorageMode).mockResolvedValue('legacy');
     mockResetReads(match);
     await reset();
-    expect(readPhaseStorageMode).not.toHaveBeenCalled();
+    // The storage mode is the stored one (docs/rating.md, "Storage mode"): one read of phase_storage_state.
+    expect(readPhaseStorageMode).toHaveBeenCalledTimes(1);
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
     expect(planRatingRebuild).toHaveBeenCalledExactlyOnceWith(players, { excludeMatchIds: ['match-1'] });
     expect(rebuildRatingsForPlayers).toHaveBeenCalledExactlyOnceWith(players);

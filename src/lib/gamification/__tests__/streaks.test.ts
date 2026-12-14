@@ -3,6 +3,9 @@ import type { PlayerStreaks } from '@/types/streak';
 
 // ── Mocks ──────────────────────────────────────────────────────────
 
+// The stored storage mode (docs/rating.md, "Storage mode"): these cases run the legacy rating and streak paths.
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
+
 vi.mock('@/lib/supabase/queries/ratings', () => ({
   getCompletedMatchesForRatingReplay: vi.fn(),
   loadRatingScope: vi.fn(),

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // dependency is mocked so these tests pin the ORCHESTRATION (which scopes are
 // cleared vs rebuilt, in what order, with which players) without a database.
 
+// The stored storage mode (docs/rating.md, "Storage mode"): these cases run the legacy rating and streak paths.
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
+
 vi.mock('@/lib/supabase/queries/aggregates', () => ({
   clearAggregatesForScope: vi.fn(),
 }));

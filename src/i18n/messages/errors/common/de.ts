@@ -6,6 +6,10 @@ export default defineDe<typeof en>()({
   unknown_error: 'Da ist etwas schiefgelaufen. Bitte versuche es noch einmal.',
   upstream_timeout: 'Der Server hat zu lange für eine Antwort gebraucht. Versuche es gleich noch einmal.',
   phase_storage_unavailable: 'Ligaphasen sind während der Wartung vorübergehend nicht verfügbar.',
+  phase_schema_missing:
+    'Wertungen können erst aktualisiert werden, wenn die Datenbank-Migrationen angewendet sind (die Tabelle phase_storage_state fehlt). Es wurde nichts geschrieben.',
+  rating_storage_mode_unreadable:
+    'Wertungen können gerade nicht aktualisiert werden, weil der Speichermodus nicht gelesen werden konnte. Es wurde nichts geschrieben.',
   validation_failed: 'Ungültige Eingabe: {issues}',
   rate_limited: 'Zu viele Anfragen. Versuche es in {seconds} Sek. noch einmal.',
   rate_limit_unavailable: 'Diese Aktion ist gerade nicht verfügbar. Versuche es in einer Minute noch einmal.',

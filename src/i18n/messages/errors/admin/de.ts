@@ -27,6 +27,9 @@ export default defineDe<typeof en>()({
   rating_rebuild_plan_too_large:
     'Der Neuaufbau dieser Ratings würde mehr als {limit} Spieler einbeziehen, um Lücken in der Rating-Historie zu schließen, daher wurde nichts neu aufgebaut. Ein Entwickler muss die Rating-Historie prüfen, bevor neu aufgebaut wird.',
 
+  legacy_rating_replay_refused:
+    'Dieser Rating-Neuaufbau liest nur Spiele aus eigenständigen Turnieren und läuft deshalb nicht, solange Ligaphasen getrennt gespeichert sind (Speichermodus „{mode}“). Es wurde nichts geschrieben.',
+
   derived_data_rebuild_failed:
     'Das Löschen hat geklappt, aber der anschließende Neuaufbau der abgeleiteten Daten (Statistiken, Ratings, Serien) ist fehlgeschlagen. Der Fehler wurde protokolliert; ein Site-Admin kann die Daten mit „Reparieren“ im Datenabgleich (Admin-Datenwerkzeuge) wieder in Ordnung bringen.',
   delete_rebuild_aggregates_failed:

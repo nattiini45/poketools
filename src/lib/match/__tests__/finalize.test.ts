@@ -79,7 +79,7 @@ vi.mock('@/lib/rating/updateRatings', () => ({
   updateRatingsWithStorage: vi.fn(),
 }));
 
-vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn() }));
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
 vi.mock('@/lib/league-phase/rating-streak-streams', () => ({
   createMixedRatingStorage: vi.fn(() => ({ family: 'mixed-ratings' })),
   mixedStreakStorage: { family: 'mixed-streaks' },
@@ -226,8 +226,22 @@ describe('finalizeMatchCompletion', () => {
     expect(emitDiscordEvent).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'match_confirmed' }));
     expect(markMatchFinalized).toHaveBeenCalledWith('match-1', undefined, { confirmedAt: null });
     expect(logAuditEvent).not.toHaveBeenCalled();
-    expect(readPhaseStorageMode).not.toHaveBeenCalled();
+    // The storage mode is the stored one (docs/rating.md, "Storage mode"), here legacy.
+    expect(readPhaseStorageMode).toHaveBeenCalled();
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" }, 'phase_schema_missing'],
+    [{ code: 'PGRST301', message: 'JWT expired' }, 'rating_storage_mode_unreadable'],
+  ] as const)('refuses before any step when the storage-mode read fails (%j), so nothing is half-applied', async (error, code) => {
+    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(error);
+    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' }))
+      .rejects.toMatchObject({ code, statusCode: 503, cause: error });
+    expect(updateRatings).not.toHaveBeenCalled();
+    expect(recomputeStreaks).not.toHaveBeenCalled();
+    expect(createMixedRatingStorage).not.toHaveBeenCalled();
+    expect(markMatchFinalized).not.toHaveBeenCalled();
   });
 
   it('uses mixed projections for verified standalone completions in phase mode', async () => {
@@ -1321,6 +1335,15 @@ describe('finalizeMatchCompletion', () => {
           metadata: expect.objectContaining({ not_rerun: ['achievements', 'announcements'] }),
         })
       );
+    });
+
+    it('refuses the heal with phase_schema_missing while the phase_storage_state table is missing, so a later run retries it', async () => {
+      const missing = { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" };
+      vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(missing);
+      await expect(healMatchFinalization(completed)).rejects.toMatchObject({ code: 'phase_schema_missing', cause: missing });
+      expect(recomputeStreaks).not.toHaveBeenCalled();
+      expect(recomputeStreaksWithStorage).not.toHaveBeenCalled();
+      expect(markMatchFinalized).not.toHaveBeenCalled();
     });
 
     it('heals verified standalone streaks from both match stores without reapplying ratings', async () => {

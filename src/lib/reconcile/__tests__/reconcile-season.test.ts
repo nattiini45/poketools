@@ -45,6 +45,9 @@ const {
   mockListSeasonCompletedMatchPlayerIds: vi.fn(),
 }));
 
+// The stored storage mode (docs/rating.md, "Storage mode"): these cases run the legacy rating and streak paths.
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
+
 vi.mock('@/lib/reconcile/evolution-rebuild', () => ({
   computeSeasonEvolutionState: mockComputeSeasonEvolutionState,
   diffEvolutionState: mockDiffEvolutionState,

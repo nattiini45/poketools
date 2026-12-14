@@ -12,7 +12,7 @@ import {
   collectPlayedDownstreamMatches, createStandaloneCorrectionPipeline, preflightUncompleteRebuild, rebuildGamificationAfterUncomplete,
   recheckEvolutions, revertRoundIfCompleted,
 } from '@/lib/pkmn/game-pipeline';
-import { requireOpenPhaseRouteMode } from '@/lib/league-phase/route-mode';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { isKitCandidate } from '@/lib/format-engine/kit-candidate';
 import { loadStageEndedWarning } from '@/lib/match/stage-ended';
 import { repairSeasonEvolution } from '@/lib/reconcile/evolution-rebuild';
@@ -72,7 +72,7 @@ const legacyStorage: MatchReopenStorage<MatchWithPlayers, Tournament> = {
 const legacyReopen = createMatchReopener(legacyStorage);
 
 export async function reopenMatch(matchId: string, adminId: string): Promise<ReopenMatchResult> {
-  if (await requireOpenPhaseRouteMode() === 'legacy') return legacyReopen(matchId, adminId);
+  if (await resolveRatingStorageMode() === 'legacy') return legacyReopen(matchId, adminId);
   const { pipeline, getCompetitionById } = await createStandaloneCorrectionPipeline();
   return createMatchReopener({
     ...legacyStorage,

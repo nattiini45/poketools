@@ -83,6 +83,8 @@ const LEGACY_FORMAT_SUITES = [
   'src/lib/supabase/queries/__tests__/format-notifications.local.test.ts',
   'src/lib/supabase/queries/__tests__/format-fences.local.test.ts',
   'src/lib/supabase/queries/__tests__/format-runtime-attach.local.test.ts',
+  // Drives the legacy streak replay (recomputeStreaks), which refuses outside legacy storage mode (docs/rating.md).
+  'src/lib/supabase/queries/__tests__/streaks-replace.local.test.ts',
 ];
 /** Suites that run in the legacy pass and again in the phase pass, each time against the shape the mode allows. */
 const BOTH_FORMAT_SUITES = [

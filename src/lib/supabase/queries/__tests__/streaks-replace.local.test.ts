@@ -10,6 +10,8 @@ import { assertLoopbackUrl, localStackOptIn } from '@/test/local-stack';
 //     streaks) end with BOTH matches counted, with no zeroed row in between that a reader can keep.
 // Opt-in only, never in CI without LOCAL_STACK_CI=1, and it never loads `.env`: every value comes from the
 // command line.
+// It drives the legacy streak replay, which refuses outside legacy storage mode, so it runs in the legacy pass of
+// `npm run test:db` (LOCAL_STACK_FORMAT_TEST_PASS=legacy, vitest.config.ts) only.
 //
 //   LOCAL_SUPABASE_STREAKS=1 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
 //   NEXT_PUBLIC_SUPABASE_ANON_KEY=<local anon> SUPABASE_SERVICE_ROLE_KEY=<local service_role> \

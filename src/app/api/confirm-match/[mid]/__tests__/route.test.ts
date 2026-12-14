@@ -3,6 +3,9 @@ import type { NextRequest } from 'next/server';
 
 // --------------- mocks ---------------
 
+// The stored storage mode (docs/rating.md, "Storage mode"): these cases finalize through the legacy path.
+vi.mock('@/lib/supabase/queries/phase-storage', () => ({ readPhaseStorageMode: vi.fn(async () => 'legacy') }));
+
 vi.mock('@/lib/auth/helpers', () => ({
   requirePlayer: vi.fn(),
   AuthError: class AuthError extends Error {
