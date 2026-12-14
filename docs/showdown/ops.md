@@ -110,6 +110,8 @@ Client (artifact from the public fork's CI, never built on the box):
 
 Record each deploy (date, server commit, client commit, who approved) in `/srv/showdown/DEPLOYS.md` on the box.
 
+Order with PokéTools: a server release that changes what the plc-bridge sends goes live before the PokéTools release that reads it. The format version token is such a change: PokéTools parks every [PLC] battle without a `formatVersion` as `unmatched` (`format_version_missing`), so the bridge that sends it (server fork commit "send the format version a battle started under") is deployed first, then PokéTools. Battles already running when the server restarts carry no token and land in the admin inbox for assignment.
+
 ## Monthly upstream merge
 
 1. In each fork: `git fetch upstream && git merge upstream/master` on a branch; conflicts are expected only in the marked PokéTools sections (`config/formats.ts` patch, client login patch).

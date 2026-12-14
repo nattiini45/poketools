@@ -261,16 +261,22 @@ async function evaluateReceivedBattle(
     });
   }
 
-  // A token from another version means the battle started under the format's previous pin (the server had not synced
-  // yet): never match it against the current one. A battle without a token (an older bridge, or a battle already running
-  // when the bridge was deployed) is matched against the current pin, as before.
+  // A format keeps its name when its pin changes, so only the version token the bridge recorded at battle start says
+  // which ruleset version the battle was played under. Without one (an older bridge, or a battle already running when
+  // the bridge was deployed) that is unknown, and a token from another version means the server had not synced the new
+  // pin yet: neither is ever matched against the current pin; both wait in the admin inbox.
   const formatVersion = storedFormatVersion(row.payload_meta);
   if (formatVersion === null) {
-    logger.info('showdown/ingest', 'battle carries no format version token; matching it against the current pin', {
+    logger.warn('showdown/ingest', 'battle carries no format version token; parked for admin review', {
       battleId: row.battle_id,
       formatId: normalizedFormatId,
     });
-  } else if (formatVersion !== showdownFormatVersionToken(format.versionId)) {
+    return finish('unmatched', {
+      error_code: 'format_version_missing',
+      error_detail: `The battle in format ${normalizedFormatId} carries no format version, so its ruleset version is unknown.`,
+    });
+  }
+  if (formatVersion !== showdownFormatVersionToken(format.versionId)) {
     return finish('unmatched', {
       error_code: 'format_version_stale',
       error_detail: `Format ${normalizedFormatId} pins another ruleset version than when this battle started.`,
