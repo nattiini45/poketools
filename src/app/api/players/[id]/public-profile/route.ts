@@ -4,6 +4,8 @@ import { rejectInvalidPathId } from '@/lib/api/invalid-path-id';
 import { composePlayerProfile } from '@/lib/profile/compose';
 import { selectProfileStorage } from '@/lib/profile/storage';
 import { toPublicProfileView } from '@/lib/profile/redact';
+import { signaturesIncludeSupplement } from '@/lib/pack-extensions';
+import { selectSignatureSet } from '@/lib/gamification/signature-sets';
 import { combineHistoricalProfile, readHistoricalProfile } from '@/lib/profile/historical-statistics';
 import type { ApiResult } from '@/types/api';
 import type { PublicProfileView } from '@/lib/profile/redact';
@@ -29,10 +31,12 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const historical = await readHistoricalProfile(id);
+    const [historical, withSupplement] = await Promise.all([readHistoricalProfile(id), signaturesIncludeSupplement()]);
     return NextResponse.json<ApiResult<PublicProfileView>>({
       success: true,
-      data: toPublicProfileView(combineHistoricalProfile(profile, historical.data, historical.history)),
+      data: toPublicProfileView(combineHistoricalProfile(
+        selectSignatureSet(profile, withSupplement), historical.data, historical.history,
+      )),
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err) {
     return safeErrorResponse(err, 'Failed to fetch player profile');

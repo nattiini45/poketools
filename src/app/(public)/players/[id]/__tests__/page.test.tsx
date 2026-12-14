@@ -6,10 +6,12 @@ import type { HistoricalProfileContribution } from '@/lib/pack-extensions/histor
 
 const h = vi.hoisted(() => {
   const extensions: PackExtensions = {};
-  return { extensions, readProfile: vi.fn(), loadSupplement: vi.fn() };
+  return { extensions, readProfile: vi.fn(), loadSupplement: vi.fn(), signaturesIncludeSupplement: vi.fn() };
 });
 
-vi.mock('@/lib/pack-extensions', () => ({ packExtensions: h.extensions, loadSupplement: h.loadSupplement }));
+vi.mock('@/lib/pack-extensions', () => ({
+  packExtensions: h.extensions, loadSupplement: h.loadSupplement, signaturesIncludeSupplement: h.signaturesIncludeSupplement,
+}));
 vi.mock('@/lib/seo/page-reads', () => ({ readPlayerProfile: h.readProfile }));
 vi.mock('@/lib/seo/page-metadata', () => ({ playerMetadata: vi.fn() }));
 vi.mock('@/lib/cache/public-reads', () => ({ publicReads: {
@@ -28,6 +30,7 @@ function CareerSection() { return null; }
 
 interface ElementProps {
   children?: ReactNode;
+  signatures?: unknown;
   headline?: unknown;
   mostUsed?: unknown;
   playerId?: string;
@@ -57,6 +60,7 @@ const historical: HistoricalProfileContribution = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.signaturesIncludeSupplement.mockResolvedValue(false);
   h.readProfile.mockResolvedValue(profile());
   h.extensions.historicalProfile = undefined;
   h.extensions.supplementaryPlayerRecord = vi.fn(async () => null);
@@ -85,5 +89,29 @@ describe('profile historical section composition', () => {
       expect.objectContaining({ pokemon_name: 'Mew', total_games: 5, total_kos_dealt: 12 }),
     ]);
     expect(h.loadSupplement).toHaveBeenCalledWith('historicalProfile', expect.any(Function));
+  });
+});
+
+describe('profile signature set (supplementary records switch)', () => {
+  const live = [{ pokemon_name: 'Mew', games_played: 12, win_rate: 0.5, total_kos: 4, slot_number: 1, unlocked_at: '2026-11-01T00:00:00.000Z' }];
+  const supplemented = [
+    { pokemon_name: 'Garchomp', games_played: 30, win_rate: 0, total_kos: 0, slot_number: 1, unlocked_at: '2026-12-01T00:00:00.000Z' },
+    { pokemon_name: 'Mew', games_played: 17, win_rate: 0.5, total_kos: 4, slot_number: 2, unlocked_at: '2026-12-01T00:00:00.000Z' },
+  ];
+
+  async function headerSignatures(): Promise<unknown> {
+    h.readProfile.mockResolvedValue({ ...profile(), signatures: live, supplemented_signatures: supplemented });
+    const tree = descendants(await PlayerProfilePage({ params: Promise.resolve({ id: 'trainer-orbit' }) }));
+    return tree.find((element) => element.type === ProfileHeader)?.props.signatures;
+  }
+
+  it('switch on: the header shows the supplemented set', async () => {
+    h.signaturesIncludeSupplement.mockResolvedValue(true);
+    await expect(headerSignatures()).resolves.toEqual(supplemented);
+  });
+
+  it('switch off: the header shows the live set', async () => {
+    h.signaturesIncludeSupplement.mockResolvedValue(false);
+    await expect(headerSignatures()).resolves.toEqual(live);
   });
 });

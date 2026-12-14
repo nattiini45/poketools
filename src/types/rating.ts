@@ -35,6 +35,11 @@ export interface RatingLeaderboardEntry extends PlayerRating {
   signatures: SignaturePokemon[];
 }
 
+/** A leaderboard row as read and cached on the server: both signature sets, before one is chosen for the viewer. */
+export interface RatingLeaderboardRow extends RatingLeaderboardEntry {
+  supplemented_signatures: SignaturePokemon[] | null;
+}
+
 /** Glicko-2 constants */
 export const GLICKO2_DEFAULTS = {
   INITIAL_RATING: 1500,

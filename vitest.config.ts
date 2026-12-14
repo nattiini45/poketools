@@ -57,6 +57,9 @@ const EXAMPLE_EXTENSIONS = path.resolve(__dirname, 'src/format-packs/example/ext
 /** `@pack-format-providers` is the lightweight pure-data entry, resolved with the pack like `@pack-extensions`. */
 const PRIVATE_FORMAT_PROVIDERS = path.resolve(__dirname, 'src/format-packs/private/extensions/format-providers.ts');
 const EXAMPLE_FORMAT_PROVIDERS = path.resolve(__dirname, 'src/format-packs/example/extensions/format-providers.ts');
+/** `@pack-signature-providers`: the lightweight signature-provider entry, resolved with the pack like the others. */
+const PRIVATE_SIGNATURE_PROVIDERS = path.resolve(__dirname, 'src/format-packs/private/extensions/signature-providers.ts');
+const EXAMPLE_SIGNATURE_PROVIDERS = path.resolve(__dirname, 'src/format-packs/example/extensions/signature-providers.ts');
 /** FORMAT_PACK is trimmed and validated the same way next.config.mjs does it. */
 function runPrivatePack(): boolean {
   const mode = (process.env.FORMAT_PACK ?? '').trim();
@@ -136,7 +139,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        resolve: { alias: { '@format-pack': EXAMPLE_PACK, '@pack-extensions': EXAMPLE_EXTENSIONS, '@pack-format-providers': EXAMPLE_FORMAT_PROVIDERS } },
+        resolve: { alias: { '@format-pack': EXAMPLE_PACK, '@pack-extensions': EXAMPLE_EXTENSIONS, '@pack-format-providers': EXAMPLE_FORMAT_PROVIDERS, '@pack-signature-providers': EXAMPLE_SIGNATURE_PROVIDERS } },
         test: {
           name: 'app',
           setupFiles: ['./src/test/unit-setup.ts', './src/test/dom-setup.ts'],
@@ -161,7 +164,7 @@ export default defineConfig({
         ? [
             {
               extends: true as const,
-              resolve: { alias: { '@format-pack': EXAMPLE_PACK, '@pack-extensions': EXAMPLE_EXTENSIONS, '@pack-format-providers': EXAMPLE_FORMAT_PROVIDERS } },
+              resolve: { alias: { '@format-pack': EXAMPLE_PACK, '@pack-extensions': EXAMPLE_EXTENSIONS, '@pack-format-providers': EXAMPLE_FORMAT_PROVIDERS, '@pack-signature-providers': EXAMPLE_SIGNATURE_PROVIDERS } },
               test: {
                 name: 'db',
                 include: dbSuites,
@@ -193,7 +196,7 @@ export default defineConfig({
         ? [
             {
               extends: true as const,
-              resolve: { alias: { '@format-pack': PRIVATE_PACK, '@pack-extensions': PRIVATE_EXTENSIONS, '@pack-format-providers': PRIVATE_FORMAT_PROVIDERS } },
+              resolve: { alias: { '@format-pack': PRIVATE_PACK, '@pack-extensions': PRIVATE_EXTENSIONS, '@pack-format-providers': PRIVATE_FORMAT_PROVIDERS, '@pack-signature-providers': PRIVATE_SIGNATURE_PROVIDERS } },
               test: {
                 name: 'private-pack',
                 setupFiles: ['./src/test/unit-setup.ts', './src/test/dom-setup.ts'],
@@ -211,6 +214,7 @@ export default defineConfig({
       '@format-pack': EXAMPLE_PACK,
       '@pack-extensions': EXAMPLE_EXTENSIONS,
       '@pack-format-providers': EXAMPLE_FORMAT_PROVIDERS,
+      '@pack-signature-providers': EXAMPLE_SIGNATURE_PROVIDERS,
       '@': path.resolve(__dirname, './src'),
       'server-only': path.resolve(__dirname, './src/test/server-only-stub.ts'),
     },

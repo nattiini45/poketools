@@ -66,6 +66,7 @@ describe('next.config.mjs prints the warning', () => {
     writeFileSync(join(dir, 'src', 'format-packs', 'example', 'index.ts'), 'export default {};\n');
     writeFileSync(join(dir, 'src', 'format-packs', 'example', 'extensions', 'index.ts'), 'export default {};\n');
     writeFileSync(join(dir, 'src', 'format-packs', 'example', 'extensions', 'format-providers.ts'), 'export default {};\n');
+    writeFileSync(join(dir, 'src', 'format-packs', 'example', 'extensions', 'signature-providers.ts'), 'export default {};\n');
   });
 
   afterAll(() => {

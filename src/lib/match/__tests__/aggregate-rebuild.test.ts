@@ -27,7 +27,10 @@ vi.mock('@/lib/rating/storage-mode', () => ({
   resolveRatingStorageMode: vi.fn(async () => 'legacy'),
 }));
 
-vi.mock('@/lib/gamification/signatures', () => ({
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() }, serializeError: (err: unknown) => ({ message: String(err) }) }));
+
+vi.mock('@/lib/gamification/signatures', async (importOriginal) => ({
+  SignatureRecomputeError: (await importOriginal<typeof import('@/lib/gamification/signatures')>()).SignatureRecomputeError,
   recomputeAllSignatures: vi.fn(async () => 0),
 }));
 
@@ -67,7 +70,8 @@ import {
 } from '@/lib/supabase/queries/games';
 import { getAggregateJobStats, listGameIdsWithLiveIncrementJobs, processAggregateJobs } from '@/lib/match/aggregate-queue';
 import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
-import { recomputeAllSignatures } from '@/lib/gamification/signatures';
+import { recomputeAllSignatures, SignatureRecomputeError } from '@/lib/gamification/signatures';
+import { logger } from '@/lib/logger';
 import {
   getNewestPhaseGameCreatedAt,
   listPhaseGameIdsWithLiveIncrementJobs,
@@ -265,6 +269,26 @@ describe('rebuildAggregatesForScope — storage mode and signatures', () => {
 
     expect(order).toEqual(['recount', 'signatures']);
     expect(result.signaturesRecomputed).toBe(2);
+  });
+
+  it('a failed signature recompute does not fail the committed rebuild: it is logged and reported with its own code', async () => {
+    vi.mocked(listGamesForAggregateRebuild).mockResolvedValueOnce([gameRow('g1', 't1', null, false)]).mockResolvedValueOnce([]);
+    vi.mocked(recomputeAllSignatures).mockRejectedValue(new Error('candidate read failed'));
+
+    const result = await rebuildAggregatesForScope('all_time', null);
+
+    expect(result).toMatchObject({ gamesProcessed: 1, signaturesRecomputed: 0, signatureRecomputeError: 'signature_recompute_failed' });
+    expect(result.signaturesFailed).toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith('aggregate-rebuild', expect.any(String), expect.objectContaining({ code: 'signature_recompute_failed' }));
+  });
+
+  it('a partly failed signature recompute reports how many players were recomputed and how many failed', async () => {
+    vi.mocked(listGamesForAggregateRebuild).mockResolvedValueOnce([]);
+    vi.mocked(recomputeAllSignatures).mockRejectedValue(new SignatureRecomputeError(4, ['p9']));
+
+    const result = await rebuildAggregatesForScope('all_time', null);
+
+    expect(result).toMatchObject({ signaturesRecomputed: 4, signaturesFailed: 1, signatureRecomputeError: 'signature_recompute_failed' });
   });
 
   it.each([['league', 's1'], ['tournament', 't1']] as const)('a %s rebuild leaves the signatures alone', async (scope, id) => {

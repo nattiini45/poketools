@@ -374,7 +374,7 @@ describe('GET /api/broadcast/standings/[sid]', () => {
       ['p1', { rating: 1500, rd: 50, wins: 1, losses: 0, draws: 0, peak_rating: 1500 }],
     ]);
     const sigsMap = new Map([
-      ['p1', [{ pokemon_name: 'Pikachu', games: 10 }]],
+      ['p1', { signatures: [{ pokemon_name: 'Pikachu', games: 10 }], supplemented_signatures: [{ pokemon_name: 'Garchomp', games: 30 }] }],
     ]);
     vi.mocked(getPlayerRatingsBatch).mockResolvedValue(ratingsMap as never);
     vi.mocked(getPlayerSignaturesBatch).mockResolvedValue(sigsMap as never);

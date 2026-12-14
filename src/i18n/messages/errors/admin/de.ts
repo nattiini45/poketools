@@ -12,6 +12,8 @@ export default defineDe<typeof en>()({
   aggregate_action_invalid: 'action muss „drain“ oder „rebuild“ sein.',
   aggregate_scope_type_invalid: 'scope_type muss „tournament“, „league“ oder „all_time“ sein.',
   aggregate_scope_id_required: 'Für die Bereiche Turnier und Liga ist eine scope_id nötig.',
+  signature_recompute_failed: 'Die Zählungen sind neu aufgebaut, aber die Signature-Pokémon konnten nicht neu berechnet werden. Starte den Neuaufbau noch einmal.',
+  signature_recompute_player_failed: 'Die Signature-Pokémon dieses Spielers konnten nicht neu berechnet werden.',
 
   reconcile_body_not_object: 'Der Request-Body muss ein JSON-Objekt sein.',
   reconcile_repair_not_boolean: 'repair muss true oder false sein.',

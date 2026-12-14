@@ -44,6 +44,8 @@ interface InsightsTabsProps {
   aggregateScopeType: string;
   aggregateScopeId: string | null;
   ratingRows: RatingLeaderboardEntry[];
+  /** The rating rows show the supplemented signature set (supplementary line-up appearances count for this viewer). */
+  signaturesWithSupplement?: boolean;
   streakEntries: StreakLeaderboardEntry[];
   /**
    * Global scope only: the active pack extension's all-time supplementary kill ranking
@@ -65,6 +67,7 @@ export default function InsightsTabs({
   aggregateScopeType,
   aggregateScopeId,
   ratingRows,
+  signaturesWithSupplement = false,
   streakEntries,
   supplementaryKills,
   history,
@@ -143,7 +146,7 @@ export default function InsightsTabs({
           {scope.type !== 'global' && (
             <p className="text-caption text-fg-muted">{t('ratingsGlobalNote')}</p>
           )}
-          <LeaderboardContent initialRows={ratingRows} />
+          <LeaderboardContent initialRows={ratingRows} signaturesWithSupplement={signaturesWithSupplement} />
         </div>
       )}
 

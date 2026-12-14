@@ -93,6 +93,13 @@ export interface SupplementaryHeadToHead {
   losses: number;
 }
 
+/** A player's supplementary line-up appearances of one species (English `@pkmn` name), for signatures. */
+export interface SupplementaryAppearanceRow {
+  pokemonName: string;
+  /** Games or battles in which the species was in the player's line-up. */
+  appearances: number;
+}
+
 /** All-time supplementary KOs of one species. */
 export interface SupplementaryPokemonKos {
   kos: number;
@@ -149,6 +156,14 @@ export interface PackExtensions {
     species: string,
     ctx: PackRequestContext,
   ) => Promise<SupplementaryPokemonKos | null>;
+  /**
+   * A player's supplementary line-up appearances per species; [] when there are none. Signatures add them to the live
+   * line-up counts for the supplemented set, which viewers who include supplementary records see. Called by the
+   * signature writes (`updateSignatures`), never per request: no viewer context, and the result is stored.
+   */
+  supplementarySignatureAppearances?: (playerId: string) => Promise<readonly SupplementaryAppearanceRow[]>;
+  /** Every player with supplementary line-up appearances: the full signature recompute visits them too. */
+  supplementarySignaturePlayers?: () => Promise<readonly string[]>;
   /** A server component rendered as an extra section of a player's profile. */
   ProfileSection?: ComponentType<{ playerId: string }>;
   CompetitionArchiveSection?: ComponentType<{ kind: 'league' | 'tournament' }>;
@@ -183,3 +198,11 @@ export interface PackExtensions {
  * components into its import graph. A pack without them exports `{}`.
  */
 export type PackFormatProviders = Pick<PackExtensions, 'formatPresets' | 'rulesetPresetOverrides'>;
+
+/**
+ * The signature subset of the extensions, read through its own lightweight entry (`@pack-signature-providers`,
+ * `extensions/signature-providers.ts`): the signature writes run inside match finalize and the aggregate rebuilds, which
+ * must not pull the full extension barrel and its React server components into their import graph. A pack without
+ * them exports `{}`; a pack with them also spreads them into its barrel, so the include decision sees them.
+ */
+export type PackSignatureProviders = Pick<PackExtensions, 'supplementarySignatureAppearances' | 'supplementarySignaturePlayers'>;

@@ -30,6 +30,8 @@ export default {
   aggregate_action_invalid: 'action must be drain or rebuild',
   aggregate_scope_type_invalid: 'scope_type must be tournament, league, or all_time',
   aggregate_scope_id_required: 'scope_id required for tournament and league scopes',
+  signature_recompute_failed: 'The counts are rebuilt, but the signatures could not be recomputed. Run the rebuild again.',
+  signature_recompute_player_failed: "This player's signatures could not be recomputed.",
 
   // Record reconciliation (api/admin/reconcile)
   reconcile_body_not_object: 'Request body must be a JSON object',

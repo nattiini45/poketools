@@ -582,10 +582,10 @@ export async function getAllTimePlayerAggregates(
 }
 
 /**
- * Players with at least one all_time player_aggregates row brought `minBrought` times or more: the players who can hold
- * a signature (`updateSignatures`). Distinct ids; throws when the bounded read was cut short.
+ * Players with at least one all_time player_aggregates row in the line-up `minAppearances` times or more: the players
+ * who can hold a live signature (`updateSignatures`). Distinct ids; throws when the bounded read was cut short.
  */
-export async function listAllTimePlayerIdsBroughtAtLeast(minBrought: number): Promise<string[]> {
+export async function listAllTimePlayerIdsInLineUpAtLeast(minAppearances: number): Promise<string[]> {
   const { rows, truncated } = await readBoundedPages<Pick<PlayerAggregateRow, 'id' | 'player_id'>>(
     (from, to) =>
       supabase
@@ -593,7 +593,7 @@ export async function listAllTimePlayerIdsBroughtAtLeast(minBrought: number): Pr
         .select('id, player_id')
         .eq('scope_type', 'all_time')
         .is('scope_id', null)
-        .gte('total_brought', minBrought)
+        .gte('total_appearances', minAppearances)
         .order('id', { ascending: true })
         .range(from, to),
     { label: 'all-time signature candidates' },
