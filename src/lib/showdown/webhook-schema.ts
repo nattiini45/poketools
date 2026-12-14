@@ -16,6 +16,11 @@ const showdownBattleWebhookObject = z.object({
     .min(1)
     .max(128)
     .regex(/^[a-z0-9]+$/i, 'Invalid formatId'),
+  formatVersion: z
+    .string()
+    .trim()
+    .regex(/^[a-f0-9]{8,64}$/, 'Invalid formatVersion')
+    .optional(),
   p1: z.string().trim().min(1).max(64),
   p2: z.string().trim().min(1).max(64),
   winner: z.string().trim().max(64).nullable().optional(),
