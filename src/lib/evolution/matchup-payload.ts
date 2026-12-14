@@ -14,6 +14,8 @@ import type { MatchupDexPayload, MatchupSpeciesDetail } from '@/lib/evolution/ma
 /**
  * Build type info, species details, and pairwise type-effectiveness multipliers
  * for the given species names (typically current forms on season trackers).
+ * Species resolve in the National Dex: a league line need not be in the
+ * generation's own dex (Togepi in a Gen 9 league).
  */
 export function buildMatchupDexPayload(
   speciesNames: string[],
@@ -24,12 +26,12 @@ export function buildMatchupDexPayload(
   const speciesDetails: Record<string, MatchupSpeciesDetail> = {};
 
   for (const name of unique) {
-    const info = getSpeciesTypeInfo(name, gen);
+    const info = getSpeciesTypeInfo(name, gen, 'national');
     if (!info) continue;
     typeInfo[info.species] = info;
 
-    const stats = getBaseStats(info.species, gen);
-    const abilities = getLegalAbilities(info.species, gen).map((a) => a.name);
+    const stats = getBaseStats(info.species, gen, 'national');
+    const abilities = getLegalAbilities(info.species, gen, 'national').map((a) => a.name);
     speciesDetails[info.species] = {
       species: info.species,
       types: info.types,
@@ -50,7 +52,7 @@ export function buildMatchupDexPayload(
   }
 
   const stabMultipliers =
-    pairs.length > 0 ? getBestTypeEffectivenessBatch(pairs, gen) : {};
+    pairs.length > 0 ? getBestTypeEffectivenessBatch(pairs, gen, 'national') : {};
 
   return { typeInfo, speciesDetails, stabMultipliers };
 }

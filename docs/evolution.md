@@ -15,13 +15,13 @@ src/lib/evolution/
 ## Core Functions/Classes
 
 - **`point-buy-display.ts`** — how a stored price group is labelled, coloured, counted and filtered. Labels come from the active format pack (`epb.priceGroups`, `epb.priceTabs`); the roster price-group pills and the table share one filter value.
-- **`buildMatchupDexPayload()`** (`matchup-payload.ts`) — server-only: builds type info, species details and pairwise type-effectiveness multipliers for the given species names (typically the current forms on a season's trackers), composed from the existing `dex.ts` helpers — it does not grow `dex.ts`.
+- **`buildMatchupDexPayload()`** (`matchup-payload.ts`) — server-only: builds type info, species details and pairwise type-effectiveness multipliers for the given species names (typically the current forms on a season's trackers), composed from the existing `dex.ts` helpers — it does not grow `dex.ts`. Species resolve in the National Dex (`universe: 'national'`), so a league line outside the generation's own dex (Togepi in a Gen 9 league) keeps its types and STAB; the type chart is the generation's.
 - **`matchup-types.ts`** — the client-safe types of that payload, so the tracker components never reach `@pkmn/*`.
-- **`stab-matrix.ts`** — the best STAB multiplier an attacker's own types achieve against a defender, as ranked cells (`0x` … `4x`).
+- **`stab-matrix.ts`** — the best STAB multiplier an attacker's own types achieve against a defender, as ranked cells (`0x` … `4x`). The cells' ink and fill (`STAB_CELL_STYLES`) live in `src/components/evolution/stab-cell-styles.ts`, not here: Tailwind generates classes only from the folders `globals.css` names with `@source`, and `src/lib/evolution` is not one of them.
 
 ## Testing
 
-- **Test Files — `src/lib/evolution/`**: `src/lib/evolution/__tests__/` (1 test file): `point-buy-display.test.ts`.
+- **Test Files — `src/lib/evolution/`**: `src/lib/evolution/__tests__/` (3 test files): `point-buy-display.test.ts`, `matchup-payload.test.ts` (National Dex types, details and multipliers), `stab-matrix-contrast.test.ts` (every cell label at 4.5:1 in every site palette and theme, and the style map inside a Tailwind `@source` folder).
 - **Running Tests**: `npx vitest run src/lib/evolution/__tests__`
 
 ## Related Modules

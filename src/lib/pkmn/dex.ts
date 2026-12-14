@@ -724,10 +724,12 @@ export interface TeamTypeAnalysis {
 /**
  * Get type effectiveness info for a single species.
  * Uses @pkmn/data damageTaken: 0 = normal, 1 = weak (2x), 2 = resist (0.5x), 3 = immune (0x)
+ * `universe` 'national' also resolves species outside the generation's own dex (a Gen 9 league with a Togepi line);
+ * the type chart is the generation's either way.
  */
-export function getSpeciesTypeInfo(name: string, gen: number = 9): SpeciesTypeInfo | null {
+export function getSpeciesTypeInfo(name: string, gen: number = 9, universe: LegalityUniverse = 'standard'): SpeciesTypeInfo | null {
   const g = getGeneration(gen);
-  const species = g.species.get(name);
+  const species = speciesIn(universe, name, gen);
   if (!species) return null;
 
   const types = species.types.slice();
@@ -764,9 +766,10 @@ export function getBestTypeEffectiveness(
   attackerName: string,
   defenderName: string,
   gen: number = 9,
+  universe: LegalityUniverse = 'standard',
 ): number | null {
-  const attacker = getSpeciesTypeInfo(attackerName, gen);
-  const defender = getSpeciesTypeInfo(defenderName, gen);
+  const attacker = getSpeciesTypeInfo(attackerName, gen, universe);
+  const defender = getSpeciesTypeInfo(defenderName, gen, universe);
   if (!attacker || !defender) return null;
 
   const g = getGeneration(gen);
@@ -821,11 +824,12 @@ function readDamageTaken(
 export function getBestTypeEffectivenessBatch(
   pairs: { attacker: string; defender: string }[],
   gen: number = 9,
+  universe: LegalityUniverse = 'standard',
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const { attacker, defender } of pairs) {
     const key = `${attacker}::${defender}`;
-    const mult = getBestTypeEffectiveness(attacker, defender, gen);
+    const mult = getBestTypeEffectiveness(attacker, defender, gen, universe);
     if (mult !== null) out[key] = mult;
   }
   return out;
