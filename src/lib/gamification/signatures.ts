@@ -1,6 +1,7 @@
-import { getAllTimePlayerAggregates } from '@/lib/supabase/queries/aggregates';
+import { getAllTimePlayerAggregates, listAllTimePlayerIdsBroughtAtLeast } from '@/lib/supabase/queries/aggregates';
 import {
   getPlayerSignatures,
+  listPlayerIdsWithSignatures,
   upsertPlayerSignatures,
 } from '@/lib/supabase/queries/signatures';
 import { SIGNATURE_THRESHOLDS, type SignaturePokemon } from '@/types/signature';
@@ -56,4 +57,23 @@ export async function updateSignatures(playerId: string): Promise<SignaturePokem
 
   const saved = await upsertPlayerSignatures(playerId, nextSignatures);
   return saved.signatures;
+}
+
+/**
+ * Recompute the signatures of every player whose signatures can change after the all_time player aggregates were
+ * rebuilt: each player who holds a player_signatures row, and each player with a Pokémon at the first threshold now.
+ * Every all_time rebuild calls it (`rebuildAggregatesForScope`, `rebuildMixedAggregatesForScope`): signatures are a
+ * projection of the all_time counts, and a rebuild that leaves them alone shows the old slots until each player's next
+ * completed match. Sequential, one player at a time; returns how many players it recomputed.
+ */
+export async function recomputeAllSignatures(): Promise<number> {
+  const [holders, candidates] = await Promise.all([
+    listPlayerIdsWithSignatures(),
+    listAllTimePlayerIdsBroughtAtLeast(SIGNATURE_THRESHOLDS[0]),
+  ]);
+  const playerIds = [...new Set([...holders, ...candidates])];
+  for (const playerId of playerIds) {
+    await updateSignatures(playerId);
+  }
+  return playerIds.length;
 }

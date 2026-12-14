@@ -35,6 +35,8 @@ import {
   type PhaseAggregateOwner,
 } from '@/lib/league-phase/phase-aggregate-storage';
 import { getPhaseBattleStatsByGame } from '@/lib/supabase/queries/phase-games';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
+import { recomputeAllSignatures } from '@/lib/gamification/signatures';
 
 const DEFAULT_BATCH_SIZE = 50;
 const DEFAULT_MAX_ROUNDS = 100;
@@ -83,6 +85,20 @@ export interface RebuildAggregatesForScopeResult {
   gamesProcessed: number;
   aggregatesDeleted: number;
   playerAggregatesDeleted: number;
+  /** all_time rebuilds only: players whose signatures were recomputed from the rebuilt counts. */
+  signaturesRecomputed?: number;
+}
+
+/**
+ * Signatures are a projection of the all_time player aggregates (`updateSignatures`), so an all_time rebuild
+ * recomputes them once the rebuild lock is released. Other scopes do not feed signatures.
+ */
+async function withSignaturesAfterAllTime(
+  scopeType: AggregateScope,
+  result: RebuildAggregatesForScopeResult
+): Promise<RebuildAggregatesForScopeResult> {
+  if (scopeType !== 'all_time') return result;
+  return { ...result, signaturesRecomputed: await recomputeAllSignatures() };
 }
 
 /**
@@ -156,6 +172,12 @@ async function drainAggregateQueue(options: DrainOptions, stats: typeof getAggre
   };
 }
 
+/**
+ * Rebuild one scope from battle stats. The league and all_time scopes span both game streams once the storage mode is
+ * `phase` (league-phase games live in `phase_games`), so there they go through `rebuildMixedAggregatesForScope`: the
+ * standalone path replays `games` alone and would drop every league-phase game from the scope (the all_time counts
+ * that signatures read lost the league games that way). A tournament scope holds standalone games only.
+ */
 export async function rebuildAggregatesForScope(
   scopeType: AggregateScope,
   scopeId: string | null
@@ -164,8 +186,11 @@ export async function rebuildAggregatesForScope(
   if (scopeType !== 'all_time' && !scopeId) {
     throw new Error('scope_id required for tournament and league rebuilds');
   }
-  return withAggregateRebuildLock(scopeType, scopeId, (heartbeat) =>
-    rebuildLockedAggregatesForScope(scopeType, scopeId, heartbeat));
+  if (scopeType !== 'tournament' && await resolveRatingStorageMode() === 'phase') {
+    return rebuildMixedAggregatesForScope(scopeType, scopeId);
+  }
+  return withSignaturesAfterAllTime(scopeType, await withAggregateRebuildLock(scopeType, scopeId, (heartbeat) =>
+    rebuildLockedAggregatesForScope(scopeType, scopeId, heartbeat)));
 }
 
 async function rebuildLockedAggregatesForScope(
@@ -252,8 +277,8 @@ export async function rebuildMixedAggregatesForScope(
 ): Promise<RebuildAggregatesForScopeResult> {
   if (scopeType === 'tournament') return rebuildAggregatesForScope(scopeType, scopeId);
   if (scopeType !== 'all_time' && !scopeId) throw new Error('scope_id required for phase and league rebuilds');
-  return withAggregateRebuildLock(scopeType, scopeId, (heartbeat) =>
-    rebuildLockedMixedAggregatesForScope(scopeType, scopeId, onPhaseRebuilt, heartbeat));
+  return withSignaturesAfterAllTime(scopeType, await withAggregateRebuildLock(scopeType, scopeId, (heartbeat) =>
+    rebuildLockedMixedAggregatesForScope(scopeType, scopeId, onPhaseRebuilt, heartbeat)));
 }
 
 async function rebuildLockedMixedAggregatesForScope(

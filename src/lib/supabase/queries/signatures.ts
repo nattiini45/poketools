@@ -1,4 +1,5 @@
 import { supabase } from '../client';
+import { readBoundedPages } from '../read-bounded-pages';
 import type { Tables, TablesInsert } from '@/types/database';
 import type { PlayerSignatures, SignaturePokemon } from '@/types/signature';
 
@@ -52,6 +53,16 @@ export async function getPlayerSignaturesBatch(
     );
   }
   return result;
+}
+
+/** Every player with a player_signatures row (empty rows included). Throws when the bounded read was cut short. */
+export async function listPlayerIdsWithSignatures(): Promise<string[]> {
+  const { rows, truncated } = await readBoundedPages<Pick<PlayerSignaturesRow, 'player_id'>>(
+    (from, to) => supabase.from('player_signatures').select('player_id').order('player_id').range(from, to),
+    { label: 'player signature owners' },
+  );
+  if (truncated) throw new Error('player_signatures read exceeded its bound');
+  return rows.map((row) => row.player_id);
 }
 
 export async function upsertPlayerSignatures(

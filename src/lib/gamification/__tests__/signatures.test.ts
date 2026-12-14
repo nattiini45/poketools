@@ -4,16 +4,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/supabase/queries/aggregates', () => ({
   getAllTimePlayerAggregates: vi.fn(),
+  listAllTimePlayerIdsBroughtAtLeast: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase/queries/signatures', () => ({
   getPlayerSignatures: vi.fn(),
+  listPlayerIdsWithSignatures: vi.fn(),
   upsertPlayerSignatures: vi.fn(),
 }));
 
-import { updateSignatures } from '../signatures';
-import { getAllTimePlayerAggregates } from '@/lib/supabase/queries/aggregates';
-import { getPlayerSignatures, upsertPlayerSignatures } from '@/lib/supabase/queries/signatures';
+import { recomputeAllSignatures, updateSignatures } from '../signatures';
+import { getAllTimePlayerAggregates, listAllTimePlayerIdsBroughtAtLeast } from '@/lib/supabase/queries/aggregates';
+import { getPlayerSignatures, listPlayerIdsWithSignatures, upsertPlayerSignatures } from '@/lib/supabase/queries/signatures';
 import { SIGNATURE_THRESHOLDS } from '@/types/signature';
 
 beforeEach(() => {
@@ -224,5 +226,38 @@ describe('updateSignatures', () => {
     expect(SIGNATURE_THRESHOLDS).toHaveLength(6);
     expect(SIGNATURE_THRESHOLDS[0]).toBe(10);
     expect(SIGNATURE_THRESHOLDS[5]).toBe(50);
+  });
+});
+
+// ─── recomputeAllSignatures ─────────────────────────────────────────
+
+describe('recomputeAllSignatures', () => {
+  it('recomputes every signature holder and every player at the first threshold, each once', async () => {
+    vi.mocked(listPlayerIdsWithSignatures).mockResolvedValue(['holder', 'both']);
+    vi.mocked(listAllTimePlayerIdsBroughtAtLeast).mockResolvedValue(['both', 'newcomer']);
+    vi.mocked(getAllTimePlayerAggregates).mockResolvedValue([]);
+    vi.mocked(getPlayerSignatures).mockResolvedValue(null);
+    vi.mocked(upsertPlayerSignatures).mockImplementation(async (playerId, signatures) => ({
+      id: `row-${playerId}`, player_id: playerId, signatures, updated_at: '2026-01-01T00:00:00Z',
+    }));
+
+    await expect(recomputeAllSignatures()).resolves.toBe(3);
+
+    expect(listAllTimePlayerIdsBroughtAtLeast).toHaveBeenCalledWith(SIGNATURE_THRESHOLDS[0]);
+    expect(vi.mocked(upsertPlayerSignatures).mock.calls.map(([playerId]) => playerId)).toEqual(['holder', 'both', 'newcomer']);
+  });
+
+  it('a holder whose counts fell below the first threshold ends with no signature', async () => {
+    vi.mocked(listPlayerIdsWithSignatures).mockResolvedValue(['holder']);
+    vi.mocked(listAllTimePlayerIdsBroughtAtLeast).mockResolvedValue([]);
+    vi.mocked(getAllTimePlayerAggregates).mockResolvedValue([makeAggregate({ total_brought: SIGNATURE_THRESHOLDS[0] - 1 })]);
+    vi.mocked(getPlayerSignatures).mockResolvedValue(null);
+    vi.mocked(upsertPlayerSignatures).mockImplementation(async (playerId, signatures) => ({
+      id: 'row', player_id: playerId, signatures, updated_at: '2026-01-01T00:00:00Z',
+    }));
+
+    await recomputeAllSignatures();
+
+    expect(upsertPlayerSignatures).toHaveBeenCalledWith('holder', []);
   });
 });

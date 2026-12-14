@@ -18,8 +18,30 @@ vi.mock('@/lib/match/aggregate-queue', () => ({
 }));
 
 vi.mock('@/lib/revalidation', () => ({
+  expireSeasonReads: vi.fn(),
   revalidateMatchPages: vi.fn(async () => {}),
   revalidatePublicPath: vi.fn(),
+}));
+
+vi.mock('@/lib/rating/storage-mode', () => ({
+  resolveRatingStorageMode: vi.fn(async () => 'legacy'),
+}));
+
+vi.mock('@/lib/gamification/signatures', () => ({
+  recomputeAllSignatures: vi.fn(async () => 0),
+}));
+
+vi.mock('@/lib/league-phase/phase-aggregate-storage', () => ({
+  getPhaseAggregateJobStats: vi.fn(),
+  processPhaseAggregateJobs: vi.fn(),
+  getNewestPhaseGameCreatedAt: vi.fn(),
+  listPhaseGameIdsWithLiveIncrementJobs: vi.fn(),
+  listPhaseGamesForAggregateRebuild: vi.fn(),
+  getPhaseAggregateSeasonId: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase/queries/phase-games', () => ({
+  getPhaseBattleStatsByGame: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase/queries/aggregate-rebuild-lock', () => ({
@@ -44,6 +66,14 @@ import {
   listGamesForAggregateRebuild,
 } from '@/lib/supabase/queries/games';
 import { getAggregateJobStats, listGameIdsWithLiveIncrementJobs, processAggregateJobs } from '@/lib/match/aggregate-queue';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
+import { recomputeAllSignatures } from '@/lib/gamification/signatures';
+import {
+  getNewestPhaseGameCreatedAt,
+  listPhaseGameIdsWithLiveIncrementJobs,
+  listPhaseGamesForAggregateRebuild,
+} from '@/lib/league-phase/phase-aggregate-storage';
+import { getPhaseBattleStatsByGame } from '@/lib/supabase/queries/phase-games';
 import type { ScopeGameRow } from '@/lib/supabase/queries/games';
 import type { BattleStat } from '@/types/game';
 
@@ -180,6 +210,69 @@ describe('rebuildAggregatesForScope — fence against the aggregate queue', () =
 
     expect(order).toEqual(['clear', 'fence']);
     expect(listGamesForAggregateRebuild).toHaveBeenCalledWith('league', 's1', 0, 100, '2026-10-19T00:00:00Z');
+  });
+});
+
+describe('rebuildAggregatesForScope — storage mode and signatures', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(resolveRatingStorageMode).mockResolvedValue('legacy');
+    vi.mocked(recomputeAllSignatures).mockResolvedValue(2);
+    vi.mocked(clearAggregatesForScope).mockResolvedValue({ aggregatesDeleted: 0, playerAggregatesDeleted: 0 });
+    vi.mocked(updateAggregatesForScope).mockResolvedValue(undefined);
+    vi.mocked(getBattleStatsByGame).mockResolvedValue([stat('p1')]);
+    vi.mocked(getPhaseBattleStatsByGame).mockResolvedValue([stat('p1')]);
+    vi.mocked(getNewestGameCreatedAt).mockResolvedValue('2026-10-19T00:00:00Z');
+    vi.mocked(getNewestPhaseGameCreatedAt).mockResolvedValue('2026-10-19T00:00:00Z');
+    vi.mocked(listGameIdsWithLiveIncrementJobs).mockResolvedValue(new Set());
+    vi.mocked(listPhaseGameIdsWithLiveIncrementJobs).mockResolvedValue(new Set());
+  });
+
+  it.each(['all_time', 'league'] as const)('a %s rebuild in phase mode counts the league-phase games as well', async (scope) => {
+    vi.mocked(resolveRatingStorageMode).mockResolvedValue('phase');
+    vi.mocked(listPhaseGamesForAggregateRebuild)
+      .mockResolvedValueOnce([{ game_id: 'pg1', phase_id: 'ph1', season_id: 's1', exclude_all_time: false, live_increment_job: false }])
+      .mockResolvedValueOnce([]);
+    vi.mocked(listGamesForAggregateRebuild)
+      .mockResolvedValueOnce([gameRow('g1', 't1', null, false)])
+      .mockResolvedValueOnce([]);
+
+    const result = await rebuildAggregatesForScope(scope, scope === 'league' ? 's1' : null);
+
+    expect(result.gamesProcessed).toBe(2);
+    expect(getPhaseBattleStatsByGame).toHaveBeenCalledWith('pg1');
+    expect(getBattleStatsByGame).toHaveBeenCalledWith('g1');
+  });
+
+  it('a tournament rebuild never reads the storage mode (a tournament holds standalone games only)', async () => {
+    vi.mocked(listGamesForAggregateRebuild).mockResolvedValueOnce([]);
+
+    await rebuildAggregatesForScope('tournament', 't1');
+
+    expect(resolveRatingStorageMode).not.toHaveBeenCalled();
+    expect(listPhaseGamesForAggregateRebuild).not.toHaveBeenCalled();
+  });
+
+  it.each(['legacy', 'phase'] as const)('an all_time rebuild in %s mode recomputes the signatures after the recount', async (mode) => {
+    vi.mocked(resolveRatingStorageMode).mockResolvedValue(mode);
+    const order: string[] = [];
+    vi.mocked(updateAggregatesForScope).mockImplementation(async () => { order.push('recount'); });
+    vi.mocked(recomputeAllSignatures).mockImplementation(async () => { order.push('signatures'); return 2; });
+    vi.mocked(listGamesForAggregateRebuild).mockResolvedValueOnce([gameRow('g1', 't1', null, false)]).mockResolvedValueOnce([]);
+    vi.mocked(listPhaseGamesForAggregateRebuild).mockResolvedValue([]);
+
+    const result = await rebuildAggregatesForScope('all_time', null);
+
+    expect(order).toEqual(['recount', 'signatures']);
+    expect(result.signaturesRecomputed).toBe(2);
+  });
+
+  it.each([['league', 's1'], ['tournament', 't1']] as const)('a %s rebuild leaves the signatures alone', async (scope, id) => {
+    vi.mocked(listGamesForAggregateRebuild).mockResolvedValue([]);
+
+    await rebuildAggregatesForScope(scope, id);
+
+    expect(recomputeAllSignatures).not.toHaveBeenCalled();
   });
 });
 

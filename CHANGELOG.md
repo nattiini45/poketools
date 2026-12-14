@@ -313,6 +313,8 @@ Version 0.6.0 (`package.json`, `package-lock.json`); rename this section to `[0.
 
 ### Fixed
 
+- Signatures count league-phase games again in storage mode `phase`. An all_time or league aggregate rebuild there (the admin data tools, `POST /api/admin/aggregates`) recounted standalone games only and dropped every league-phase game from the counts signatures and the global usage tables read; it now recounts both streams. Every all_time rebuild ends by recomputing the signatures (`signaturesRecomputed` in the response), so a rebuild or a league delete no longer leaves stale slots. Run one all_time rebuild after deploying to repair counts that earlier rebuilds left behind.
+
 - Native bracket regeneration refuses a scheduled match with saved games before it starts cascading resets. Clear or resolve those games before rebuilding the bracket.
 
 - Dormant native rating writes now reject a superseded winner or completion token. Mixed rating replacement validates the full countable match stream, including previously unrated matches made countable by a league flag change, before replacing shared projections.

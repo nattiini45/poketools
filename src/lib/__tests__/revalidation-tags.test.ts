@@ -57,6 +57,12 @@ vi.mock('@/lib/match/aggregate-queue', () => ({
   listGameIdsWithLiveIncrementJobs: vi.fn(async () => new Set<string>()),
   processAggregateJobs: vi.fn(),
 }));
+vi.mock('@/lib/rating/storage-mode', () => ({
+  resolveRatingStorageMode: vi.fn(async () => 'legacy'),
+}));
+vi.mock('@/lib/gamification/signatures', () => ({
+  recomputeAllSignatures: vi.fn(async () => 0),
+}));
 
 import {
   EXPIRE_NOW,
