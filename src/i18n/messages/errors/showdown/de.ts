@@ -21,4 +21,7 @@ export default defineDe<typeof en>()({
   showdown_battle_invalid_state: 'Der Showdown-Kampf kann aus seinem aktuellen Status nicht überführt werden.',
   showdown_battle_assign_invalid: 'Ungültige Spielzuordnung für diesen Showdown-Kampf.',
   showdown_battle_in_progress: 'Dieser Showdown-Kampf wird noch erfasst. Versuch es später erneut.',
+  showdown_battle_id_invalid: 'Ungültige Showdown-Kampf-ID.',
+  showdown_replay_not_found: 'Für diesen Showdown-Kampf gibt es kein Replay.',
+  showdown_replay_log_failed: 'Das Showdown-Kampflog konnte nicht geladen werden.',
 });

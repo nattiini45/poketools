@@ -28,10 +28,13 @@ showdown.plc-toolkit.com {
 	}
 	@socket path /showdown/*
 	reverse_proxy @socket 127.0.0.1:8000
+	rewrite /replay/* /replay.html
 	root * /srv/showdown/client/current
 	file_server
 }
 ```
+
+`rewrite /replay/* /replay.html` serves the replay viewer of the client fork for every `/replay/<battleId>` URL ([spec](./README.md#replay-viewer)). It needs a client release that contains `replay.html` (client fork commit with `plc-replay.html`); deploy that release first, then add the rewrite and `systemctl reload caddy`.
 
 Caddy obtains and renews the Let's Encrypt certificate itself once DNS points at the box. Confirm the socket path the client uses (`/showdown/` for SockJS and the WebSocket upgrade) against the client config before going live; Caddy upgrades WebSockets on `reverse_proxy` without extra settings.
 
@@ -128,7 +131,8 @@ Nightly (systemd timer, 03:30): tar of `/srv/showdown/server/config` (without th
 
 ## Rollback
 
-- Client: point `current` back at the previous release (one `ln -sfn`).
+- Client: point `current` back at the previous release (one `ln -sfn`). A release without `replay.html` makes `/replay/<battleId>` answer 404 until the rewrite is removed or a viewer release is back.
+- Replay viewer: remove the `rewrite /replay/* /replay.html` line and reload Caddy; PokéTools keeps storing viewer URLs, which then answer 404 until it is back.
 - Server: `git checkout <previous commit>`, rebuild, restart (drain battles first).
 - Login bridge broken: set the client's `Config.plcAssertionUrl` empty in a new artifact, which falls back to unregistered names, or stop the server; never re-enable PS main's loginserver key.
 - Formats: the timer keeps the last good `plc-formats.json`; a bad fetch never replaces it.

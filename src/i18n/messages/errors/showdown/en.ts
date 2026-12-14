@@ -22,4 +22,7 @@ export default {
   showdown_battle_invalid_state: 'Showdown battle cannot transition from its current state.',
   showdown_battle_assign_invalid: 'Invalid match assignment for this Showdown battle.',
   showdown_battle_in_progress: 'This Showdown battle is still being recorded. Retry later.',
+  showdown_battle_id_invalid: 'Invalid Showdown battle id.',
+  showdown_replay_not_found: 'No replay of this Showdown battle is available.',
+  showdown_replay_log_failed: 'Failed to load the Showdown battle log',
 } as const;

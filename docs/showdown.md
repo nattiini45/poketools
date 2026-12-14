@@ -11,6 +11,7 @@ The Showdown module owns PokéTools' integration with a self-hosted Pokémon Sho
 - Live staff export (`GET /api/showdown/staff`) synced by the server's `plc-bridge` plugin.
 - Live pinned ruleset format export (`GET /api/showdown/formats`) consumed by the Showdown server's format sync script (`sync-plc-formats.mjs` in `poketools-showdown-server`).
 - Battle-result webhook ingestion (`POST /api/showdown/battle-result`) backed by `showdown_battles`, the `showdown.battle` state machine, draft/EPB roster checks, and the `/admin/showdown` admin inbox (`retry` and `assign`).
+- Replay viewing: a recorded game links to the replay viewer on the Showdown host (`<NEXT_PUBLIC_SHOWDOWN_URL>/replay/<battleId>`), which reads the public log from `GET /api/showdown/battles/[battleId]/log` ([spec](./showdown/README.md#replay-viewer)).
 
 ## File Structure
 
@@ -25,6 +26,8 @@ src/lib/showdown/
 ├── public-url.ts       # Client-safe URL normalization and ENABLE_SHOWDOWN gate
 ├── staff.ts            # PokéTools role -> PS globalAuth rank mapper (~ / @ / %, skipping collisions)
 ├── read-capped-body.ts # Streams a request body and stops past a byte cap (webhook 1 MiB limit)
+├── replay-link.ts      # Client-safe replay viewer URL and replayLinkHref (never a showdown:// link)
+├── replay-log.ts       # Public replay of a recorded battle (log without chat/joins), for the viewer
 └── webhook-schema.ts   # Zod schema and 1 MiB body limit for POST /api/showdown/battle-result
 
 src/lib/supabase/queries/
@@ -38,7 +41,8 @@ src/app/
     │   ├── assertion/route.ts                              # POST/OPTIONS RSA-SHA256 SSO assertion
     │   ├── staff/route.ts                                  # GET Bearer-authenticated staff list
     │   ├── formats/route.ts                                # GET Bearer-authenticated [PLC] formats
-    │   └── battle-result/route.ts                          # POST HMAC-signed battle-end webhook
+    │   ├── battle-result/route.ts                          # POST HMAC-signed battle-end webhook
+    │   └── battles/[battleId]/log/route.ts                 # GET public log of a recorded battle (replay viewer)
     └── admin/showdown/battles/
         ├── route.ts                                        # GET paged admin inbox
         └── [battleId]/{retry,assign}/route.ts              # POST admin retry & match assignment
@@ -51,6 +55,8 @@ src/app/
 - `verifyBearerSecret(...)` / `verifyShowdownWebhookSignature(...)` (`auth.ts`) — timing-safe Bearer and `±10m` HMAC-SHA256 verification.
 - `buildShowdownStaffList(...)` (`staff.ts`) — maps superadmin (`~`), site admin (`@`), and resource admin (`%`), excluding inactive/invalid/colliding usernames.
 - `buildShowdownFormatsExport(...)` (`formats.ts`) — converts pinned live `ruleset_definition_versions` to PS format entries via `toShowdownFormatEntry` (`src/lib/pkmn/showdown-challenge.ts`).
+- `showdownReplayViewerUrl(battleId)` / `replayLinkHref(replayUrl)` (`replay-link.ts`) — the viewer URL a recorded game stores, and the `href` every replay link renders (`showdown://<battleId>` becomes the viewer URL, or no link without a Showdown host; only http(s) links pass).
+- `loadPublicShowdownReplay(battleId)` / `publicReplayLog(rawLog)` (`replay-log.ts`) — a `recorded` battle whose game still exists, in the replay JSON shape, with chat, join, leave and rename lines removed; anything else is null.
 - `showdownBattleMachine` (`battle-state.ts`) — explicit state machine registered in `src/lib/state-machine/registry.ts` (see [State Machines](./state-machines.md)).
 - `ingestShowdownBattle(...)` / `evaluateShowdownBattle(...)` / `assignShowdownBattleToMatch(...)` (`ingest.ts`) — idempotent ingest on `battle_id`, auto-match on a single open tournament or native phase match pinning the format, draft/EPB roster validation, and game recording through `recordGameResult` / `recordAdminPhaseReplay` (landing in `submitted` with the 24 h auto-confirm window; no upload to `replay.pokemonshowdown.com`).
 
@@ -73,6 +79,7 @@ src/app/
 | `GET /api/showdown/staff` | `Bearer SHOWDOWN_SYNC_SECRET` | Export active staff ranks (`~`, `@`, `%`) |
 | `GET /api/showdown/formats` | `Bearer SHOWDOWN_SYNC_SECRET` | Export `[PLC]` formats for pinned live competitions |
 | `POST /api/showdown/battle-result` | HMAC-SHA256 (`SHOWDOWN_WEBHOOK_SECRET`, `±10m`) | Idempotent battle-end ingest (1 MiB cap) |
+| `GET /api/showdown/battles/[battleId]/log` | Public (CORS: Showdown host, no credentials; 60/min per IP) | Log of a recorded battle for the replay viewer; CDN-cached |
 | `GET /api/admin/showdown/battles` | Live `requireAdmin()` | Paged Showdown battle inbox (omits `raw_log`) |
 | `POST /api/admin/showdown/battles/[battleId]/retry` | Live `requireAdmin()` | Reset unresolved/failed battle to `received` and re-evaluate |
 | `POST /api/admin/showdown/battles/[battleId]/assign` | Live `requireAnyAdmin()` + target match scope | Assign unresolved battle to a specific match |
@@ -82,7 +89,10 @@ src/app/
 - `src/lib/showdown/__tests__/public-url.test.ts` — URL validation and feature-flag gating.
 - `src/lib/showdown/__tests__/assertion.test.ts` — RSA-SHA256 signer + ported PS `validateToken` fixture.
 - `src/lib/showdown/__tests__/staff.test.ts` — role ranking and collision filtering.
-- `src/lib/showdown/__tests__/ingest.test.ts` — `recorded` (legacy & phase), `duplicate`, `unmatched`, `ambiguous`, `roster_violation`, `failed`.
+- `src/lib/showdown/__tests__/ingest.test.ts` — `recorded` (legacy & phase), `duplicate`, `unmatched`, `ambiguous`, `roster_violation`, `failed`; the stored replay viewer URL.
+- `src/lib/showdown/__tests__/replay-link.test.ts` — viewer URL, battle id whitelist, `showdown://` mapping, no script or unknown links.
+- `src/lib/showdown/__tests__/replay-log.test.ts` — only recorded games with a game are public; chat and joins removed.
+- `src/app/api/showdown/battles/[battleId]/log/__tests__/route.test.ts` — CORS, cache headers, 400/404/429/503, safe 500.
 - `src/app/api/showdown/assertion/__tests__/route.test.ts` — CORS, live auth, suspension, collision, rate limit.
 - `src/app/api/showdown/staff/__tests__/route.test.ts` — Bearer auth + `expectNoPrivatePlayerData`.
 - `src/app/api/showdown/formats/__tests__/route.test.ts` — Bearer auth + zero league/UUID leakage.

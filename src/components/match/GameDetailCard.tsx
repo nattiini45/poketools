@@ -16,6 +16,7 @@ import { enumLabel } from '@/i18n/content/enum-label';
 import { enumMessages } from '@/i18n/messages/enums';
 import { matchMessages } from '@/i18n/messages/match';
 import { localizeSpecies } from '@/lib/pkmn/i18n/names/species';
+import { replayLinkHref } from '@/lib/showdown/replay-link';
 import type { GameSummary } from '@/types/match';
 import type { BattleStat } from '@/types/game';
 
@@ -150,6 +151,7 @@ export default function GameDetailCard({
         : null;
 
   const showManuallyEditedBadge = game.source === 'ps_replay' && game.stats_locked;
+  const replayHref = replayLinkHref(game.replay_url);
 
   function handleEditClick() {
     setCollapsed(false);
@@ -209,9 +211,9 @@ export default function GameDetailCard({
           )}
         </div>
         <div className="flex items-center gap-2" data-export-hide>
-          {game.replay_url && (
+          {replayHref && (
             <a
-              href={game.replay_url}
+              href={replayHref}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-6 items-center rounded-[3px] text-body font-[550] text-accent-ink hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus"

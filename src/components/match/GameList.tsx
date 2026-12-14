@@ -5,6 +5,7 @@ import { useT } from '@/i18n/client';
 import { enumLabel } from '@/i18n/content/enum-label';
 import { enumMessages } from '@/i18n/messages/enums';
 import { matchMessages } from '@/i18n/messages/match';
+import { replayLinkHref } from '@/lib/showdown/replay-link';
 import type { GameSummary } from '@/types/match';
 
 interface GameListProps {
@@ -39,6 +40,7 @@ export default function GameList({
             : game.winner_id === player2Id
               ? player2Name
               : null;
+        const replayHref = replayLinkHref(game.replay_url);
 
         return (
           <div
@@ -54,9 +56,9 @@ export default function GameList({
               )}
             </span>
             <Badge variant="gray" size="sm">{enumLabel(tEnum, 'gameSource', game.source)}</Badge>
-            {game.replay_url && (
+            {replayHref && (
               <a
-                href={game.replay_url}
+                href={replayHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-caption font-[550] text-accent-ink underline-offset-4 hover:underline"

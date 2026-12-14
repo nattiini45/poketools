@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   insertShowdownBattleReceived: vi.fn(),
@@ -73,7 +73,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { ingestShowdownBattle, type ShowdownBattleWebhookPayload } from '../ingest';
+import { assignShowdownBattleToMatch, ingestShowdownBattle, type ShowdownBattleWebhookPayload } from '../ingest';
 import { ReplayAlreadyRecordedError } from '@/lib/supabase/queries/games';
 import type { ShowdownBattleRow } from '@/lib/supabase/queries/showdown-battles';
 
@@ -436,5 +436,61 @@ describe('ingestShowdownBattle', () => {
     const dupHashRes = await ingestShowdownBattle(makePayload());
     expect(dupHashRes.status).toBe('failed');
     expect(dupHashRes.errorCode).toBe('replay_already_recorded');
+  });
+});
+
+describe('replay link of a game recorded from Showdown', () => {
+  const VIEWER_URL = 'https://showdown.plc-toolkit.com/replay/battle-plcgen9ouv1-42';
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'true');
+    vi.stubEnv('NEXT_PUBLIC_SHOWDOWN_URL', 'https://showdown.plc-toolkit.com');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('stores the replay viewer URL of the Showdown host on a tournament game', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
+
+    await ingestShowdownBattle(makePayload());
+
+    const input = mocks.recordGameResult.mock.calls[0][0];
+    expect(input.replay.url).toBe(VIEWER_URL);
+  });
+
+  it('stores the replay viewer URL of the Showdown host on a league phase game', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
+    mocks.findOpenMatchesForShowdownBattle.mockResolvedValue([
+      { kind: 'phase', matchId: 'pmatch-1', phaseId: 'phase-1', seasonId: 'season-1', player1Id: 'player-red', player2Id: 'player-blue' },
+    ]);
+    mocks.getSeasonById.mockResolvedValue({ id: 'season-1', format_type: 'standard' });
+    mocks.getInitialPoolForPlayer.mockResolvedValue(null);
+    mocks.recordAdminPhaseReplay.mockResolvedValue({ game_id: 'pgame-1', bo_reached: true });
+
+    await ingestShowdownBattle(makePayload());
+
+    const input = mocks.recordAdminPhaseReplay.mock.calls[0][1];
+    expect(input.replay.url).toBe(VIEWER_URL);
+  });
+
+  it('stores the replay viewer URL when an admin assigns a battle by hand', async () => {
+    await assignShowdownBattleToMatch({
+      battle: makeRow({ status: 'unmatched' }),
+      candidate: {
+        kind: 'match',
+        matchId: 'match-1',
+        tournamentId: 'tourney-1',
+        seasonId: null,
+        player1Id: 'player-red',
+        player2Id: 'player-blue',
+      },
+      sidePlayerIds: ['player-red', 'player-blue'],
+      actor: { playerId: 'admin-1', name: 'Admin' },
+    });
+
+    const input = mocks.recordGameResult.mock.calls[0][0];
+    expect(input.replay.url).toBe(VIEWER_URL);
   });
 });

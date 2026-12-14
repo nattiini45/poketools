@@ -161,9 +161,18 @@ PokéTools side, route `src/app/api/showdown/battle-result/route.ts`, logic in `
 3. Resolve: format id to ruleset version (regenerate the id from the pinned versions), the two PS userids to players through `players.ps_username`, then the one open match between those two players in a season or tournament pinning that version. Zero or several candidates: store `unmatched` / `ambiguous` and surface it in the admin view; never guess.
 4. Write through the normal pipeline, exactly as a replay import does (`src/app/api/admin/matches/[id]/replay-import/route.ts`): phase-storage aware resolution (`src/lib/league-phase/admin-replay.ts` for league phases), `recordGameResult` in `src/lib/pkmn/game-pipeline.ts` with the log parsed by `src/lib/pkmn/replay.ts`, which enqueues the aggregate job (`enqueueAggregateJob`, `src/lib/match/aggregate-queue.ts`), match status moves only through the match state machine (`validateTransition` in `src/lib/tournament/match-state.ts` with a guarded UPDATE), result effects through `src/lib/match/result-effects.ts`, cache expiry through `expireTournamentReads` / `expireSeasonReads` (`src/lib/revalidation.ts`), and `logAuditEvent` with actor "showdown-webhook". The roster check of draft and point-buy leagues runs here; a team outside the roster stores `roster_violation` and records nothing, for an admin to decide.
 5. Whether a game from the webhook confirms the match or awaits the players' confirmation follows the existing submit-and-confirm rules of that competition. Built: the battle's winner is recorded as the submitter (not an admin), so a decided series waits for confirmation with the 24 h auto-confirm of replay sources ([build plan](./build-plan.md), open question 3).
-6. Own replay host (upstream `routes.replays`) is not in scope: the stored log is the replay. Linking a PokéTools match page to the log is part of phase 3.
+6. Own replay host (upstream `routes.replays`) is not in scope: the stored log is the replay. The recorded game's `replay_url` is the replay viewer on our Showdown host (next section).
 
 The new table follows the hard rules: RLS enabled, `GRANT ... TO service_role` explicitly, no grant to `anon` or `authenticated`, classification in `league_trash__inventory()` by a new migration because it references matches, row types in `src/types/database.ts`, and a state machine for `showdown_battles.status` (`received → recorded | unmatched | ambiguous | roster_violation | failed`, admin `retry` back to `received`) registered in `src/lib/state-machine/registry.ts` with `npm run docs:state-machines` rerun.
+
+## Replay viewer
+
+A game recorded from our Showdown server links to `<NEXT_PUBLIC_SHOWDOWN_URL>/replay/<battleId>` (`showdownReplayViewerUrl`, `src/lib/showdown/replay-link.ts`). That page belongs to the client fork, not to PokéTools (AGPL code stays on the PS host):
+
+- Client fork: `play.pokemonshowdown.com/plc-replay.html` (built to `replay.html`) and `play.pokemonshowdown.com/src/plc-replay.ts`. It takes the battle id from the path, fetches `<Config.plcApiOrigin>/api/showdown/battles/<battleId>/log` without credentials, and plays it with the normal battle engine and replay controls (play, pause, turn steps, go to turn, switch sides, speed, colour scheme, music). It opens paused at turn 0, so the result shows only when the viewer plays to the end.
+- Host: Caddy rewrites `/replay/*` to `/replay.html` ([Operations](./ops.md#provisioning), step 6).
+- PokéTools: `GET /api/showdown/battles/[battleId]/log` (`src/app/api/showdown/battles/[battleId]/log/route.ts`, `src/lib/showdown/replay-log.ts`). **Public**, because the log is the spectator log of a public battle room and the game it belongs to is already on a public match page; replays are opened from the match page, the replay library and Discord posts by people without a PokéTools session, on another origin. It serves only a battle in state `recorded` whose game still exists, answers in the replay.pokemonshowdown.com JSON shape (`id`, `format`, `players`, `uploadtime`, `log`), and drops chat, join, leave and rename lines from the log. CORS allows `NEXT_PUBLIC_SHOWDOWN_URL` only, without credentials. Every answer (found, missing or invalid) is cached `public, max-age=60, s-maxage=60`, so the log of a game deleted later leaves the CDN within a minute; per-IP rate limit 60 per minute on CDN misses. Off (503 `showdown_not_configured`) while `NEXT_PUBLIC_ENABLE_SHOWDOWN` or `NEXT_PUBLIC_SHOWDOWN_URL` is unset.
+- Rows ingested before the viewer existed store `showdown://<battleId>`; `replayLinkHref` renders those as the viewer link, or as no link without a Showdown host. Without a host at ingest time the game keeps `showdown://<battleId>`. Each battle has its own URL, so the per-match duplicate replay check is unaffected.
 
 ## Security notes
 
@@ -173,7 +182,7 @@ The new table follows the hard rules: RLS enabled, `GRANT ... TO service_role` e
 - `exports.proxyip` set to the reverse proxy's address only (loopback when Caddy runs on the box), otherwise any client could spoof `X-Forwarded-For` and dodge IP bans.
 - The PS server is internet-facing chat: moderation is by the synced staff; `exports.autolockdown` stays on; chat rooms other than lobby are optional.
 - No Supabase credential ever reaches the VPS; it talks to PokéTools over the three endpoints only.
-- No PokéTools endpoint reflects private player data to the PS server beyond ps userids and staff group symbols.
+- No PokéTools endpoint reflects private player data to the PS server beyond ps userids and staff group symbols. The public replay log carries only what the battle room showed spectators, minus chat and joins.
 
 ## Licence obligations
 

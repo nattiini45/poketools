@@ -120,8 +120,14 @@ the server-side client. The upstream writers that populate the rows it reads:
   [Match](./match.md)).
 - `POST /api/showdown/battle-result` — HMAC-signed webhook from the self-hosted
   Pokémon Showdown server; stores the public battle log in `showdown_battles`
-  and binds the recorded game with `showdown://{battleId}` (no upload to
-  `replay.pokemonshowdown.com`). See [Showdown](./showdown.md).
+  and binds the recorded game with the replay viewer URL on our Showdown host,
+  `<NEXT_PUBLIC_SHOWDOWN_URL>/replay/{battleId}` (no upload to
+  `replay.pokemonshowdown.com`). The viewer reads the log from
+  `GET /api/showdown/battles/{battleId}/log`. Rows stored before the viewer
+  carry `showdown://{battleId}`; `replayLinkHref`
+  (`src/lib/showdown/replay-link.ts`) links them to the viewer, or shows no
+  link without a Showdown host. Every place that renders a `replay_url` as a
+  link goes through `replayLinkHref`. See [Showdown](./showdown/README.md#replay-viewer).
 
 ## Dependencies
 

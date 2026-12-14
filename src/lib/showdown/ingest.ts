@@ -14,6 +14,7 @@ import { recordAdminPhaseReplay } from '@/lib/league-phase/admin-replay';
 import type { PhaseAggregateOwner } from '@/lib/league-phase/phase-aggregate-storage';
 import { showdownFormatName, toShowdownFormatId } from '@/lib/pkmn/showdown-challenge';
 import { toShowdownId } from '@/lib/showdown/assertion';
+import { showdownReplayViewerUrl } from '@/lib/showdown/replay-link';
 import { showdownBattleMachine, type ShowdownBattleStatus } from '@/lib/showdown/battle-state';
 import { listPinnedLiveRulesetVersions } from '@/lib/supabase/queries/ruleset-definitions';
 import {
@@ -119,8 +120,14 @@ export async function checkShowdownBattleRosters(params: {
   return violations;
 }
 
+/**
+ * The game's `replay_url`: the replay viewer on our Showdown host (it reads the stored log through
+ * `GET /api/showdown/battles/[battleId]/log`). Without a configured host it keeps the internal
+ * `showdown://<battleId>` reference, which `replayLinkHref` renders as the viewer once a host is set,
+ * and as no link until then. Each battle keeps a distinct URL, so the per-match duplicate check holds.
+ */
 function replayUrlForBattle(battleId: string): string {
-  return `showdown://${battleId}`;
+  return showdownReplayViewerUrl(battleId) ?? `showdown://${battleId}`;
 }
 
 function safeDetailMessage(err: unknown): string {
