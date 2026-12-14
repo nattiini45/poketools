@@ -17,6 +17,9 @@
       "@pack-format-providers": [
         "../../src/format-packs/example/extensions/format-providers"
       ],
+      "@pack-signature-providers": [
+        "../../src/format-packs/example/extensions/signature-providers"
+      ],
       "server-only": [
         "../../src/test/server-only-stub.ts"
       ],
