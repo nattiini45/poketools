@@ -6,6 +6,7 @@ import {
 } from '@/lib/supabase/queries/signatures';
 import { listSignatureSupplementPlayers, loadSignatureSupplement } from '@/lib/pack-extensions/signature-providers';
 import type { SupplementaryAppearanceRow } from '@/lib/pack-extensions/types';
+import { logger, serializeError } from '@/lib/logger';
 import { SIGNATURE_THRESHOLDS, type SignaturePokemon } from '@/types/signature';
 
 /** One Pokémon's counts behind a signature slot: line-up appearances, plus the live wins, games and KOs. */
@@ -115,7 +116,8 @@ export async function updateSignatures(playerId: string): Promise<SignaturePokem
  * each player the active pack has supplementary line-up appearances for. Every all_time rebuild calls it
  * (`rebuildAggregatesForScope`, `rebuildMixedAggregatesForScope`): signatures are a projection of the all_time
  * counts, and a rebuild that leaves them alone shows the old slots until each player's next completed match.
- * Sequential, one player at a time; returns how many players it recomputed.
+ * Sequential, one player at a time; returns how many players it recomputed. A player whose recompute fails is logged
+ * and skipped, and the run ends with a `SignatureRecomputeError` naming the failed players.
  */
 export async function recomputeAllSignatures(): Promise<number> {
   const [holders, candidates, supplemented] = await Promise.all([
@@ -124,8 +126,32 @@ export async function recomputeAllSignatures(): Promise<number> {
     listSignatureSupplementPlayers(),
   ]);
   const playerIds = [...new Set([...holders, ...candidates, ...supplemented])];
+  const failedPlayerIds: string[] = [];
   for (const playerId of playerIds) {
-    await updateSignatures(playerId);
+    try {
+      await updateSignatures(playerId);
+    } catch (err) {
+      failedPlayerIds.push(playerId);
+      logger.error('signatures', 'signature recompute failed for one player; continuing with the others', {
+        code: 'signature_recompute_player_failed',
+        playerId,
+        error: serializeError(err),
+      });
+    }
+  }
+  if (failedPlayerIds.length > 0) {
+    throw new SignatureRecomputeError(playerIds.length - failedPlayerIds.length, failedPlayerIds);
   }
   return playerIds.length;
+}
+
+/** A full recompute that visited every player but could not store some of them (each failure is logged on its own). */
+export class SignatureRecomputeError extends Error {
+  constructor(
+    readonly recomputed: number,
+    readonly failedPlayerIds: readonly string[],
+  ) {
+    super(`signatures of ${failedPlayerIds.length} player(s) could not be recomputed`);
+    this.name = 'SignatureRecomputeError';
+  }
 }

@@ -36,7 +36,8 @@ import {
 } from '@/lib/league-phase/phase-aggregate-storage';
 import { getPhaseBattleStatsByGame } from '@/lib/supabase/queries/phase-games';
 import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
-import { recomputeAllSignatures } from '@/lib/gamification/signatures';
+import { recomputeAllSignatures, SignatureRecomputeError } from '@/lib/gamification/signatures';
+import { logger, serializeError } from '@/lib/logger';
 
 const DEFAULT_BATCH_SIZE = 50;
 const DEFAULT_MAX_ROUNDS = 100;
@@ -87,18 +88,41 @@ export interface RebuildAggregatesForScopeResult {
   playerAggregatesDeleted: number;
   /** all_time rebuilds only: players whose signatures were recomputed from the rebuilt counts. */
   signaturesRecomputed?: number;
+  /** all_time rebuilds only, set when the signature recompute failed after the counts were committed. */
+  signatureRecomputeError?: 'signature_recompute_failed';
+  /** With `signatureRecomputeError`: players whose recompute failed; absent when the players to visit could not be read. */
+  signaturesFailed?: number;
 }
 
 /**
  * Signatures are a projection of the all_time player aggregates (`updateSignatures`), so an all_time rebuild
- * recomputes them once the rebuild lock is released. Other scopes do not feed signatures.
+ * recomputes them once the rebuild lock is released. Other scopes do not feed signatures. The counts are committed by
+ * then, so a failed recompute does not fail the rebuild (a league delete would otherwise skip its ratings repair): it
+ * is logged and reported as `signatureRecomputeError`, and the next all_time rebuild or each player's next completed
+ * match recomputes the slots.
  */
 async function withSignaturesAfterAllTime(
   scopeType: AggregateScope,
   result: RebuildAggregatesForScopeResult
 ): Promise<RebuildAggregatesForScopeResult> {
   if (scopeType !== 'all_time') return result;
-  return { ...result, signaturesRecomputed: await recomputeAllSignatures() };
+  try {
+    return { ...result, signaturesRecomputed: await recomputeAllSignatures() };
+  } catch (err) {
+    logger.error('aggregate-rebuild', 'all_time counts are rebuilt, but the signature recompute failed', {
+      code: 'signature_recompute_failed',
+      error: serializeError(err),
+    });
+    if (err instanceof SignatureRecomputeError) {
+      return {
+        ...result,
+        signaturesRecomputed: err.recomputed,
+        signaturesFailed: err.failedPlayerIds.length,
+        signatureRecomputeError: 'signature_recompute_failed',
+      };
+    }
+    return { ...result, signaturesRecomputed: 0, signatureRecomputeError: 'signature_recompute_failed' };
+  }
 }
 
 /**

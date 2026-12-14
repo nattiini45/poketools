@@ -12,13 +12,16 @@ vi.mock('@/lib/pack-extensions/signature-providers', () => ({
   listSignatureSupplementPlayers: vi.fn(),
 }));
 
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() }, serializeError: (err: unknown) => ({ message: String(err) }) }));
+
 vi.mock('@/lib/supabase/queries/signatures', () => ({
   getPlayerSignatures: vi.fn(),
   listPlayerIdsWithSignatures: vi.fn(),
   upsertPlayerSignatures: vi.fn(),
 }));
 
-import { recomputeAllSignatures, updateSignatures } from '../signatures';
+import { recomputeAllSignatures, SignatureRecomputeError, updateSignatures } from '../signatures';
+import { logger } from '@/lib/logger';
 import { getAllTimePlayerAggregates, listAllTimePlayerIdsInLineUpAtLeast } from '@/lib/supabase/queries/aggregates';
 import { listSignatureSupplementPlayers, loadSignatureSupplement } from '@/lib/pack-extensions/signature-providers';
 import { getPlayerSignatures, listPlayerIdsWithSignatures, upsertPlayerSignatures } from '@/lib/supabase/queries/signatures';
@@ -394,5 +397,27 @@ describe('recomputeAllSignatures: supplement players', () => {
     await expect(recomputeAllSignatures()).resolves.toBe(2);
 
     expect(vi.mocked(upsertPlayerSignatures).mock.calls.map(([playerId]) => playerId)).toEqual(['holder', 'archive-only']);
+  });
+});
+
+describe('recomputeAllSignatures: a failing player', () => {
+  it('recomputes the remaining players, logs the failure, then reports it with the counts', async () => {
+    vi.mocked(listPlayerIdsWithSignatures).mockResolvedValue(['first', 'broken', 'last']);
+    vi.mocked(listAllTimePlayerIdsInLineUpAtLeast).mockResolvedValue([]);
+    vi.mocked(getAllTimePlayerAggregates).mockResolvedValue([]);
+    vi.mocked(getPlayerSignatures).mockResolvedValue(null);
+    echoUpsert();
+    vi.mocked(upsertPlayerSignatures).mockImplementationOnce(async (playerId, signatures) => ({
+      id: 'row', player_id: playerId, signatures, supplemented_signatures: null, updated_at: '2026-01-01T00:00:00Z',
+    })).mockRejectedValueOnce(new Error('upsert failed'));
+
+    const error = await recomputeAllSignatures().then(() => null, (err: unknown) => err);
+
+    expect(error).toBeInstanceOf(SignatureRecomputeError);
+    expect(error).toMatchObject({ recomputed: 2, failedPlayerIds: ['broken'] });
+    expect(vi.mocked(upsertPlayerSignatures).mock.calls.map(([playerId]) => playerId)).toEqual(['first', 'broken', 'last']);
+    expect(logger.error).toHaveBeenCalledWith('signatures', expect.any(String), expect.objectContaining({
+      code: 'signature_recompute_player_failed', playerId: 'broken',
+    }));
   });
 });

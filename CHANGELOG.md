@@ -316,6 +316,8 @@ Version 0.6.0 (`package.json`, `package-lock.json`); rename this section to `[0.
 
 ### Fixed
 
+- A failed signature recompute no longer fails the all_time rebuild that ran it. The counts were already committed, so the admin data tools answered 500, and a league delete skipped its ratings and streaks repair and stayed "rebuild pending". The rebuild now completes. A player whose signature write fails is logged and skipped, and the result names the failure (`signatureRecomputeError: 'signature_recompute_failed'`, `signaturesFailed`).
+
 - Signatures count league-phase games again in storage mode `phase`. An all_time or league aggregate rebuild there (the admin data tools, `POST /api/admin/aggregates`) recounted standalone games only and dropped every league-phase game from the counts signatures and the global usage tables read; it now recounts both streams. Every all_time rebuild ends by recomputing the signatures (`signaturesRecomputed` in the response), so a rebuild or a league delete no longer leaves stale slots. Run one all_time rebuild after deploying to repair counts that earlier rebuilds left behind.
 
 - Native bracket regeneration refuses a scheduled match with saved games before it starts cascading resets. Clear or resolve those games before rebuilding the bracket.
