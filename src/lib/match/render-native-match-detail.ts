@@ -20,6 +20,7 @@ import { formatScoresByes, scoringByeRecords } from '@/lib/tournament/byes';
 import { computeStandingsFromContext } from '@/lib/tournament/season-standings';
 import type { MatchRecord } from '@/lib/tournament/types';
 import { resolveContentLocale } from '@/i18n/content-locale';
+import { rosterComparisonHref } from '@/lib/team-comparison';
 
 export async function renderNativeMatchDetail(seasonId: string, match: PublicPhaseMatch, href: string) {
   const phaseId = match.phase_id;
@@ -92,6 +93,7 @@ export async function renderNativeMatchDetail(seasonId: string, match: PublicPha
     proposals,
     nativeConfirmHref: isParticipant || (viewerId && access?.isSiteAdmin) ? `/dashboard/confirm/${match.id}` : undefined,
     nativeSubmitHref: canRecord && (isParticipant || submitAdmin) ? `/dashboard/submit/${match.id}` : undefined,
+    rosterComparisonHref: rosterComparisonHref(seasonId, phase.season_format_type, match.player_1_id, match.player_2_id),
     nativePrepHref: canRecord && isParticipant && (access?.isSiteAdmin || participants.some(player => player.id === viewerId))
       ? `/dashboard/match-prep/${match.id}` : undefined,
   });
