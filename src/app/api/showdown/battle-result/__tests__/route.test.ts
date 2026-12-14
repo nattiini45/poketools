@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
   readShowdownWebhookSecret: vi.fn(),
-  ingestShowdownBattle: vi.fn(),
+  ingestShowdownDelivery: vi.fn(),
 }));
 
 vi.mock('@/lib/showdown/config', () => ({
@@ -12,7 +12,7 @@ vi.mock('@/lib/showdown/config', () => ({
 }));
 
 vi.mock('@/lib/showdown/ingest', () => ({
-  ingestShowdownBattle: mocks.ingestShowdownBattle,
+  ingestShowdownDelivery: mocks.ingestShowdownDelivery,
 }));
 
 vi.mock('@/lib/logger', () => ({
@@ -64,7 +64,7 @@ const VALID_BODY = JSON.stringify({
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.readShowdownWebhookSecret.mockReturnValue(TEST_SECRET);
-  mocks.ingestShowdownBattle.mockResolvedValue({
+  mocks.ingestShowdownDelivery.mockResolvedValue({
     battleId: 'battle-plcgen9ouv1-42',
     status: 'recorded',
     duplicate: false,
@@ -87,7 +87,7 @@ describe('POST /api/showdown/battle-result', () => {
     });
     const res = await POST(makeSignedRequest(body));
     expect(res.status).toBe(200);
-    expect(mocks.ingestShowdownBattle).toHaveBeenCalledWith(
+    expect(mocks.ingestShowdownDelivery).toHaveBeenCalledWith(
       expect.objectContaining({ p1: 'Red', p2: 'Blue', endedAt: new Date(1764700000 * 1000).toISOString() }),
     );
   });
@@ -107,7 +107,7 @@ describe('POST /api/showdown/battle-result', () => {
     const res = await POST(req);
     expect(res.status).toBe(413);
     expect((await res.json()).code).toBe('showdown_webhook_payload_too_large');
-    expect(mocks.ingestShowdownBattle).not.toHaveBeenCalled();
+    expect(mocks.ingestShowdownDelivery).not.toHaveBeenCalled();
   });
 
   it('returns 503 when SHOWDOWN_WEBHOOK_SECRET is not configured', async () => {
@@ -124,7 +124,7 @@ describe('POST /api/showdown/battle-result', () => {
     const json = await res.json();
     expect(res.status).toBe(413);
     expect(json.code).toBe('showdown_webhook_payload_too_large');
-    expect(mocks.ingestShowdownBattle).not.toHaveBeenCalled();
+    expect(mocks.ingestShowdownDelivery).not.toHaveBeenCalled();
   });
 
   it('returns 401 showdown_webhook_signature on invalid HMAC signature', async () => {
@@ -132,7 +132,7 @@ describe('POST /api/showdown/battle-result', () => {
     const json = await res.json();
     expect(res.status).toBe(401);
     expect(json.code).toBe('showdown_webhook_signature');
-    expect(mocks.ingestShowdownBattle).not.toHaveBeenCalled();
+    expect(mocks.ingestShowdownDelivery).not.toHaveBeenCalled();
   });
 
   it('returns 401 showdown_webhook_stale when timestamp is older than 10 minutes', async () => {
@@ -141,7 +141,7 @@ describe('POST /api/showdown/battle-result', () => {
     const json = await res.json();
     expect(res.status).toBe(401);
     expect(json.code).toBe('showdown_webhook_stale');
-    expect(mocks.ingestShowdownBattle).not.toHaveBeenCalled();
+    expect(mocks.ingestShowdownDelivery).not.toHaveBeenCalled();
   });
 
   it('returns 400 showdown_battle_webhook_invalid on malformed JSON or schema', async () => {
@@ -166,6 +166,6 @@ describe('POST /api/showdown/battle-result', () => {
       matchId: 'match-1',
       gameId: 'game-1',
     });
-    expect(mocks.ingestShowdownBattle).toHaveBeenCalledTimes(1);
+    expect(mocks.ingestShowdownDelivery).toHaveBeenCalledTimes(1);
   });
 });

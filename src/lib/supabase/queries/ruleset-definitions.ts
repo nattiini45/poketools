@@ -17,6 +17,7 @@ import 'server-only';
 import { supabase } from '../client';
 import { postgrestQuoted } from '../postgrest-filter';
 import { readBoundedPages } from '../read-bounded-pages';
+import { requireOpenPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import type { Json } from '@/types/database';
 import type { LText } from '@/lib/studio-core/ltext';
 import type { ResolvedRules, RulesetDocument } from '@/lib/ruleset-kit/types';
@@ -683,63 +684,146 @@ export interface LivePinnedRulesetVersion {
   resolved: ResolvedRules;
 }
 
+/** A live stage of a league (a native phase, or a league tournament in legacy route mode) and its pin. */
+export interface LiveLeagueStagePin {
+  versionId: string;
+  status: 'upcoming' | 'active';
+  stageOrder: number;
+}
+
+/** A live league as the Showdown format export sees it: its public name, its pool sources and its pins. */
+export interface LiveLeagueFormatSource {
+  seasonId: string;
+  name: string;
+  formatType: string;
+  pointBuyListId: string | null;
+  seasonVersionId: string | null;
+  stages: LiveLeagueStagePin[];
+}
+
+export interface LiveShowdownFormatSources {
+  leagues: LiveLeagueFormatSource[];
+  /** Versions pinned by live standalone tournaments (no league), which keep the `[PLC] <ruleset> v<n>` format. */
+  tournamentVersionIds: string[];
+  /** Every version named above, read once. */
+  versions: LivePinnedRulesetVersion[];
+}
+
 const LIVE_PIN_VERSION_CAP = 200;
 
 /**
- * Bounded query of published ruleset versions pinned by live leagues (`seasons`) or live
- * tournaments (`tournaments`) — excluding completed, archived, and trashed competitions.
- * Used by Showdown format export (`GET /api/showdown/formats`) and battle-result ingest.
+ * Bounded read of what the Showdown formats come from: live leagues (`seasons` not completed, not archived) with their
+ * name, season pin and the pins of their live stages, plus the versions pinned by live standalone tournaments. A league's
+ * stages are its native phases in phase route mode and its tournaments in legacy mode (`requireOpenPhaseRouteMode`), the
+ * same split `findOpenMatchesForShowdownBattle` uses. Used by `GET /api/showdown/formats` and battle-result ingest.
  */
-export async function listPinnedLiveRulesetVersions(): Promise<LivePinnedRulesetVersion[]> {
-  const [seasonPins, tournamentPins, phasePins] = await Promise.all([
-    readBoundedPages<{ id: string; ruleset_id: string | null }>(
+export async function listLiveShowdownFormatSources(): Promise<LiveShowdownFormatSources> {
+  const routeMode = await requireOpenPhaseRouteMode();
+  const [seasons, tournaments, phases] = await Promise.all([
+    readBoundedPages<{
+      id: string;
+      name: string;
+      format_type: string;
+      point_buy_list_id: string | null;
+      ruleset_id: string | null;
+    }>(
       (from, to) =>
         supabase
           .from('seasons')
-          .select('id, ruleset_id')
+          .select('id, name, format_type, point_buy_list_id, ruleset_id')
           .neq('status', 'completed')
           .eq('archived', false)
-          .not('ruleset_id', 'is', null)
           .order('id', { ascending: true })
           .range(from, to),
-      { label: 'listPinnedLiveRulesetVersions:seasons' },
+      { label: 'listLiveShowdownFormatSources:seasons' },
     ),
-    readBoundedPages<{ id: string; ruleset_id: string | null }>(
+    readBoundedPages<{
+      id: string;
+      season_id: string | null;
+      ruleset_id: string | null;
+      status: 'upcoming' | 'active' | 'completed';
+      stage_order: number;
+    }>(
       (from, to) =>
         supabase
           .from('tournaments')
-          .select('id, ruleset_id')
+          .select('id, season_id, ruleset_id, status, stage_order')
           .neq('status', 'completed')
           .eq('archived', false)
           .not('ruleset_id', 'is', null)
           .order('id', { ascending: true })
           .range(from, to),
-      { label: 'listPinnedLiveRulesetVersions:tournaments' },
+      { label: 'listLiveShowdownFormatSources:tournaments' },
     ),
-    readBoundedPages<{ id: string; ruleset_id: string | null }>(
-      (from, to) =>
-        supabase
-          .from('league_phases')
-          .select('id, ruleset_id')
-          .neq('status', 'completed')
-          .eq('archived', false)
-          .eq('legacy', false)
-          .not('ruleset_id', 'is', null)
-          .order('id', { ascending: true })
-          .range(from, to),
-      { label: 'listPinnedLiveRulesetVersions:league_phases' },
-    ),
+    routeMode === 'phase'
+      ? readBoundedPages<{
+          id: string;
+          season_id: string;
+          ruleset_id: string;
+          status: 'upcoming' | 'active' | 'completed';
+          stage_order: number;
+        }>(
+          (from, to) =>
+            supabase
+              .from('league_phases')
+              .select('id, season_id, ruleset_id, status, stage_order')
+              .neq('status', 'completed')
+              .eq('archived', false)
+              .eq('legacy', false)
+              .order('id', { ascending: true })
+              .range(from, to),
+          { label: 'listLiveShowdownFormatSources:league_phases' },
+        )
+      : Promise.resolve({
+          rows: [] as Array<{
+            id: string;
+            season_id: string;
+            ruleset_id: string;
+            status: 'upcoming' | 'active' | 'completed';
+            stage_order: number;
+          }>,
+          truncated: false,
+        }),
   ]);
 
-  const versionIds = [
-    ...new Set(
-      [...seasonPins.rows, ...tournamentPins.rows, ...phasePins.rows]
-        .map((row) => row.ruleset_id)
-        .filter((id): id is string => typeof id === 'string' && isKnownIdShape(id)),
-    ),
-  ].slice(0, LIVE_PIN_VERSION_CAP);
+  const leagueById = new Map<string, LiveLeagueFormatSource>();
+  for (const season of seasons.rows) {
+    leagueById.set(season.id, {
+      seasonId: season.id,
+      name: season.name,
+      formatType: season.format_type,
+      pointBuyListId: season.point_buy_list_id,
+      seasonVersionId: season.ruleset_id && isKnownIdShape(season.ruleset_id) ? season.ruleset_id : null,
+      stages: [],
+    });
+  }
 
-  if (versionIds.length === 0) return [];
+  const tournamentVersionIds = new Set<string>();
+  for (const t of tournaments.rows) {
+    if (!t.ruleset_id || !isKnownIdShape(t.ruleset_id) || t.status === 'completed') continue;
+    if (t.season_id === null) {
+      tournamentVersionIds.add(t.ruleset_id);
+      continue;
+    }
+    // In phase mode a league's tournaments are superseded by its phases.
+    if (routeMode === 'phase') continue;
+    leagueById.get(t.season_id)?.stages.push({ versionId: t.ruleset_id, status: t.status, stageOrder: t.stage_order });
+  }
+  for (const p of phases.rows) {
+    if (!p.ruleset_id || !isKnownIdShape(p.ruleset_id) || p.status === 'completed') continue;
+    leagueById.get(p.season_id)?.stages.push({ versionId: p.ruleset_id, status: p.status, stageOrder: p.stage_order });
+  }
+
+  const leagues = [...leagueById.values()];
+  const versionIds = [
+    ...new Set([
+      ...leagues.flatMap((league) => [
+        ...(league.seasonVersionId ? [league.seasonVersionId] : []),
+        ...league.stages.map((stage) => stage.versionId),
+      ]),
+      ...tournamentVersionIds,
+    ]),
+  ].slice(0, LIVE_PIN_VERSION_CAP);
 
   const versions: LivePinnedRulesetVersion[] = [];
   for (let i = 0; i < versionIds.length; i += NAMED_CHUNK) {
@@ -758,5 +842,6 @@ export async function listPinnedLiveRulesetVersions(): Promise<LivePinnedRuleset
       });
     }
   }
-  return versions;
+
+  return { leagues, tournamentVersionIds: [...tournamentVersionIds], versions };
 }

@@ -148,10 +148,29 @@ export function showdownChallengeFormat(rules: Pick<ResolvedRules, 'gen' | 'univ
   return `gen${gen}${doubles ? 'doubles' : ''}customgame`;
 }
 
+/** Kind of a PokéTools format on our Showdown server: a league's official format, its open test format, or a ruleset's. */
+export type PlcFormatKind = 'season' | 'pool' | 'ruleset';
+
+export const PLC_POOL_FORMAT_SUFFIX = ' Pool';
+
+/** A label as Showdown's protocol can carry it: `|` separates entries and `,` the display code in `|formats|`. */
+function cleanFormatLabel(label: string): string {
+  return label.replace(/[\r\n|,]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /** Canonical PokéTools format display name on our Showdown server (`[PLC] <ruleset name> v<version>`). */
 export function showdownFormatName(rulesetName: string, versionNo: number): string {
-  const clean = rulesetName.replace(/[\r\n|]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return `${PLC_FORMAT_PREFIX}${clean} v${versionNo}`;
+  return `${PLC_FORMAT_PREFIX}${cleanFormatLabel(rulesetName)} v${versionNo}`;
+}
+
+/**
+ * A league's two formats on our Showdown server: `[PLC] <league name>` for official battles and
+ * `[PLC] <league name> Pool` for test battles. Null for a name with nothing printable left.
+ */
+export function showdownLeagueFormatName(leagueName: string, kind: 'season' | 'pool'): string | null {
+  const clean = cleanFormatLabel(leagueName);
+  if (!toShowdownFormatId(clean)) return null;
+  return `${PLC_FORMAT_PREFIX}${clean}${kind === 'pool' ? PLC_POOL_FORMAT_SUFFIX : ''}`;
 }
 
 /** Derive Pokémon Showdown's canonical format id (`toID(name)`). */

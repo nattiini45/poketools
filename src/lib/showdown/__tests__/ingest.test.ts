@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   findActivePlayersByShowdownUserids: vi.fn(),
   findOpenMatchesForShowdownBattle: vi.fn(),
   findRecordedShowdownGame: vi.fn(),
-  listPinnedLiveRulesetVersions: vi.fn(),
+  listLiveShowdownFormatSources: vi.fn(),
   recordGameResult: vi.fn(),
   emitMatchResultEffects: vi.fn(),
   recordAdminPhaseReplay: vi.fn(),
@@ -26,7 +26,7 @@ vi.mock('@/lib/supabase/queries/showdown-battles', () => ({
 }));
 
 vi.mock('@/lib/supabase/queries/ruleset-definitions', () => ({
-  listPinnedLiveRulesetVersions: mocks.listPinnedLiveRulesetVersions,
+  listLiveShowdownFormatSources: mocks.listLiveShowdownFormatSources,
 }));
 
 vi.mock('@/lib/pkmn/game-pipeline', async (importOriginal) => {
@@ -73,7 +73,12 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { assignShowdownBattleToMatch, ingestShowdownBattle, type ShowdownBattleWebhookPayload } from '../ingest';
+import {
+  assignShowdownBattleToMatch,
+  ingestShowdownBattle,
+  ingestShowdownDelivery,
+  type ShowdownBattleWebhookPayload,
+} from '../ingest';
 import { ReplayAlreadyRecordedError } from '@/lib/supabase/queries/games';
 import type { ShowdownBattleRow } from '@/lib/supabase/queries/showdown-battles';
 
@@ -100,6 +105,25 @@ const SAMPLE_BATTLE_LOG = [
   '|faint|p2a: Eevee',
   '|win|Red',
 ].join('\n');
+
+// A standalone tournament pins `ver-1` ("[PLC] Gen 9 OU v1"); one made-up league has its two formats.
+const FORMAT_SOURCES = {
+  leagues: [
+    {
+      seasonId: 'season-1',
+      name: 'Fixture League S1',
+      formatType: 'singles',
+      pointBuyListId: null,
+      seasonVersionId: 'ver-2',
+      stages: [],
+    },
+  ],
+  tournamentVersionIds: ['ver-1'],
+  versions: [
+    { id: 'ver-1', version_no: 1, name_text: 'Gen 9 OU', resolved: { v: 1, gen: 9 } },
+    { id: 'ver-2', version_no: 4, name_text: 'League rules', resolved: { v: 1, gen: 9 } },
+  ],
+};
 
 const TIE_BATTLE_LOG = SAMPLE_BATTLE_LOG.replace('|win|Red', '|tie');
 
@@ -150,9 +174,7 @@ beforeEach(() => {
     async (battleId: string, _from: string, to: string, _actor: string, patch: Record<string, unknown>) =>
       makeRow({ battle_id: battleId, status: to, ...patch }),
   );
-  mocks.listPinnedLiveRulesetVersions.mockResolvedValue([
-    { id: 'ver-1', version_no: 1, name_text: 'Gen 9 OU', resolved: { v: 1, gen: 9 } },
-  ]);
+  mocks.listLiveShowdownFormatSources.mockResolvedValue(FORMAT_SOURCES);
   mocks.findActivePlayersByShowdownUserids.mockResolvedValue(
     new Map([
       ['red', [{ id: 'player-red', name: 'Red', ps_username: 'Red' }]],
@@ -299,7 +321,7 @@ describe('ingestShowdownBattle', () => {
 
   it('parks the battle as failed when evaluation throws, so an admin can retry it', async () => {
     mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
-    mocks.listPinnedLiveRulesetVersions.mockRejectedValue(new Error('read failed'));
+    mocks.listLiveShowdownFormatSources.mockRejectedValue(new Error('read failed'));
 
     await expect(ingestShowdownBattle(makePayload())).rejects.toThrow('read failed');
     expect(mocks.transitionShowdownBattleStatus).toHaveBeenCalledWith(
@@ -338,7 +360,7 @@ describe('ingestShowdownBattle', () => {
 
   it('marks unmatched when no live competition pins the format', async () => {
     mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
-    mocks.listPinnedLiveRulesetVersions.mockResolvedValue([]);
+    mocks.listLiveShowdownFormatSources.mockResolvedValue({ leagues: [], tournamentVersionIds: [], versions: [] });
 
     const res = await ingestShowdownBattle(makePayload());
 
@@ -492,5 +514,82 @@ describe('replay link of a game recorded from Showdown', () => {
 
     const input = mocks.recordGameResult.mock.calls[0][0];
     expect(input.replay.url).toBe(VIEWER_URL);
+  });
+});
+
+describe('ingestShowdownDelivery: the two formats of a league', () => {
+  it('drops a battle in a league pool format without storing, matching or recording it', async () => {
+    const res = await ingestShowdownDelivery(
+      makePayload({ battleId: 'battle-plcfixtureleagues1pool-7', formatId: 'plcfixtureleagues1pool' }),
+    );
+
+    expect(res).toEqual({ battleId: 'battle-plcfixtureleagues1pool-7', ignored: 'pool_format' });
+    expect(mocks.insertShowdownBattleReceived).not.toHaveBeenCalled();
+    expect(mocks.findOpenMatchesForShowdownBattle).not.toHaveBeenCalled();
+    expect(mocks.recordGameResult).not.toHaveBeenCalled();
+    expect(mocks.recordAdminPhaseReplay).not.toHaveBeenCalled();
+    expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it('records a battle in a league season format into that league, as before', async () => {
+    const row = makeRow({ battle_id: 'battle-plcfixtureleagues1-8', format_id: 'plcfixtureleagues1' });
+    mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row });
+    mocks.findOpenMatchesForShowdownBattle.mockResolvedValue([
+      {
+        kind: 'phase',
+        matchId: 'pmatch-1',
+        phaseId: 'phase-1',
+        seasonId: 'season-1',
+        player1Id: 'player-red',
+        player2Id: 'player-blue',
+      },
+    ]);
+    mocks.getSeasonById.mockResolvedValue({ id: 'season-1', format_type: 'singles' });
+    mocks.getInitialPoolForPlayer.mockResolvedValue(null);
+    mocks.recordAdminPhaseReplay.mockResolvedValue({ game_id: 'pgame-1', bo_reached: false });
+
+    const res = await ingestShowdownDelivery(
+      makePayload({ battleId: 'battle-plcfixtureleagues1-8', formatId: 'plcfixtureleagues1' }),
+    );
+
+    expect(res).toMatchObject({ status: 'recorded', matchId: 'pmatch-1', gameId: 'pgame-1' });
+    expect(mocks.insertShowdownBattleReceived).toHaveBeenCalledWith(
+      expect.objectContaining({ battle_id: 'battle-plcfixtureleagues1-8', format_id: 'plcfixtureleagues1' }),
+    );
+    expect(mocks.findOpenMatchesForShowdownBattle).toHaveBeenCalledWith({
+      playerAId: 'player-red',
+      playerBId: 'player-blue',
+      scope: { seasonId: 'season-1' },
+    });
+    expect(mocks.recordAdminPhaseReplay).toHaveBeenCalledWith(
+      { kind: 'phase', phase_id: 'phase-1', season_id: 'season-1' },
+      expect.objectContaining({ match_id: 'pmatch-1', source: 'ps_replay', is_admin: false }),
+    );
+    expect(mocks.listLiveShowdownFormatSources).toHaveBeenCalledTimes(1);
+  });
+
+  it('matches a standalone tournament ruleset format by the versions that pin it', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({ inserted: true, row: makeRow() });
+
+    const res = await ingestShowdownDelivery(makePayload());
+
+    expect(res).toMatchObject({ status: 'recorded', matchId: 'match-1' });
+    expect(mocks.findOpenMatchesForShowdownBattle).toHaveBeenCalledWith({
+      playerAId: 'player-red',
+      playerBId: 'player-blue',
+      scope: { rulesetVersionId: 'ver-1' },
+    });
+  });
+
+  it('parks a stored battle whose format became a pool format as unmatched, never recorded', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({
+      inserted: true,
+      row: makeRow({ format_id: 'plcfixtureleagues1pool' }),
+    });
+
+    const res = await ingestShowdownBattle(makePayload({ formatId: 'plcfixtureleagues1pool' }));
+
+    expect(res).toMatchObject({ status: 'unmatched', errorCode: 'format_pool' });
+    expect(mocks.recordGameResult).not.toHaveBeenCalled();
   });
 });
