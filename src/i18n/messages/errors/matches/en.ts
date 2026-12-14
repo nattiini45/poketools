@@ -88,6 +88,10 @@ export default {
     one: 'The result was confirmed, but {count} follow-up step failed. The failure was logged for the admins; safe steps are retried automatically.',
     other: 'The result was confirmed, but {count} follow-up steps failed. The failure was logged for the admins; safe steps are retried automatically.',
   },
+  // confirm-match: the completion is saved, but the rating storage mode could not be read, so no follow-up step ran
+  // (match.finalize_failed audit event; the finalize heal retries once the mode can be read)
+  match_finalize_deferred:
+    'The result was confirmed, but its ratings and the other follow-up steps could not run yet because the rating storage mode could not be read. The failure was logged for the admins; the steps run automatically once the storage mode can be read.',
   // admin schedule / reopen
   match_schedule_completed: 'A completed match cannot be rescheduled. Reopen it first.',
   match_reopen_downstream_played: {

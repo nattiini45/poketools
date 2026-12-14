@@ -7,7 +7,7 @@ export default defineDe<typeof en>()({
   upstream_timeout: 'Der Server hat zu lange für eine Antwort gebraucht. Versuche es gleich noch einmal.',
   phase_storage_unavailable: 'Ligaphasen sind während der Wartung vorübergehend nicht verfügbar.',
   phase_schema_missing:
-    'Wertungen können erst aktualisiert werden, wenn die Datenbank-Migrationen angewendet sind (die Tabelle phase_storage_state fehlt). Es wurde nichts geschrieben.',
+    'Wertungen können nicht aktualisiert werden, weil die API die Tabelle phase_storage_state nicht sieht: Entweder sind die Datenbank-Migrationen nicht angewendet oder der Schema-Cache der API ist veraltet. Prüfe die Migrationen und lade dann den Schema-Cache neu. Es wurde nichts geschrieben.',
   rating_storage_mode_unreadable:
     'Wertungen können gerade nicht aktualisiert werden, weil der Speichermodus nicht gelesen werden konnte. Es wurde nichts geschrieben.',
   validation_failed: 'Ungültige Eingabe: {issues}',

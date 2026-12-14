@@ -61,6 +61,8 @@ export default defineDe<typeof en>()({
     one: 'Das Ergebnis wurde bestätigt, aber {count} Folgeschritt ist fehlgeschlagen. Der Fehler wurde für die Admins protokolliert; sichere Schritte werden automatisch wiederholt.',
     other: 'Das Ergebnis wurde bestätigt, aber {count} Folgeschritte sind fehlgeschlagen. Der Fehler wurde für die Admins protokolliert; sichere Schritte werden automatisch wiederholt.',
   },
+  match_finalize_deferred:
+    'Das Ergebnis wurde bestätigt, aber die Wertungen und die übrigen Folgeschritte konnten noch nicht laufen, weil der Speichermodus der Wertungen nicht gelesen werden konnte. Der Fehler wurde für die Admins protokolliert; die Schritte laufen automatisch, sobald der Speichermodus lesbar ist.',
   match_schedule_completed: 'Ein abgeschlossenes Spiel lässt sich nicht neu ansetzen. Öffne es zuerst wieder.',
   match_reopen_downstream_played: {
     one: 'Dieses Spiel lässt sich nicht wieder öffnen: {count} späteres Spiel im Turnierbaum wurde schon gespielt. Setze dieses Spiel zuerst zurück.',

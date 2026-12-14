@@ -118,6 +118,7 @@ import { emitDiscordEvent } from '@/lib/discord/notify';
 import { getTournamentById, getParticipants } from '@/lib/supabase/queries/tournaments';
 import { propagateBracketOnMatchComplete } from '@/lib/tournament/bracket-propagation';
 import { logAuditEvent } from '@/lib/audit/log';
+import { MatchFinalizeDeferredError } from '@/lib/match/finalize';
 import { getBattleStatsByMatch } from '@/lib/supabase/queries/games';
 import { getRoundById } from '@/lib/supabase/queries/rounds';
 import { runEpbMatchdayHooks } from '@/lib/match/epb-matchday';
@@ -234,10 +235,21 @@ describe('finalizeMatchCompletion', () => {
   it.each([
     [{ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" }, 'phase_schema_missing'],
     [{ code: 'PGRST301', message: 'JWT expired' }, 'rating_storage_mode_unreadable'],
-  ] as const)('refuses before any step when the storage-mode read fails (%j), so nothing is half-applied', async (error, code) => {
+  ] as const)('defers every step when the storage-mode read fails (%j): committed but incomplete, nothing half-applied', async (error, code) => {
     vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(error);
-    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' }))
-      .rejects.toMatchObject({ code, statusCode: 503, cause: error });
+    const rejection = await finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' }).then(
+      () => { throw new Error('finalize resolved'); },
+      (err: unknown) => err,
+    );
+    expect(rejection).toBeInstanceOf(MatchFinalizeDeferredError);
+    expect(rejection).toMatchObject({ code: 'match_finalize_deferred', statusCode: 503, cause: { code, cause: error } });
+    expect((rejection as Error).message).not.toContain('Nothing was written');
+    expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'match.finalize_failed',
+      resource_type: 'match',
+      resource_id: 'match-1',
+      metadata: expect.objectContaining({ tournament_id: match.tournament_id, failed_steps: ['storage_mode'], storage_mode_error: code }),
+    }));
     expect(updateRatings).not.toHaveBeenCalled();
     expect(recomputeStreaks).not.toHaveBeenCalled();
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
