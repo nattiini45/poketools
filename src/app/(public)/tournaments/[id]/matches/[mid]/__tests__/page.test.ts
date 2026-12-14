@@ -85,11 +85,13 @@ vi.mock('@/components/evolution/MatchEvolutionReplay', () => ({ default: () => n
 vi.mock('@/components/match/GameDetailCard', () => ({ default: () => null }));
 vi.mock('@/components/match/MatchAnalysisCard', () => ({ default: () => null }));
 vi.mock('@/components/match/MatchSchedulingPanel', () => ({ default: () => null }));
+vi.mock('@/components/match/MatchRosterComparison', () => ({ default: () => null }));
 
 import MatchDetailPage from '../page';
 import { renderLegacyMatchDetail } from '@/lib/match/render-legacy-match-detail';
 import CreateSocialImageButton from '@/components/match/CreateSocialImageButton';
 import EpbPokemonRow from '@/components/evolution/EpbPokemonRow';
+import MatchRosterComparison from '@/components/match/MatchRosterComparison';
 
 // ─── Helpers ────────────────────────────────────────────────────────
 
@@ -477,5 +479,29 @@ describe('MatchDetailPage: inline game editor version', () => {
 
     expect(cards[0]).toMatchObject({ canEdit: false, editVersion: undefined });
     expect(mocks.getGamesByMatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('MatchDetailPage: roster comparison', () => {
+  const LEAGUE_ID = '44444444-4444-4444-8444-444444444444';
+
+  it.each(['evolution_point_buy', 'draft'])('offers a %s league stage the lazy comparison of both seats', async (format) => {
+    mocks.getTournamentWithDetails.mockResolvedValue({ ...STANDARD_TOURNAMENT, season_id: LEAGUE_ID, season_format_type: format });
+    const tree = await MatchDetailPage(params(TOURNAMENT_ID, MATCH_ID));
+    const match = await mocks.getMatchById.mock.results[0].value;
+    expect(elementsOf(tree).find((el) => el.type === MatchRosterComparison)?.props).toEqual({
+      href: `/api/seasons/${LEAGUE_ID}/roster-comparison?player_1_id=${match.player_1_id}&player_2_id=${match.player_2_id}`,
+      firstName: match.player_1_name,
+      secondName: match.player_2_name,
+    });
+  });
+
+  it.each([
+    ['a standalone tournament', { season_id: null, season_format_type: 'draft' }],
+    ['a singles league stage', { season_id: LEAGUE_ID, season_format_type: 'singles' }],
+  ])('offers none for %s', async (_label, overrides) => {
+    mocks.getTournamentWithDetails.mockResolvedValue({ ...STANDARD_TOURNAMENT, ...overrides });
+    const tree = await MatchDetailPage(params(TOURNAMENT_ID, MATCH_ID));
+    expect(elementsOf(tree).some((el) => el.type === MatchRosterComparison)).toBe(false);
   });
 });
