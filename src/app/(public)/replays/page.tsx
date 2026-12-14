@@ -351,7 +351,7 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
                   href={sortHref('round')}
                   className={`${headClass} lg:w-[10rem]`}
                 />
-                <th scope="col" className="hidden px-4 py-3 text-right text-caption font-[550] text-fg-muted lg:table-cell lg:w-[16.5rem]">
+                <th scope="col" className="hidden px-4 py-3 text-right text-caption font-[550] text-fg-muted lg:table-cell lg:w-[17rem] xl:w-[22.5rem]">
                   {t('replays.actions')}
                 </th>
               </tr>
@@ -389,7 +389,7 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
                     {row.competitionUrl ? (
                       <Link href={row.competitionUrl} className="inline-block rounded-poke-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:underline">
                         <SkewChip>
-                          <span className="block max-w-[16rem] truncate lg:max-w-[9rem] xl:max-w-[18rem]">
+                          <span className="block max-w-[16rem] truncate lg:max-w-[9rem] xl:max-w-[13rem]">
                             {competitionLabel(row, t)}
                           </span>
                         </SkewChip>
@@ -404,7 +404,7 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
                     {t('replays.gameNumber', { n: row.matchNumber })}
                   </td>
                   <td className={`order-5 basis-full ${cell}`}>
-                    <div className="flex items-center gap-2 lg:justify-end">
+                    <div className="flex items-center gap-2 lg:flex-wrap lg:justify-end">
                       <ButtonLink href={row.matchUrl} variant="secondary" size="sm" className="max-lg:h-11 max-lg:flex-1">
                         {t('replays.matchPage')}
                       </ButtonLink>
