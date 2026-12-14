@@ -198,7 +198,7 @@ describe('Replay library row', () => {
       <table>
         <ReplayGroup>
           {urls.map((url, i) => (
-            <ReplayLibraryRowGroup key={url} replayUrl={url} title={`Row ${i + 1}`} linkHref={url} rowClassName="row">
+            <ReplayLibraryRowGroup key={i} rowId={`row-${i}`} replayUrl={url} title={`Row ${i + 1}`} linkHref={url} rowClassName="row">
               <td>
                 <a href="/match">Match page</a>
                 <ReplayLibraryWatch replayUrl={url} />
@@ -222,6 +222,16 @@ describe('Replay library row', () => {
 
     expect(frames()).toHaveLength(1);
     expect(screen.getByTitle('Row 2').getAttribute('src')).toBe(`${VIEWER_URL}?embed=1&theme=light`);
+  });
+
+  it('opens only the clicked row when two games share a replay link', async () => {
+    const user = userEvent.setup();
+    render(withI18n(table([PS_URL, PS_URL])));
+
+    await user.click(document.querySelectorAll('tr.row')[1].querySelector('td')!);
+
+    expect(frames()).toHaveLength(1);
+    expect(screen.getByTitle('Row 2')).toBeTruthy();
   });
 
   it('leaves the row closed when one of its links is clicked', () => {

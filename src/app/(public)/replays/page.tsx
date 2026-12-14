@@ -359,7 +359,8 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
             <ReplayGroup>
               {pageRows.map((row, index) => (
                 <ReplayLibraryRowGroup
-                  key={row.replayUrl}
+                  key={`${row.matchUrl}#${row.matchNumber}`}
+                  rowId={`${row.matchUrl}#${row.matchNumber}`}
                   replayUrl={row.replayUrl}
                   title={replayRowLabel(row, t, locale)}
                   linkHref={pageReplayHrefs[index]}

@@ -13,6 +13,8 @@ import { getShowdownPublicUrl } from '@/lib/showdown/public-url';
 const COLUMN_COUNT = 5;
 
 interface ReplayLibraryRowGroupProps {
+  /** The row's own identity: two games can share one replay link. */
+  rowId: string;
   replayUrl: string;
   /** Accessible name of the player frame (the row's spoiler-free label). */
   title: string;
@@ -28,8 +30,8 @@ interface ReplayLibraryRowGroupProps {
  * player out underneath (UI SDK collapsible, one open at a time through the page's `ReplayGroup`).
  * A row without a playable replay renders as before.
  */
-export function ReplayLibraryRowGroup({ replayUrl, title, linkHref, rowClassName, children }: ReplayLibraryRowGroupProps) {
-  const replay = useReplayDisclosure(replayUrl);
+export function ReplayLibraryRowGroup({ rowId, replayUrl, title, linkHref, rowClassName, children }: ReplayLibraryRowGroupProps) {
+  const replay = useReplayDisclosure(rowId);
   const showdownOrigin = getShowdownPublicUrl();
   const source = replayEmbedSource(replayUrl, showdownOrigin);
 
