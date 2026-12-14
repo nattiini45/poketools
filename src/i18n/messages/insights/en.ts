@@ -54,7 +54,7 @@ export default {
     signaturesHint: 'Signatures count the replay games a Pokémon was in the line-up: {count} games unlock the first slot.',
     /** The same line when the column also counts line-up appearances from earlier records (supplementary records). */
     signaturesHintWithEarlierRecords:
-      'Signatures count the replay games a Pokémon was in the line-up, plus its line-up appearances in earlier records: {count} unlock the first slot.',
+      'Signatures count the replay games a Pokémon was in the line-up, plus its line-up appearances in earlier records: {count} in total unlock the first slot.',
     recordValue: '{wins}-{losses}-{draws}',
   },
 } as const;

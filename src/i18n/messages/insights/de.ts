@@ -49,9 +49,9 @@ export default defineDe<typeof en>()({
     peak: 'Höchstwert',
     record: 'Bilanz',
     signatures: 'Signature-Pokémon',
-    signaturesHint: 'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in deiner Aufstellung stand: {count} Spiele schalten den ersten Platz frei.',
+    signaturesHint: 'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in der Aufstellung stand: {count} Spiele schalten den ersten Platz frei.',
     signaturesHintWithEarlierRecords:
-      'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in deiner Aufstellung stand, dazu seine Einsätze in früheren Ergebnissen: {count} schalten den ersten Platz frei.',
+      'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in der Aufstellung stand, dazu seine Einsätze in früheren Ergebnissen: insgesamt {count} schalten den ersten Platz frei.',
     recordValue: '{wins}-{losses}-{draws}',
   },
 });
