@@ -581,6 +581,27 @@ export async function getAllTimePlayerAggregates(
   return rows.map(toPlayerAggregate);
 }
 
+/**
+ * Players with at least one all_time player_aggregates row brought `minBrought` times or more: the players who can hold
+ * a signature (`updateSignatures`). Distinct ids; throws when the bounded read was cut short.
+ */
+export async function listAllTimePlayerIdsBroughtAtLeast(minBrought: number): Promise<string[]> {
+  const { rows, truncated } = await readBoundedPages<Pick<PlayerAggregateRow, 'id' | 'player_id'>>(
+    (from, to) =>
+      supabase
+        .from('player_aggregates')
+        .select('id, player_id')
+        .eq('scope_type', 'all_time')
+        .is('scope_id', null)
+        .gte('total_brought', minBrought)
+        .order('id', { ascending: true })
+        .range(from, to),
+    { label: 'all-time signature candidates' },
+  );
+  if (truncated) throw new Error('all-time signature candidate read exceeded its bound');
+  return [...new Set(rows.map((row) => row.player_id))];
+}
+
 /** One Pokémon a player brought in one league or tournament (from player_aggregates). */
 export interface PlayerScopeUsageRow {
   scope_type: 'league' | 'tournament';

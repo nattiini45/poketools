@@ -37,7 +37,10 @@ src/lib/gamification/
 ### Signature Engine
 - **File**: `signatures.ts`
 - **Purpose**: Recompute signature slots from aggregate stats
-- **Key Methods**: `updateSignatures()`
+- **Key Methods**: `updateSignatures()`, `recomputeAllSignatures()`
+- **Source**: the all_time `player_aggregates` rows (`getAllTimePlayerAggregates`), `total_brought` per Pokémon: the games in which the Pokémon was sent out at least once, from replay-parsed battle stats. League-phase games (`phase_games`) and standalone games (`games`) both count; a game frozen with `exclude_all_time` (test league or test account) does not. Slot `n` needs the `n`-th most brought Pokémon at `SIGNATURE_THRESHOLDS[n - 1]` (10, 15, 20, 30, 40, 50) or more; ties go to the higher win rate.
+- **Writers** (`player_signatures`, one row per player): match finalize and its heal (both players, both storage modes), the admin game edit, delete and match reset of a completed match, the gamification backfill (legacy mode only), and every all_time aggregate rebuild, which ends with `recomputeAllSignatures()` for each player who holds a signature row or now has a Pokémon at the first threshold (`rebuildAggregatesForScope` / `rebuildMixedAggregatesForScope`, after the rebuild lock is released). A rebuild therefore never leaves the slots of the counts it replaced.
+- **Storage mode**: in `phase` mode a league or all_time scope rebuild goes through the mixed rebuild, which counts `phase_games` and `games`; `rebuildAggregatesForScope` routes there itself, so the admin data tools (`POST /api/admin/aggregates`) cannot rebuild all_time from standalone games alone. Before this, each all_time rebuild in phase mode dropped every league-phase game from the counts signatures read.
 
 ## Data Flows
 - **Input**: Completed match context + battle stats + rating/aggregate state
@@ -79,7 +82,7 @@ const changes = await recomputeStreaks(playerId); // StreakChanges (before/after
 Signatures already consume shared all-time aggregates and need no phase-specific scan. `checkPhaseAchievements` in `src/lib/league-phase/achievement-streams.ts` reads native match stats, enrollment and rounds, plus shared aggregate/rating/streak/signature projections. It invokes the same achievement evaluation/persistence loop as the legacy entry point, with explicit `phase_id` and `phase_match_id` context. Its competition history combines native phase enrollment and standalone tournament enrollment; it never treats a phase as a synthetic tournament. These explicit hooks are dormant until a caller activates them; no default query or SQL prerequisite changes.
 
 ## Testing
-- **Test Files**: `src/lib/gamification/__tests__/` (3 test files): `streaks.test.ts` (compute rules, rebuild, retry), `achievements.test.ts` and `signatures.test.ts`; plus `src/lib/supabase/queries/__tests__/streaks-replace.test.ts` (RPC wrapper, paged stats read), `streaks-replace.local.test.ts` (`npm run test:db`: fence refusal, two concurrent finalizes both counted, replay safety)
+- **Test Files**: `src/lib/gamification/__tests__/` (4 test files): `streaks.test.ts` (compute rules, rebuild, retry), `achievements.test.ts`, `signatures.test.ts` and `signatures-phase-mode.local.test.ts` (`npm run test:db`, phase pass: an admin all_time rebuild counts league-phase games and recomputes the signatures, a league delete rebuild leaves no stale slot); plus `src/lib/supabase/queries/__tests__/streaks-replace.test.ts` (RPC wrapper, paged stats read), `streaks-replace.local.test.ts` (`npm run test:db`: fence refusal, two concurrent finalizes both counted, replay safety)
 - **Testing Approach**: Pure compute tests, mocked-reader rebuild tests (history over 1,000 matches), a local-stack concurrency suite, plus route-level and match-completion integration testing
 
 ## Related Modules
