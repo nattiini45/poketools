@@ -46,6 +46,8 @@ export default {
     gameNumber: 'match {n}',
     matchPage: 'Match page',
     openReplay: 'Open replay',
+    watch: 'Watch',
+    closeReplay: 'Close',
     unknownPlayer: 'Unknown',
     unknownLeague: 'Unknown league',
     unknownRound: 'Unknown round',

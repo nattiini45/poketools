@@ -44,6 +44,8 @@ export default defineDe<typeof en>()({
     gameNumber: 'Partie {n}',
     matchPage: 'Zum Spiel',
     openReplay: 'Replay öffnen',
+    watch: 'Abspielen',
+    closeReplay: 'Schließen',
     unknownPlayer: 'Unbekannt',
     unknownLeague: 'Unbekannte Liga',
     unknownRound: 'Unbekannte Runde',

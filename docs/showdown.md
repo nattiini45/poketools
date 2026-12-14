@@ -26,6 +26,7 @@ src/lib/showdown/
 ├── public-url.ts       # Client-safe URL normalization and ENABLE_SHOWDOWN gate
 ├── staff.ts            # PokéTools role -> PS globalAuth rank mapper (~ / @ / %, skipping collisions)
 ├── read-capped-body.ts # Streams a request body and stops past a byte cap (webhook 1 MiB limit)
+├── replay-embed.ts     # Client-safe player source for match pages and /replays (derived from replay_url)
 ├── replay-link.ts      # Client-safe replay viewer URL and replayLinkHref (never a showdown:// link)
 ├── replay-log.ts       # Public replay of a recorded battle (log without chat/joins), for the viewer
 └── webhook-schema.ts   # Zod schema and 1 MiB body limit for POST /api/showdown/battle-result
@@ -56,6 +57,7 @@ src/app/
 - `buildShowdownStaffList(...)` (`staff.ts`) — maps superadmin (`~`), site admin (`@`), and resource admin (`%`), excluding inactive/invalid/colliding usernames.
 - `buildShowdownFormatsExport(...)` (`formats.ts`) — converts pinned live `ruleset_definition_versions` to PS format entries via `toShowdownFormatEntry` (`src/lib/pkmn/showdown-challenge.ts`).
 - `showdownReplayViewerUrl(battleId)` / `replayLinkHref(replayUrl)` (`replay-link.ts`) — the viewer URL a recorded game stores, and the `href` every replay link renders (`showdown://<battleId>` becomes the viewer URL, or no link without a Showdown host; only http(s) links pass).
+- `replayEmbedSource(replayUrl, showdownOrigin)` / `replayEmbedUrl(source, theme, showdownOrigin)` / `readReplayEmbedMessage(data)` (`replay-embed.ts`) — what the on-page player plays for a stored `replay_url`, derived at render time with no row rewrite: our viewer URL or `showdown://<battleId>` plays from our log, a public replay.pokemonshowdown.com URL or bare id plays through `/replay/ps/<id>`, a private PS replay (`-<password>pw`) is `private` and never framed, anything else has no player. `readReplayEmbedMessage` reads the height and error messages the viewer posts; the player checks their origin and source window.
 - `loadPublicShowdownReplay(battleId)` / `publicReplayLog(rawLog)` (`replay-log.ts`) — a `recorded` battle whose game still exists, in the replay JSON shape, with chat, join, leave and rename lines removed; anything else is null.
 - `showdownBattleMachine` (`battle-state.ts`) — explicit state machine registered in `src/lib/state-machine/registry.ts` (see [State Machines](./state-machines.md)).
 - `ingestShowdownBattle(...)` / `evaluateShowdownBattle(...)` / `assignShowdownBattleToMatch(...)` (`ingest.ts`) — idempotent ingest on `battle_id`, auto-match on a single open tournament or native phase match pinning the format, draft/EPB roster validation, and game recording through `recordGameResult` / `recordAdminPhaseReplay` (landing in `submitted` with the 24 h auto-confirm window; no upload to `replay.pokemonshowdown.com`).
@@ -90,6 +92,7 @@ src/app/
 - `src/lib/showdown/__tests__/assertion.test.ts` — RSA-SHA256 signer + ported PS `validateToken` fixture.
 - `src/lib/showdown/__tests__/staff.test.ts` — role ranking and collision filtering.
 - `src/lib/showdown/__tests__/ingest.test.ts` — `recorded` (legacy & phase), `duplicate`, `unmatched`, `ambiguous`, `roster_violation`, `failed`; the stored replay viewer URL.
+- `src/lib/showdown/__tests__/replay-embed.test.ts` — player sources from stored URLs (ours, `showdown://`, PS URL or id, private), embed URL, viewer message whitelist.
 - `src/lib/showdown/__tests__/replay-link.test.ts` — viewer URL, battle id whitelist, `showdown://` mapping, no script or unknown links.
 - `src/lib/showdown/__tests__/replay-log.test.ts` — only recorded games with a game are public; chat and joins removed.
 - `src/app/api/showdown/battles/[battleId]/log/__tests__/route.test.ts` — CORS, cache headers, 400/404/429/503, safe 500.

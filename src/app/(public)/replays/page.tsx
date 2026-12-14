@@ -51,6 +51,8 @@ import { translateEngineLabel } from '@/i18n/content/engine-labels';
 import { discoverMessages } from '@/i18n/messages/discover';
 import type discoverEn from '@/i18n/messages/discover/en';
 import { replayLinkHref } from '@/lib/showdown/replay-link';
+import { ReplayGroup } from '@/components/match/replay/ReplayGroup';
+import { ReplayLibraryRowGroup, ReplayLibraryWatch } from './ReplayLibraryRow';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 60;
@@ -354,11 +356,14 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
                 </th>
               </tr>
             </thead>
-            <tbody className="block lg:table-row-group">
+            <ReplayGroup>
               {pageRows.map((row, index) => (
-                <tr
+                <ReplayLibraryRowGroup
                   key={row.replayUrl}
-                  className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-hairline px-4 py-4 transition-colors duration-80 last:border-b-0 hover:bg-hover lg:table-row lg:p-0"
+                  replayUrl={row.replayUrl}
+                  title={replayRowLabel(row, t, locale)}
+                  linkHref={pageReplayHrefs[index]}
+                  rowClassName="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-hairline px-4 py-4 transition-colors duration-80 hover:bg-hover lg:table-row lg:p-0 [tbody:last-of-type>&]:border-b-0"
                 >
                   <td className={`order-4 whitespace-nowrap text-caption tabular-nums text-fg-muted ${cell}`}>
                     <LocalTime value={row.date} preset="date" />
@@ -403,6 +408,7 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
                       <ButtonLink href={row.matchUrl} variant="secondary" size="sm" className="max-lg:h-11 max-lg:flex-1">
                         {t('replays.matchPage')}
                       </ButtonLink>
+                      <ReplayLibraryWatch replayUrl={row.replayUrl} />
                       {pageReplayHrefs[index] && (
                         <ButtonLink
                           href={pageReplayHrefs[index]}
@@ -417,9 +423,9 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
                       )}
                     </div>
                   </td>
-                </tr>
+                </ReplayLibraryRowGroup>
               ))}
-            </tbody>
+            </ReplayGroup>
           </table>
           <TablePagination
             page={safePage}

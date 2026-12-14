@@ -24,6 +24,7 @@ league `phase_games` in a single ordered stream.
 ```
 src/app/(public)/replays/
 ├── page.tsx                       # Server component — fetch + filter + render
+├── ReplayLibraryRow.tsx           # Client row group: row click / Watch folds out the replay player
 ├── replay-library-utils.ts        # Param parsing + in-memory filter/sort/option derivation
 └── __tests__/
     └── replay-library-utils.test.ts
@@ -154,6 +155,7 @@ npm run test -- src/lib/supabase/queries/__tests__/replay-library.test.ts
 ## Notes
 
 - "Spoiler-free" means the list never shows scores, winners, or team sheets.
+- Clicking a row, or its Watch button, folds the replay player out under that row (`ReplayLibraryRow.tsx`, one open at a time); see [Showdown → Replay viewer](./showdown/README.md#replay-viewer). The player starts paused at turn 0 and shows no result banner, so the list stays spoiler-free; nothing is framed before the click, and a row without a playable replay keeps only its links.
   Visitors who want detail follow the per-row links.
 - Pagination uses shared `TablePagination` (20/50/100). Sort uses clickable
   column headers (Date, Players, League, Round) — no separate Sort dropdown.

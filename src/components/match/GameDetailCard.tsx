@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { Star } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ExternalLink, Star } from 'lucide-react';
+import { Collapsible, CollapsiblePanel } from '@ui-sdk/react/collapsible';
 import PokemonSprite from '@/components/shared/PokemonSprite';
 import PokemonLink from '@/components/shared/PokemonLink';
 import AnimatedSprite from '@/components/shared/AnimatedSprite';
@@ -9,6 +10,9 @@ import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 import MovesOverflowList from '@/components/match/MovesOverflowList';
 import GameDetailEditForm from '@/components/match/GameDetailEditForm';
+import ReplayPlayer from '@/components/match/replay/ReplayPlayer';
+import ReplayWatchTrigger from '@/components/match/replay/ReplayWatchTrigger';
+import { useReplayDisclosure } from '@/components/match/replay/ReplayGroup';
 import { motion, AnimatePresence } from '@/components/shared/motion';
 import { DURATION, EASE } from '@/lib/motion/tokens';
 import { useDataLocale, useT } from '@/i18n/client';
@@ -17,6 +21,8 @@ import { enumMessages } from '@/i18n/messages/enums';
 import { matchMessages } from '@/i18n/messages/match';
 import { localizeSpecies } from '@/lib/pkmn/i18n/names/species';
 import { replayLinkHref } from '@/lib/showdown/replay-link';
+import { replayEmbedSource } from '@/lib/showdown/replay-embed';
+import { getShowdownPublicUrl } from '@/lib/showdown/public-url';
 import type { GameSummary } from '@/types/match';
 import type { BattleStat } from '@/types/game';
 
@@ -122,6 +128,26 @@ function PlayerTeamColumn({
   );
 }
 
+/** The UI SDK collapsible that holds a card's Watch button and replay player, when the game has one. */
+function ReplayRoot({
+  enabled,
+  open,
+  onOpenChange,
+  children,
+}: {
+  enabled: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  if (!enabled) return <>{children}</>;
+  return (
+    <Collapsible open={open} onOpenChange={(next) => onOpenChange(next)}>
+      {children}
+    </Collapsible>
+  );
+}
+
 export default function GameDetailCard({
   game,
   stats,
@@ -152,6 +178,9 @@ export default function GameDetailCard({
 
   const showManuallyEditedBadge = game.source === 'ps_replay' && game.stats_locked;
   const replayHref = replayLinkHref(game.replay_url);
+  const showdownOrigin = getShowdownPublicUrl();
+  const embedSource = replayEmbedSource(game.replay_url, showdownOrigin);
+  const replay = useReplayDisclosure(game.id);
 
   function handleEditClick() {
     setCollapsed(false);
@@ -169,128 +198,165 @@ export default function GameDetailCard({
   // Body is forced expanded while editing so the admin always sees their form.
   const bodyExpanded = !collapsed || editing;
 
+  const linkClass =
+    'inline-flex min-h-6 items-center rounded-[3px] text-body font-[550] text-accent-ink hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus';
+
   return (
     <Card variant="outlined" padding="md">
-      {/* Header — clickable region toggles collapse; action buttons stop propagation */}
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => {
-          if (editing) return;
-          setCollapsed((prev) => !prev);
-        }}
-        onKeyDown={(e) => {
-          if (editing) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
+      <ReplayRoot enabled={Boolean(embedSource && showdownOrigin)} open={replay.open} onOpenChange={replay.setOpen}>
+        {/* Header — clickable region toggles collapse; action buttons stop propagation */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            if (editing) return;
             setCollapsed((prev) => !prev);
-          }
-        }}
-        className="flex min-h-11 w-full cursor-pointer select-none items-center justify-between gap-3 rounded-[3px] text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus"
-        aria-expanded={bodyExpanded}
-        aria-disabled={editing}
-      >
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="font-heading text-title text-fg">
-            {t('shared.game', { n: game.game_number })}
-          </span>
-          {winnerName && (
-            <span className="text-body text-fg-muted">
-              {t('gameCard.winnerLabel')} <span className="font-[650] text-win">{winnerName}</span>
+          }}
+          onKeyDown={(e) => {
+            if (editing) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setCollapsed((prev) => !prev);
+            }
+          }}
+          className="flex min-h-11 w-full cursor-pointer select-none items-center justify-between gap-3 rounded-[3px] text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus"
+          aria-expanded={bodyExpanded}
+          aria-disabled={editing}
+        >
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="font-heading text-title text-fg">
+              {t('shared.game', { n: game.game_number })}
             </span>
-          )}
-          <Badge variant="gray" size="sm">
-            {game.source === 'ps_replay'
-              ? t('gameCard.sourceReplay')
-              : game.source === 'manual'
-                ? t('gameCard.sourceManual')
-                : enumLabel(tEnum, 'gameSource', game.source)}
-          </Badge>
-          {showManuallyEditedBadge && (
-            <Badge variant="yellow" size="sm">{t('gameCard.manuallyEdited')}</Badge>
-          )}
-        </div>
-        <div className="flex items-center gap-2" data-export-hide>
-          {replayHref && (
-            <a
-              href={replayHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-6 items-center rounded-[3px] text-body font-[550] text-accent-ink hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {t('gameCard.viewReplay')}
-            </a>
-          )}
-          {canEdit && !editing && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleEditClick();
-              }}
-              className="inline-flex min-h-6 items-center rounded-[3px] text-body font-[550] text-accent-ink hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus"
-            >
-              {t('gameCard.edit')}
-            </button>
-          )}
-          <motion.span
-            animate={{ rotate: bodyExpanded ? 180 : 0 }}
-            transition={{ duration: DURATION.state }}
-            className={`text-body ${editing ? '' : 'text-fg-muted'}`}
-          >
-            ▾
-          </motion.span>
-        </div>
-      </div>
-
-      {/* Body — collapsible */}
-      <AnimatePresence initial={false}>
-        {bodyExpanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: DURATION.state, ease: EASE.standard }}
-            style={{ overflow: 'hidden' }}
-          >
-            {editing ? (
-              <GameDetailEditForm
-                gameId={game.id}
-                source={game.source}
-                currentWinnerId={game.winner_id}
-                player1={{ id: player1Id, name: player1Name }}
-                player2={{ id: player2Id, name: player2Name }}
-                battleStats={stats}
-                expectedUpdatedAt={editVersion}
-                isSiteAdmin={isSiteAdmin}
-                onCancel={handleCancelEdit}
-                onSaved={handleSaved}
-              />
-            ) : (
-              <div className="mt-3">
-                {hasStats ? (
-                  <div className="flex gap-4">
-                    <PlayerTeamColumn
-                      playerName={player1Name}
-                      stats={p1Stats}
-                      isWinner={game.winner_id === player1Id}
-                    />
-                    <div className="w-px self-stretch bg-hairline" />
-                    <PlayerTeamColumn
-                      playerName={player2Name}
-                      stats={p2Stats}
-                      isWinner={game.winner_id === player2Id}
-                    />
-                  </div>
-                ) : (
-                  <p className="text-body text-fg-muted">{t('gameCard.noStats')}</p>
-                )}
-              </div>
+            {winnerName && (
+              <span className="text-body text-fg-muted">
+                {t('gameCard.winnerLabel')} <span className="font-[650] text-win">{winnerName}</span>
+              </span>
             )}
-          </motion.div>
+            <Badge variant="gray" size="sm">
+              {game.source === 'ps_replay'
+                ? t('gameCard.sourceReplay')
+                : game.source === 'manual'
+                  ? t('gameCard.sourceManual')
+                  : enumLabel(tEnum, 'gameSource', game.source)}
+            </Badge>
+            {showManuallyEditedBadge && (
+              <Badge variant="yellow" size="sm">{t('gameCard.manuallyEdited')}</Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-2" data-export-hide>
+            {embedSource && (
+              <ReplayWatchTrigger
+                watchLabel={t('gameCard.watchReplay')}
+                watchShortLabel={t('gameCard.watchReplayShort')}
+                closeLabel={t('gameCard.closeReplay')}
+                closeShortLabel={t('gameCard.closeReplayShort')}
+              />
+            )}
+            {replayHref && embedSource && (
+              <a
+                href={replayHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t('gameCard.openReplayNewTab')}
+                title={t('gameCard.openReplayNewTab')}
+                className={`${linkClass} min-w-6 justify-center text-fg-muted`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <ExternalLink aria-hidden="true" className="size-4" />
+              </a>
+            )}
+            {replayHref && !embedSource && (
+              <a
+                href={replayHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={linkClass}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {t('gameCard.viewReplay')}
+              </a>
+            )}
+            {canEdit && !editing && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEditClick();
+                }}
+                className="inline-flex min-h-6 items-center rounded-[3px] text-body font-[550] text-accent-ink hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus"
+              >
+                {t('gameCard.edit')}
+              </button>
+            )}
+            <motion.span
+              animate={{ rotate: bodyExpanded ? 180 : 0 }}
+              transition={{ duration: DURATION.state }}
+              className={`text-body ${editing ? '' : 'text-fg-muted'}`}
+            >
+              ▾
+            </motion.span>
+          </div>
+        </div>
+
+        {embedSource && showdownOrigin && (
+          <CollapsiblePanel className="mt-3" data-export-hide>
+            <ReplayPlayer
+              source={embedSource}
+              showdownOrigin={showdownOrigin}
+              title={t('replayPlayer.frameTitle', { n: game.game_number })}
+              linkHref={replayHref}
+            />
+          </CollapsiblePanel>
         )}
-      </AnimatePresence>
+
+        {/* Body — collapsible */}
+        <AnimatePresence initial={false}>
+          {bodyExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: DURATION.state, ease: EASE.standard }}
+              style={{ overflow: 'hidden' }}
+            >
+              {editing ? (
+                <GameDetailEditForm
+                  gameId={game.id}
+                  source={game.source}
+                  currentWinnerId={game.winner_id}
+                  player1={{ id: player1Id, name: player1Name }}
+                  player2={{ id: player2Id, name: player2Name }}
+                  battleStats={stats}
+                  expectedUpdatedAt={editVersion}
+                  isSiteAdmin={isSiteAdmin}
+                  onCancel={handleCancelEdit}
+                  onSaved={handleSaved}
+                />
+              ) : (
+                <div className="mt-3">
+                  {hasStats ? (
+                    <div className="flex gap-4">
+                      <PlayerTeamColumn
+                        playerName={player1Name}
+                        stats={p1Stats}
+                        isWinner={game.winner_id === player1Id}
+                      />
+                      <div className="w-px self-stretch bg-hairline" />
+                      <PlayerTeamColumn
+                        playerName={player2Name}
+                        stats={p2Stats}
+                        isWinner={game.winner_id === player2Id}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-body text-fg-muted">{t('gameCard.noStats')}</p>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </ReplayRoot>
     </Card>
   );
 }
