@@ -112,6 +112,7 @@ import { emitDiscordEvent } from '@/lib/discord/notify';
 import { logAuditEvent } from '@/lib/audit/log';
 import { markMatchFinalized } from '@/lib/supabase/queries/matches';
 import { updateRatings } from '@/lib/rating/updateRatings';
+import { readPhaseStorageMode } from '@/lib/supabase/queries/phase-storage';
 
 // --------------- helpers ---------------
 
@@ -794,6 +795,24 @@ describe('POST /api/confirm-match/[mid]', () => {
       expect.any(Error)
     );
     consoleError.mockRestore();
+  });
+
+  it.each([
+    [{ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" }, 'phase_schema_missing'],
+    [{ code: 'PGRST301', message: 'JWT expired' }, 'rating_storage_mode_unreadable'],
+  ] as const)('refuses the confirm before the status write when the storage mode cannot be read (%j)', async (error, code) => {
+    arrangeConfirm();
+    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(error);
+
+    const response = await POST(makeRequest({ action: 'confirm' }), routeParams('642bef26-17c2-466f-8eca-61a394f687ca'));
+    const payload = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(payload.code).toBe(code);
+    expect(payload.error).toContain('Nothing was written');
+    expect(updateMatchStatus).not.toHaveBeenCalled();
+    expect(updateRatings).not.toHaveBeenCalled();
+    expect(markMatchFinalized).not.toHaveBeenCalled();
   });
 
   it('counts every failed step in match_finalize_incomplete', async () => {

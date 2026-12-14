@@ -96,6 +96,16 @@ describe('a failed mode read is a refusal with its own code, never a mode (the p
     expect(replacePlayerStreaks).not.toHaveBeenCalled();
   });
 
+  it('names both causes of an invisible phase_storage_state: a missing migration or a stale schema cache', async () => {
+    h.error = MISSING_TABLE[0];
+    const refusal: Error = await resolveRatingStorageMode().then(
+      () => { throw new Error('resolved'); },
+      (err: unknown) => err as Error,
+    );
+    expect(refusal.message).toMatch(/migration/i);
+    expect(refusal.message).toMatch(/schema cache/i);
+  });
+
   it('no function the storage-mode module exports resolves a mode from a failed read', async () => {
     const exported = Object.entries(await import('@/lib/rating/storage-mode') as Record<string, unknown>)
       .filter((entry): entry is [string, () => Promise<unknown>] => typeof entry[1] === 'function')

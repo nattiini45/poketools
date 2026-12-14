@@ -41,7 +41,7 @@ export class RatingStorageModeUnreadableError extends UserFacingError<Unreadable
     const missing = isMissingPhaseStorageTable(cause);
     super(
       missing
-        ? 'Ratings cannot be updated until the database migrations are applied (the phase_storage_state table is missing). Nothing was written.'
+        ? 'Ratings cannot be updated because the API cannot see the phase_storage_state table: either the database migrations are not applied or the API schema cache is stale. Check the migrations, then reload the schema cache. Nothing was written.'
         : 'Ratings cannot be updated right now because the rating storage mode could not be read. Nothing was written.',
       { code: missing ? 'phase_schema_missing' : 'rating_storage_mode_unreadable', status: 503 }
     );

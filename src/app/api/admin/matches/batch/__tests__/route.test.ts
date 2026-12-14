@@ -37,6 +37,7 @@ vi.mock('@/lib/supabase/queries/matches', () => ({
 }));
 vi.mock('@/lib/supabase/queries/match-proposals', () => ({ cancelPendingMatchProposalsForMatch: vi.fn() }));
 vi.mock('@/lib/match/finalize', () => ({ finalizeMatchCompletion: vi.fn() }));
+vi.mock('@/lib/rating/storage-mode', () => ({ resolveRatingStorageMode: vi.fn(async () => 'legacy') }));
 vi.mock('@/lib/revalidation', () => ({ revalidateMatchPages: vi.fn() }));
 
 // The real processor, wrapped so a test can see (or replace) the call.

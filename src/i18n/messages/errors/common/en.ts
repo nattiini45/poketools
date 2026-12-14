@@ -12,7 +12,7 @@ export default {
   upstream_timeout: 'The server took too long to answer. Please try again in a moment.',
   phase_storage_unavailable: 'League phases are temporarily unavailable during maintenance.',
   phase_schema_missing:
-    'Ratings cannot be updated until the database migrations are applied (the phase_storage_state table is missing). Nothing was written.',
+    'Ratings cannot be updated because the API cannot see the phase_storage_state table: either the database migrations are not applied or the API schema cache is stale. Check the migrations, then reload the schema cache. Nothing was written.',
   rating_storage_mode_unreadable:
     'Ratings cannot be updated right now because the rating storage mode could not be read. Nothing was written.',
   validation_failed: 'Validation failed: {issues}',

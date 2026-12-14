@@ -29,6 +29,7 @@ vi.mock('@/lib/format-engine/runtime/phase-complete', () => ({ completePhaseAtSt
 vi.mock('@/lib/supabase/queries/rounds', () => ({ getRoundsByTournament: vi.fn(), listRoundStatusesByTournamentIds: vi.fn() }));
 vi.mock('@/lib/supabase/queries/teams', () => ({ listTeamsByTournament: vi.fn() }));
 vi.mock('@/lib/match/finalize', () => ({ finalizeMatchCompletion: vi.fn(), stageAdminOutcome: vi.fn(), discardStagedAdminOutcome: vi.fn() }));
+vi.mock('@/lib/rating/storage-mode', () => ({ resolveRatingStorageMode: vi.fn() }));
 vi.mock('@/lib/revalidation', () => ({ expireSeasonReads: vi.fn(), revalidateMatchPages: vi.fn() }));
 vi.mock('@/lib/audit/log', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -54,6 +55,7 @@ import { fireEvent, fireLockedActionEvents } from '../fire';
 import { onMatchCompleted, onRoundCompleted, revertMatchCompletion } from '../hooks';
 import { loadFreshKitContext, type KitContext } from '../load';
 import { discardStagedAdminOutcome, finalizeMatchCompletion, stageAdminOutcome } from '@/lib/match/finalize';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { StagedOutcomeBlockedError } from '@/lib/match/staged-outcome';
 import { logAuditEvent } from '@/lib/audit/log';
 import { logger } from '@/lib/logger';
@@ -134,6 +136,7 @@ beforeEach(() => {
   vi.mocked(completeFormatForfeit).mockResolvedValue(true);
   vi.mocked(getTournamentById).mockResolvedValue({ id: PHASE, status: 'active' } as never);
   vi.mocked(finalizeMatchCompletion).mockResolvedValue({ finalized: true } as never);
+  vi.mocked(resolveRatingStorageMode).mockResolvedValue('legacy');
   vi.mocked(expireChallenges).mockResolvedValue(0);
   vi.mocked(getSeasonKitHead).mockResolvedValue({ engine: 'kit', seed: SEED, revision: 1, clockShiftSeconds: 0 });
 });
@@ -277,6 +280,8 @@ describe('match and team policies', () => {
     expect(input.winnerId).toBe('p1');
     expect(input.previousStatus).toBe('scheduled');
     expect(input.adminOutcome).toMatchObject({ kind: 'forfeit', setBy: null });
+    expect(input.storageMode).toBe('legacy');
+    expect(vi.mocked(resolveRatingStorageMode).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(stageAdminOutcome).mock.invocationCallOrder[0]);
     expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ actor_id: null, actor_name: 'System', metadata: expect.objectContaining({ loser_id: 'p2' }) }));
     expect(summary.forfeits).toBe(1);
   });
@@ -328,6 +333,15 @@ describe('match and team policies', () => {
     vi.mocked(getRoundsByTournament).mockResolvedValue([{ id: 'r-1', round_number: 1, deadline: '2026-06-20T00:00:00Z' }] as never);
     await runFormatCronPass(AFTER_DEADLINE);
     expect(completeFormatForfeit).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing for a deadline forfeit when the storage mode cannot be read', async () => {
+    vi.mocked(loadFreshKitContext).mockResolvedValue(context(calendar([{ applies: 'match', offset_hours: 0, on_miss: 'forfeit' }])));
+    vi.mocked(resolveRatingStorageMode).mockRejectedValue(Object.assign(new Error('Ratings cannot be updated ... Nothing was written.'), { code: 'phase_schema_missing' }));
+    await runFormatCronPass(AFTER_DEADLINE);
+    expect(stageAdminOutcome).not.toHaveBeenCalled();
+    expect(completeFormatForfeit).not.toHaveBeenCalled();
+    expect(finalizeMatchCompletion).not.toHaveBeenCalled();
   });
 
   it('writes the forfeit outcome before the status flip', async () => {

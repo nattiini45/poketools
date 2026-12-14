@@ -16,7 +16,7 @@ import { getRatingHistoryByMatch, getRatingHistoryByMatches, loadRatingScope } f
 import { matchCountsForRatings } from '@/lib/rating/rating-scope';
 import { getRoundById } from '@/lib/supabase/queries/rounds';
 import { runEpbMatchdayHooks } from '@/lib/match/epb-matchday';
-import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
+import { resolveRatingStorageMode, type RatingStorageMode } from '@/lib/rating/storage-mode';
 import { creditMatchRealKills } from '@/lib/match/evolution-match-evaluator';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
 import { buildFinalizationNotifications } from './finalization-notifications';
@@ -202,8 +202,20 @@ async function standaloneFinalizer(tournamentId: string) {
   });
 }
 
-export async function finalizeMatchCompletion(input: FinalizeMatchCompletionInput): Promise<FinalizeMatchCompletionResult> {
-  return await resolveRatingStorageMode() === 'phase'
+/** A completion's finalize input, with the storage mode its caller resolved before the completion's first write. */
+export type FinalizeInStorageModeInput = FinalizeMatchCompletionInput & { storageMode: RatingStorageMode };
+
+/**
+ * Finalizes a committed completion in the storage mode its caller resolved with `resolveRatingStorageMode()` before the
+ * completion's first write (docs/rating.md, "Storage mode"). It never reads the mode itself: a read that failed after
+ * the commit would leave a completed match without its ratings, which the heal does not replay. A caller whose read
+ * failed refuses the whole action, with nothing written.
+ */
+export async function finalizeMatchCompletion({ storageMode, ...input }: FinalizeInStorageModeInput): Promise<FinalizeMatchCompletionResult> {
+  if (storageMode !== 'legacy' && storageMode !== 'phase') {
+    throw new Error('finalizeMatchCompletion needs the storage mode its caller resolved before writing the completion');
+  }
+  return storageMode === 'phase'
     ? finalizeStandaloneMatchCompletion(input)
     : finalizer.finalizeMatchCompletion(input);
 }

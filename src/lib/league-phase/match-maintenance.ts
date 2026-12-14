@@ -1,4 +1,5 @@
 import { createAutoConfirmRunner, type AutoConfirmStorage } from '@/lib/match/auto-confirm';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { phaseMatchMachine } from './phase-match-state';
 import {
   getPhaseMatchById,
@@ -14,6 +15,7 @@ type PhaseFinalizer = Pick<AutoConfirmStorage<PhaseMatchWithPlayers>,
 export function createPhaseAutoConfirmRunner(finalizer: PhaseFinalizer) {
   return createAutoConfirmRunner<PhaseMatchWithPlayers>({
     ...finalizer,
+    resolveStorageMode: () => resolveRatingStorageMode(),
     machine: phaseMatchMachine,
     resourceType: 'phase_match',
     auditOwner: (match) => ({ phase_id: match.phase_id }),

@@ -31,6 +31,8 @@ import {
 } from '@/lib/supabase/queries/matches';
 import { cancelPendingMatchProposalsForMatch } from '@/lib/supabase/queries/match-proposals';
 import { finalizeMatchCompletion } from '@/lib/match/finalize';
+import { UserFacingError } from '@/lib/api/user-facing-error';
+import { resolveRatingStorageMode, type RatingStorageMode } from '@/lib/rating/storage-mode';
 import { revalidateMatchPages } from '@/lib/revalidation';
 import { validateTransition } from '@/lib/tournament/match-state';
 import type { MatchStatus, MatchWithPlayers } from '@/types/match';
@@ -101,6 +103,16 @@ async function confirmItem(
   // match that moved meanwhile come back as null instead of being overwritten.
   // As in the single confirm, the original reporter stays the submitter; the actor only fills an empty slot.
   const submitterId = match.submitter_id ?? ctx.actor.playerId;
+  // The storage mode is read before the status write, so finalize never reads it after the commit (docs/rating.md,
+  // "Storage mode"). A failed read refuses the item with its own code, with nothing written.
+  let storageMode: RatingStorageMode;
+  try {
+    storageMode = await resolveRatingStorageMode();
+  } catch (err) {
+    if (!(err instanceof UserFacingError) || !err.code) throw err;
+    console.error(`[bulk-actions] storage mode read failed before confirming match ${match.id}; nothing was written`, err);
+    return failed(match.id, err.code, err.params);
+  }
   const updated = await updateMatchStatus(match.id, 'completed', winnerId, submitterId, undefined, previousStatus);
   if (!updated) return failed(match.id, 'match_bulk_conflict');
 
@@ -114,6 +126,7 @@ async function confirmItem(
       match: { ...match, winner_id: winnerId, status: 'completed' },
       winnerId,
       previousStatus,
+      storageMode,
     });
     if (!finalize.finalized && finalize.reason === 'match_changed') {
       // Reset or reopened by another request after the completion above: it owns the cleanup, so this item is a conflict.

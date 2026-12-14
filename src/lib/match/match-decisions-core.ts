@@ -9,6 +9,7 @@ import { rejectInvalidPathId } from '@/lib/api/invalid-path-id';
 import type { ApiResult } from '@/types/api';
 import type { Match, MatchWithPlayers, MatchStatus } from '@/types/match';
 import type { FinalizeMatchCompletionResult } from './finalization-core';
+import type { RatingStorageMode } from '@/lib/rating/storage-mode';
 
 export interface MatchDecisionRouteParams {
   params: Promise<{ mid: string }>;
@@ -25,7 +26,9 @@ export interface MatchDecisionStorage<M extends DecisionMatch> {
   updateMatchStatus(id: string, status: 'completed' | 'disputed', winnerId: string | null | undefined,
     submitterId: string | undefined, notes: string | undefined, expectedStatus: MatchStatus,
     asAdmin: boolean): Promise<MatchDecisionRow | null>;
-  finalizeMatchCompletion(input: { match: M; winnerId: string; previousStatus: MatchStatus }): Promise<FinalizeMatchCompletionResult>;
+  /** The rating storage mode, read before a completion's status write: finalize never reads it after the commit. */
+  resolveStorageMode(): Promise<RatingStorageMode>;
+  finalizeMatchCompletion(input: { match: M; winnerId: string; previousStatus: MatchStatus; storageMode: RatingStorageMode }): Promise<FinalizeMatchCompletionResult>;
   resourceType: 'match' | 'phase_match';
   auditOwner(match: M): { tournament_id: string } | { phase_id: string };
   revalidate(competitionId: string, matchId: string): Promise<void>;
@@ -143,6 +146,9 @@ export function createMatchDecisionHandler<M extends DecisionMatch>(storage: Mat
       const submitterId = targetStatus === 'completed'
         ? match.submitter_id ?? player.playerId
         : match.submitter_id ?? undefined;
+      // A completion reads the storage mode before its status write, so a failed read refuses the whole action with nothing
+      // written (docs/rating.md, "Storage mode").
+      const storageMode = targetStatus === 'completed' ? await storage.resolveStorageMode() : undefined;
       const updated = await storage.updateMatchStatus(
         mid,
         targetStatus,
@@ -226,11 +232,12 @@ export function createMatchDecisionHandler<M extends DecisionMatch>(storage: Mat
         });
       }
 
-      if (targetStatus === 'completed' && winnerId) {
+      if (targetStatus === 'completed' && winnerId && storageMode) {
         const finalize = await storage.finalizeMatchCompletion({
           match: { ...match, winner_id: winnerId, status: 'completed' },
           winnerId,
           previousStatus,
+          storageMode,
         });
         if (!finalize.finalized && finalize.reason === 'match_changed') {
           // Another request reset or reopened the match after the status flip above; it owns the cleanup, nothing is left to finalize.

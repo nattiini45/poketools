@@ -104,11 +104,15 @@ import {
   FINALIZE_HEAL_POLICY,
   FINALIZE_STEPS,
   discardStagedAdminOutcome,
-  finalizeMatchCompletion,
+  finalizeMatchCompletion as finalizeInMode,
   findMatchesNeedingAdmin,
   healMatchFinalization,
   stageAdminOutcome,
 } from '../finalize';
+
+/** The tests run in the storage mode their caller resolved before the completion (legacy unless a test says phase). */
+const finalizeMatchCompletion = (input: Omit<Parameters<typeof finalizeInMode>[0], 'storageMode'> & { storageMode?: 'legacy' | 'phase' }) =>
+  finalizeInMode({ storageMode: 'legacy', ...input });
 import { emitSocialEvent } from '@/lib/social/notify';
 import { getMatchById, markMatchFinalized } from '@/lib/supabase/queries/matches';
 import { getRatingHistoryByMatch, getRatingHistoryByMatches, loadRatingScope } from '@/lib/supabase/queries/ratings';
@@ -226,27 +230,33 @@ describe('finalizeMatchCompletion', () => {
     expect(emitDiscordEvent).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'match_confirmed' }));
     expect(markMatchFinalized).toHaveBeenCalledWith('match-1', undefined, { confirmedAt: null });
     expect(logAuditEvent).not.toHaveBeenCalled();
-    // The storage mode is the stored one (docs/rating.md, "Storage mode"), here legacy.
-    expect(readPhaseStorageMode).toHaveBeenCalled();
+    // Finalize runs in the mode its caller resolved before the completion; it never reads it (docs/rating.md, "Storage mode").
+    expect(readPhaseStorageMode).not.toHaveBeenCalled();
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [{ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" }, 'phase_schema_missing'],
-    [{ code: 'PGRST301', message: 'JWT expired' }, 'rating_storage_mode_unreadable'],
-  ] as const)('refuses before any step when the storage-mode read fails (%j), so nothing is half-applied', async (error, code) => {
-    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(error);
-    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' }))
-      .rejects.toMatchObject({ code, statusCode: 503, cause: error });
+  it('never reads the storage mode: it finalizes in the mode its caller resolved before the completion', async () => {
+    vi.mocked(readPhaseStorageMode).mockRejectedValue({ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" });
+    try {
+      const result = await finalizeInMode({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation', storageMode: 'legacy' });
+      expect(result).toEqual({ finalized: true, complete: true, failed_steps: [] });
+      expect(readPhaseStorageMode).not.toHaveBeenCalled();
+      expect(updateRatings).toHaveBeenCalledWith('player-1', 'player-2', false, 'match-1');
+    } finally {
+      vi.mocked(readPhaseStorageMode).mockReset();
+    }
+  });
+
+  it('refuses a call without a pre-resolved storage mode before any step', async () => {
+    await expect(finalizeInMode({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' } as never))
+      .rejects.toThrow('storage mode');
+    expect(readPhaseStorageMode).not.toHaveBeenCalled();
+    expect(getMatchById).not.toHaveBeenCalled();
     expect(updateRatings).not.toHaveBeenCalled();
-    expect(recomputeStreaks).not.toHaveBeenCalled();
-    expect(createMixedRatingStorage).not.toHaveBeenCalled();
     expect(markMatchFinalized).not.toHaveBeenCalled();
   });
 
   it('uses mixed projections for verified standalone completions in phase mode', async () => {
-    vi.stubEnv('READ_PHASE_STORAGE_STATE', 'true');
-    vi.mocked(readPhaseStorageMode).mockResolvedValueOnce('phase');
     vi.mocked(getTournamentById).mockResolvedValueOnce({ id: 'tournament-1', name: 'Weekly', season_id: null } as never);
     vi.mocked(updateRatingsWithStorage).mockResolvedValueOnce({
       status: 'rated', winnerRating: 1520, loserRating: 1480, winnerChange: 20, loserChange: -20,
@@ -254,7 +264,7 @@ describe('finalizeMatchCompletion', () => {
     vi.mocked(recomputeStreaksWithStorage).mockResolvedValue(STREAK_CHANGES);
     vi.mocked(checkMixedTournamentAchievements).mockResolvedValue([]);
 
-    const result = await finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' });
+    const result = await finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation', storageMode: 'phase' });
     expect(result).toEqual({ finalized: true, complete: true, failed_steps: [] });
     expect(getTournamentById).toHaveBeenCalledTimes(1);
     expect(createMixedRatingStorage).toHaveBeenCalledWith('tournament');
@@ -270,10 +280,7 @@ describe('finalizeMatchCompletion', () => {
   });
 
   it('refuses a leftover league-owned tournament in phase mode before projections or outcome writes', async () => {
-    vi.stubEnv('READ_PHASE_STORAGE_STATE', 'true');
-    vi.mocked(readPhaseStorageMode).mockResolvedValueOnce('phase');
-
-    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' }))
+    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation', storageMode: 'phase' }))
       .rejects.toThrow('only accepts standalone tournament finalization');
     expect(getMatchById).not.toHaveBeenCalled();
     expect(recordMatchOutcome).not.toHaveBeenCalled();

@@ -209,6 +209,22 @@ describe('POST /api/admin/matches/[id]/result', () => {
     vi.mocked(finalizeMatchCompletion).mockResolvedValue({ finalized: true, complete: true, failed_steps: [] });
     vi.mocked(stageAdminOutcome).mockResolvedValue(STAGED);
     vi.mocked(discardStagedAdminOutcome).mockResolvedValue(undefined);
+    phase.mode.mockResolvedValue('legacy');
+  });
+
+  it.each([
+    [{ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" }, 'phase_schema_missing'],
+    [{ code: 'PGRST301', message: 'JWT expired' }, 'rating_storage_mode_unreadable'],
+  ] as const)('refuses the settle before staging or the status write when the storage mode cannot be read (%j)', async (error, code) => {
+    phase.mode.mockRejectedValue(error);
+
+    const res = await POST(request(validBody), routeParams);
+
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe(code);
+    expect(stageAdminOutcome).not.toHaveBeenCalled();
+    expect(updateMatchStatus).not.toHaveBeenCalled();
+    expect(finalizeMatchCompletion).not.toHaveBeenCalled();
   });
 
   describe('access', () => {
@@ -334,6 +350,7 @@ describe('POST /api/admin/matches/[id]/result', () => {
         winnerId: P1,
         previousStatus: status,
         adminOutcome: { kind: 'played', reason: 'Bob did not show up', setBy: siteAdmin.playerId },
+        storageMode: 'legacy',
       });
     });
 

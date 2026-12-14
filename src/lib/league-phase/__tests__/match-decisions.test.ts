@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 vi.mock('@/lib/auth/helpers', () => ({ requirePlayer: vi.fn() }));
 vi.mock('@/lib/supabase/queries/phase-matches', () => ({ getPhaseMatchById: vi.fn(), updatePhaseMatchStatus: vi.fn() }));
 vi.mock('@/lib/audit/log', () => ({ logAuditEvent: vi.fn() }));
+vi.mock('@/lib/rating/storage-mode', () => ({ resolveRatingStorageMode: vi.fn(async () => 'phase') }));
 vi.mock('@/lib/utils/rate-limit', () => ({
   checkRateLimit: vi.fn(),
   rateLimitedResponse: vi.fn(() => NextResponse.json({ success: false }, { status: 429 })),
@@ -58,7 +59,7 @@ describe('native match decisions', () => {
     expect(port.canAdminister).toHaveBeenCalledWith(player, 'phase');
     expect(port.finalizer.finalizeMatchCompletion).toBe(finalize);
     expect(updatePhaseMatchStatus).toHaveBeenCalledWith(mid, 'completed', p1, p1, undefined, 'pending_confirmation', 'player');
-    expect(finalize).toHaveBeenCalledWith({ match: { ...match, status: 'completed' }, winnerId: p1, previousStatus: 'pending_confirmation' });
+    expect(finalize).toHaveBeenCalledWith({ match: { ...match, status: 'completed' }, winnerId: p1, previousStatus: 'pending_confirmation', storageMode: 'phase' });
     expect(finalize.mock.calls[0][0].match).not.toHaveProperty('tournament_id');
     expect(port.announceDispute).not.toHaveBeenCalled();
   });

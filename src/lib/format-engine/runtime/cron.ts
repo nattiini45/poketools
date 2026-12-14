@@ -72,6 +72,7 @@ import { validateTransition } from '@/lib/tournament/match-state';
 import type { CalendarMark, DeadlinePolicy, Stage, StageCalendar } from '@/lib/format-kit/types';
 import type { MatchWithPlayers } from '@/types/match';
 import type { FinalizationMatch, FinalizeMatchCompletionInput, FinalizeMatchCompletionResult } from '@/lib/match/finalization-core';
+import { resolveRatingStorageMode, type RatingStorageMode } from '@/lib/rating/storage-mode';
 import type { AuditRetry } from './team-audit-server';
 import type { HookReport } from './stale';
 import type { FinalizedMatchRow } from '@/lib/supabase/queries/format-cron';
@@ -204,7 +205,9 @@ export interface FormatCronPort<M extends FinalizationMatch> {
   completeForfeit: typeof completeFormatForfeit;
   stageAdminOutcome: typeof stageAdminOutcome;
   discardStagedAdminOutcome: typeof discardStagedAdminOutcome;
-  finalize(input: FinalizeMatchCompletionInput<M>): Promise<FinalizeMatchCompletionResult>;
+  /** The rating storage mode, read before a forfeit's first write: finalize never reads it after the status flip. */
+  resolveStorageMode(): Promise<RatingStorageMode>;
+  finalize(input: FinalizeMatchCompletionInput<M> & { storageMode: RatingStorageMode }): Promise<FinalizeMatchCompletionResult>;
   revalidate(ownerId: string, matchId: string): Promise<void>;
   auditForfeit(match: M, status: 'scheduled' | 'in_progress', plan: ForfeitPlan, stage: string): void;
   completed(ctx: KitContext, match: CronFinalizedMatch, retry: AuditRetry, report: HookReport): Promise<boolean>;
@@ -449,6 +452,16 @@ export function createFormatCronPass<M extends FinalizationMatch>(port: FormatCr
     // The system's outcome row goes in BEFORE the status flip: a completed match must never lack the forfeit (the heal
     // would write a played row for it). A failed write leaves the match as it was; the next pass retries it.
     const adminOutcome = { kind: 'forfeit' as const, reason: plan.reason, setBy: null };
+    // The storage mode is read before the first write, so finalize never reads it after the status flip (docs/rating.md,
+    // "Storage mode"). A failed read applies nothing; the next pass retries.
+    let storageMode: RatingStorageMode;
+    try {
+      storageMode = await port.resolveStorageMode();
+    } catch (error) {
+      summary.failures += 1;
+      logger.error(TAG, 'could not read the rating storage mode; the forfeit is not applied', { matchId: match.id, error });
+      return;
+    }
     let staged: StagedAdminOutcome | null;
     try {
       staged = (await port.stageAdminOutcome(match.id, adminOutcome)) ?? null;
@@ -509,6 +522,7 @@ export function createFormatCronPass<M extends FinalizationMatch>(port: FormatCr
       winnerId: plan.winnerId,
       previousStatus: status,
       adminOutcome,
+      storageMode,
     });
     if (!finalize.finalized || (finalize.failed_steps ?? []).length > 0) {
       logger.error(TAG, 'finalize of a deadline forfeit is incomplete; the auto-confirm heal retries it', {
@@ -995,6 +1009,7 @@ const legacyFormatCronPass = createFormatCronPass<MatchWithPlayers>({
   completeForfeit: (input) => completeFormatForfeit(input),
   stageAdminOutcome: (...args) => stageAdminOutcome(...args),
   discardStagedAdminOutcome: (...args) => discardStagedAdminOutcome(...args),
+  resolveStorageMode: () => resolveRatingStorageMode(),
   finalize: (input) => finalizeMatchCompletion(input),
   revalidate: (ownerId, matchId) => revalidateMatchPages(ownerId, matchId),
   auditForfeit: (match, status, plan, stage) => logAuditEvent({

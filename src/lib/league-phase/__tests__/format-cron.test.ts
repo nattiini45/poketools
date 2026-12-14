@@ -8,6 +8,7 @@ vi.mock('@/lib/audit/log', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/revalidation', () => ({ expireSeasonReads: vi.fn() }));
 vi.mock('@/lib/match/finalize', () => ({}));
+vi.mock('@/lib/rating/storage-mode', () => ({ resolveRatingStorageMode: vi.fn(async () => 'phase') }));
 vi.mock('@/lib/supabase/queries/matches', () => ({}));
 vi.mock('@/lib/supabase/queries/tournaments', () => ({}));
 vi.mock('@/lib/supabase/queries/rounds', () => ({}));

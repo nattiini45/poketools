@@ -32,6 +32,7 @@ function storage(): AutoConfirmStorage<Fixture> {
     listMatchesReadyForAutoConfirm: vi.fn(async () => [row]),
     listMatchesNeedingFinalize: vi.fn(async () => []),
     updateMatchStatus: vi.fn(async () => ({})),
+    resolveStorageMode: vi.fn(async () => 'legacy' as const),
     finalizeMatchCompletion: vi.fn(async () => ({ finalized: true, complete: true, failed_steps: [] })),
     healMatchFinalization: vi.fn(async () => ({ healed: true, failed_steps: [] })),
     findMatchesNeedingAdmin: vi.fn(async () => new Map()),
@@ -65,7 +66,7 @@ describe('owner-neutral auto-confirm maintenance', () => {
     expect(port.updateMatchStatus).toHaveBeenCalledWith('fixture-match', 'completed', 'fixture-winner', undefined,
       'Auto-confirmed after timeout.', 'pending_confirmation');
     expect(port.finalizeMatchCompletion).toHaveBeenCalledWith({
-      match: { ...row, status: 'completed' }, winnerId: 'fixture-winner', previousStatus: 'pending_confirmation',
+      match: { ...row, status: 'completed' }, winnerId: 'fixture-winner', previousStatus: 'pending_confirmation', storageMode: 'legacy',
     });
     expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
       resource_type: 'phase_match', metadata: expect.objectContaining({ phase_id: 'fixture-phase' }),
