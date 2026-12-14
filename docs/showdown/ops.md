@@ -91,14 +91,14 @@ WantedBy=multi-user.target
 
 Confirm the start flags against the pinned server commit (`node pokemon-showdown --help`); if `--skip-build` is not supported, build once in the deploy step and start without it. Docker is not used: one Node process under systemd is lighter on a 2 GB box and simpler to back up.
 
-Format timer (phase 3): `plc-formats.service` (oneshot, user showdown, runs the fork's **scripts/plc-fetch-formats.mjs**: GET `$PLC_BASE_URL/api/showdown/formats` with the bearer secret, validate with the server's format loader in a child process, write atomically, `/hotpatch formats` through the server's console socket only on change) and `plc-formats.timer` (`OnBootSec=2min`, `OnUnitActiveSec=15min`).
+Format timer (phase 3): `plc-formats-sync.service` (oneshot, user showdown, working directory `/srv/showdown/server`) runs `/usr/bin/node scripts/sync-plc-formats.mjs --hotpatch` from the server fork about every 15 minutes. The script GETs `/api/showdown/formats` with the bearer secret, validates every entry with the server's format loader, writes `config/plc-formats.json`, and on a change reloads the formats in the running server through its console socket (plc-bridge `reloadPlcFormats`, which also sends the new list to connected clients). `/plc reloadformats` does the same by hand.
 
 ## Deploys
 
-Server (from the private fork, on the box, as showdown):
+Server (from the server fork; `/srv/showdown/server` is a plain file tree, not a git checkout):
 
-1. `git -C /srv/showdown/server fetch && git -C /srv/showdown/server checkout <tag-or-commit>`.
-2. `npm ci --omit=dev` then the server's own build (`node build`); the server build is light (TypeScript transpile), unlike the client build.
+1. Off the box (a cloud machine or CI, never the VPS): check out `<tag-or-commit>`, run `npm ci --omit=dev` and the server's own build (`node build`).
+2. Sync that built tree into `/srv/showdown/server` as showdown (for example `rsync -a --delete`), excluding what the box writes itself: `config/usergroups.csv`, `config/plc-formats.json`, `logs/` and `databases/`. Keep the previous tree (or its commit) so a rollback is one more sync.
 3. Check for running battles (`/battles` or the room count in the console); restart off-peak or after `/lockdown` drains battles: `sudo systemctl restart pokemon-showdown`. Config-only changes use `/hotpatch` instead of a restart.
 4. Smoke: client connects, one battle in a PokéTools format starts.
 
@@ -133,7 +133,7 @@ Nightly (systemd timer, 03:30): tar of `/srv/showdown/server/config` (without th
 
 - Client: point `current` back at the previous release (one `ln -sfn`). A release without `replay.html` makes `/replay/<battleId>` answer 404 until the rewrite is removed or a viewer release is back.
 - Replay viewer: remove the `rewrite /replay/* /replay.html` line and reload Caddy; PokéTools keeps storing viewer URLs, which then answer 404 until it is back.
-- Server: `git checkout <previous commit>`, rebuild, restart (drain battles first).
+- Server: sync the previous built tree back into `/srv/showdown/server` (same excludes), restart (drain battles first).
 - Login bridge broken: set the client's `Config.plcAssertionUrl` empty in a new artifact, which falls back to unregistered names, or stop the server; never re-enable PS main's loginserver key.
 - Formats: the timer keeps the last good `plc-formats.json`; a bad fetch never replaces it.
 - PokéTools: turn `ENABLE_SHOWDOWN` off (hides page and nav), and unset SHOWDOWN_WEBHOOK_SECRET to refuse all webhook posts; both need the owner's go for Vercel env and a deploy.
