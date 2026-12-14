@@ -71,14 +71,6 @@ export function multiplierLabel(mult: number): StabMultiplierLabel {
   return '1x';
 }
 
-export const STAB_CELL_STYLES: Record<StabMultiplierLabel, string> = {
-  '4x': 'bg-emerald-900/50 text-emerald-300 font-bold',
-  '2x': 'bg-green-900/40 text-green-400',
-  '1x': 'bg-poke-elevated text-poke-text-secondary',
-  '½x': 'bg-orange-900/40 text-orange-400',
-  '¼x': 'bg-orange-950/50 text-orange-300',
-  '0x': 'bg-red-900/40 text-red-400',
-};
 
 export function compareStabLabels(a: StabMultiplierLabel, b: StabMultiplierLabel): number {
   return MULTIPLIER_RANK[a] - MULTIPLIER_RANK[b];

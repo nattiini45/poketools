@@ -255,4 +255,8 @@ export default {
 
   // The league status moved (another admin, a first round written) between the read and the guarded write; nothing was written (409).
   season_status_changed: 'This league changed its status in the meantime. Reload the page and try again.',
+
+  // Match page roster comparison (api/seasons/[id]/roster-comparison; 404)
+  roster_comparison_unsupported: 'This league has no rosters to compare',
+  roster_comparison_not_participant: 'Player {player_id} is not a participant of this league',
 } as const;

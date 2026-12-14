@@ -1306,7 +1306,7 @@ The admin navigation gets one item in the Competitions group, not `siteAdminOnly
 ```text
 POST /api/showdown/assertion                        (player)  Sign RSA-SHA256 PS login assertion (strict Origin CORS)
 GET  /api/showdown/staff                            (service) Bearer SHOWDOWN_SYNC_SECRET: active staff ranks (~ / @ / %)
-GET  /api/showdown/formats                          (service) Bearer SHOWDOWN_SYNC_SECRET: [PLC] formats for pinned live competitions
+GET  /api/showdown/formats                          (service) Bearer SHOWDOWN_SYNC_SECRET: [PLC] season + pool formats per live league, ruleset formats per live tournament
 POST /api/showdown/battle-result                    (webhook) HMAC-SHA256 (SHOWDOWN_WEBHOOK_SECRET, ±10m, 1 MiB cap): battle ingest
 GET  /api/admin/showdown/battles                    (admin)   Site-admin paged inbox of showdown_battles (omits raw_log)
 POST /api/admin/showdown/battles/[battleId]/retry   (admin)   Reset unresolved/failed battle to received and re-evaluate

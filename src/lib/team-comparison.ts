@@ -34,6 +34,25 @@ export interface TeamComparisonData {
   theirHits: StabHit[];
 }
 
+/** Both seats of one match, in seat order: the public, viewerless comparison on the match page. */
+export interface SeasonRosterComparison {
+  first: ComparisonRoster;
+  second: ComparisonRoster;
+  firstHits: StabHit[];
+  secondHits: StabHit[];
+}
+
+/** Leagues whose roster is a league-level record: Evolution Point Buy trackers or draft picks. */
+export function supportsRosterComparison(formatType: string): boolean {
+  return formatType === 'evolution_point_buy' || formatType === 'draft';
+}
+
+/** The match page's roster-comparison endpoint for a pair, or undefined when the league keeps no league-level roster. */
+export function rosterComparisonHref(seasonId: string | null | undefined, formatType: string | null | undefined, firstId: string, secondId: string): string | undefined {
+  if (!seasonId || !formatType || !supportsRosterComparison(formatType)) return undefined;
+  return `/api/seasons/${seasonId}/roster-comparison?player_1_id=${encodeURIComponent(firstId)}&player_2_id=${encodeURIComponent(secondId)}`;
+}
+
 export function currentRosterSpecies(trackers: readonly { current_form: string }[]): string[] {
   return trackers.map((tracker) => tracker.current_form);
 }

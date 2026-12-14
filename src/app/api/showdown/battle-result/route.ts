@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { safeErrorResponse } from '@/lib/api/error-response';
 import { verifyShowdownWebhookSignature } from '@/lib/showdown/auth';
 import { readShowdownWebhookSecret } from '@/lib/showdown/config';
-import { ingestShowdownBattle, type ShowdownBattleIngestResult } from '@/lib/showdown/ingest';
+import {
+  ingestShowdownDelivery,
+  type ShowdownBattleIgnoredResult,
+  type ShowdownBattleIngestResult,
+} from '@/lib/showdown/ingest';
 import {
   SHOWDOWN_WEBHOOK_MAX_BODY_BYTES,
   showdownBattleWebhookSchema,
@@ -110,8 +114,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await ingestShowdownBattle(parsed.data);
-    return NextResponse.json<ApiResult<ShowdownBattleIngestResult>>(
+    const result = await ingestShowdownDelivery(parsed.data);
+    return NextResponse.json<ApiResult<ShowdownBattleIngestResult | ShowdownBattleIgnoredResult>>(
       { success: true, data: result },
       { status: 200 },
     );

@@ -248,17 +248,30 @@ export type ShowdownCandidateMatch =
 const OPEN_MATCH_STATUSES = ['scheduled', 'in_progress'] as const;
 
 /**
- * Find all open (`scheduled` | `in_progress`) matches between `playerAId` and `playerBId`
- * belonging to a live (non-completed, non-archived) competition pinning `rulesetVersionId`.
- * Respects `requireOpenPhaseRouteMode()` so league matches are never double-matched between
- * `matches` and `league_phase_matches`.
+ * Which competitions a battle's format points at: the live stages of one league that play the season format's version
+ * (a season format), or every live pin of a version (a ruleset format).
+ */
+export type ShowdownBattleScope =
+  | { seasonId: string; rulesetVersionId: string }
+  | { seasonId?: undefined; rulesetVersionId: string };
+
+/**
+ * Find all open (`scheduled` | `in_progress`) matches between `playerAId` and `playerBId` in a live
+ * (non-completed, non-archived) competition of `scope`. A season format looks only at the live stages of its league
+ * whose own pin, or the season pin when the stage has none, is the format's version. A ruleset format looks at every
+ * competition pinning the version itself or through its season. Respects `requireOpenPhaseRouteMode()` so league matches are
+ * never double-matched between `matches` and `league_phase_matches`.
  */
 export async function findOpenMatchesForShowdownBattle(params: {
   playerAId: string;
   playerBId: string;
-  rulesetVersionId: string;
+  scope: ShowdownBattleScope;
 }): Promise<ShowdownCandidateMatch[]> {
-  const { playerAId, playerBId, rulesetVersionId } = params;
+  const { playerAId, playerBId, scope } = params;
+  const inScope = (seasonId: string | null, stagePin: string | null, seasonPin: string | null | undefined): boolean =>
+    scope.seasonId !== undefined
+      ? seasonId === scope.seasonId && (stagePin ?? seasonPin) === scope.rulesetVersionId
+      : stagePin === scope.rulesetVersionId || seasonPin === scope.rulesetVersionId;
   const routeMode = await requireOpenPhaseRouteMode();
 
   const [liveSeasons, liveTournaments, livePhases] = await Promise.all([
@@ -310,7 +323,7 @@ export async function findOpenMatchesForShowdownBattle(params: {
     if (routeMode === 'phase' && t.season_id !== null) continue;
     const season = t.season_id ? liveSeasonById.get(t.season_id) : undefined;
     if (t.season_id && !season) continue; // season completed or archived
-    if (t.ruleset_id === rulesetVersionId || season?.ruleset_id === rulesetVersionId) {
+    if (inScope(t.season_id, t.ruleset_id, season?.ruleset_id)) {
       matchingTournaments.set(t.id, { seasonId: t.season_id });
     }
   }
@@ -319,7 +332,7 @@ export async function findOpenMatchesForShowdownBattle(params: {
   for (const p of livePhases.rows) {
     const season = liveSeasonById.get(p.season_id);
     if (!season) continue;
-    if (p.ruleset_id === rulesetVersionId || season.ruleset_id === rulesetVersionId) {
+    if (inScope(p.season_id, p.ruleset_id, season.ruleset_id)) {
       matchingPhases.set(p.id, { seasonId: p.season_id });
     }
   }

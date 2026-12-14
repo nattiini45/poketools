@@ -12,11 +12,14 @@ import { ReplayAlreadyRecordedError } from '@/lib/supabase/queries/games';
 import { emitMatchResultEffects } from '@/lib/match/result-effects';
 import { recordAdminPhaseReplay } from '@/lib/league-phase/admin-replay';
 import type { PhaseAggregateOwner } from '@/lib/league-phase/phase-aggregate-storage';
-import { showdownFormatName, toShowdownFormatId } from '@/lib/pkmn/showdown-challenge';
 import { toShowdownId } from '@/lib/showdown/assertion';
 import { showdownReplayViewerUrl } from '@/lib/showdown/replay-link';
 import { showdownBattleMachine, type ShowdownBattleStatus } from '@/lib/showdown/battle-state';
-import { listPinnedLiveRulesetVersions } from '@/lib/supabase/queries/ruleset-definitions';
+import { resolveShowdownFormat, showdownFormatVersionToken } from '@/lib/showdown/formats';
+import {
+  listLiveShowdownFormatSources,
+  type LiveShowdownFormatSources,
+} from '@/lib/supabase/queries/ruleset-definitions';
 import {
   findActivePlayersByShowdownUserids,
   findOpenMatchesForShowdownBattle,
@@ -50,6 +53,12 @@ export interface ShowdownBattleIngestResult {
   gameId: string | null;
   errorCode: string | null;
   errorDetail: string | null;
+}
+
+/** A delivery ingest drops without storing it (a battle in a league's pool format). */
+export interface ShowdownBattleIgnoredResult {
+  battleId: string;
+  ignored: 'pool_format';
 }
 
 export interface RosterViolationEntry {
@@ -141,9 +150,12 @@ function safeDetailMessage(err: unknown): string {
  * parse log -> match format -> resolve players -> locate single open match ->
  * check draft/EPB rosters -> record through `recordGameResult` / `recordAdminPhaseReplay`.
  */
-export async function evaluateShowdownBattle(row: ShowdownBattleRow): Promise<ShowdownBattleIngestResult> {
+export async function evaluateShowdownBattle(
+  row: ShowdownBattleRow,
+  sources?: LiveShowdownFormatSources,
+): Promise<ShowdownBattleIngestResult> {
   try {
-    return await evaluateReceivedBattle(row);
+    return await evaluateReceivedBattle(row, sources);
   } catch (err) {
     logger.error('showdown/ingest', 'Showdown battle evaluation threw; parking it as failed for admin retry', {
       battleId: row.battle_id,
@@ -167,7 +179,10 @@ export async function evaluateShowdownBattle(row: ShowdownBattleRow): Promise<Sh
 /** A `received` row older than this is treated as abandoned (the evaluating invocation died) and resumed. */
 export const SHOWDOWN_RECEIVED_LEASE_MS = 10 * 60 * 1000;
 
-async function evaluateReceivedBattle(row: ShowdownBattleRow): Promise<ShowdownBattleIngestResult> {
+async function evaluateReceivedBattle(
+  row: ShowdownBattleRow,
+  sources: LiveShowdownFormatSources | undefined,
+): Promise<ShowdownBattleIngestResult> {
   const finish = async (
     to: Exclude<ShowdownBattleStatus, 'received'>,
     patch: {
@@ -224,25 +239,49 @@ async function evaluateReceivedBattle(row: ShowdownBattleRow): Promise<ShowdownB
     });
   }
 
-  // 2. Match formatId -> pinned live ruleset version.
+  // 2. Match formatId -> a live league's season format, or a ruleset format of a standalone tournament.
   const normalizedFormatId = toShowdownId(row.format_id);
-  const pinnedVersions = await listPinnedLiveRulesetVersions();
-  const matchedVersions = pinnedVersions.filter(
-    (v) => toShowdownFormatId(showdownFormatName(v.name_text, v.version_no)) === normalizedFormatId,
-  );
-  if (matchedVersions.length === 0) {
+  const format = resolveShowdownFormat(normalizedFormatId, sources ?? (await listLiveShowdownFormatSources()));
+  if (format.kind === 'unknown') {
     return finish('unmatched', {
       error_code: 'format_not_pinned',
       error_detail: `No live league or tournament pins format ${normalizedFormatId}.`,
     });
   }
-  if (matchedVersions.length > 1) {
+  if (format.kind === 'ambiguous') {
     return finish('ambiguous', {
       error_code: 'format_ambiguous',
-      error_detail: `Multiple live ruleset versions match format ${normalizedFormatId}.`,
+      error_detail: `Several live competitions claim format ${normalizedFormatId}.`,
     });
   }
-  const rulesetVersion = matchedVersions[0];
+  if (format.kind === 'pool') {
+    return finish('unmatched', {
+      error_code: 'format_pool',
+      error_detail: `Format ${normalizedFormatId} is a league's test pool format; its battles never count.`,
+    });
+  }
+
+  // A format keeps its name when its pin changes, so only the version token the bridge recorded at battle start says
+  // which ruleset version the battle was played under. Without one (an older bridge, or a battle already running when
+  // the bridge was deployed) that is unknown, and a token from another version means the server had not synced the new
+  // pin yet: neither is ever matched against the current pin; both wait in the admin inbox.
+  const formatVersion = storedFormatVersion(row.payload_meta);
+  if (formatVersion === null) {
+    logger.warn('showdown/ingest', 'battle carries no format version token; parked for admin review', {
+      battleId: row.battle_id,
+      formatId: normalizedFormatId,
+    });
+    return finish('unmatched', {
+      error_code: 'format_version_missing',
+      error_detail: `The battle in format ${normalizedFormatId} carries no format version, so its ruleset version is unknown.`,
+    });
+  }
+  if (formatVersion !== showdownFormatVersionToken(format.versionId)) {
+    return finish('unmatched', {
+      error_code: 'format_version_stale',
+      error_detail: `Format ${normalizedFormatId} pins another ruleset version than when this battle started.`,
+    });
+  }
 
   // 3. Resolve p1 & p2 Showdown userids -> active PokéTools players (refusing collisions).
   const p1Userid = toShowdownId(row.p1_userid);
@@ -313,13 +352,16 @@ async function evaluateReceivedBattle(row: ShowdownBattleRow): Promise<ShowdownB
   const candidates = await findOpenMatchesForShowdownBattle({
     playerAId: p1Player.id,
     playerBId: p2Player.id,
-    rulesetVersionId: rulesetVersion.id,
+    scope:
+      format.kind === 'season'
+        ? { seasonId: format.seasonId, rulesetVersionId: format.versionId }
+        : { rulesetVersionId: format.versionId },
   });
 
   if (candidates.length === 0) {
     return finish('unmatched', {
       error_code: 'no_open_match',
-      error_detail: 'No open match found between these players for the pinned ruleset version.',
+      error_detail: 'No open match found between these players for this format.',
     });
   }
 
@@ -474,6 +516,13 @@ async function recordCandidateGame(params: {
   return { gameId: recorded.game_id };
 }
 
+/** The format version token stored with a delivery (`payload_meta.format_version`), or null when it carried none. */
+function storedFormatVersion(meta: Json): string | null {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+  const token = meta.format_version;
+  return typeof token === 'string' && token !== '' ? token : null;
+}
+
 function mergeMeta(existing: Json, extra: Record<string, Json>): Json {
   if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
     return { ...existing, ...extra };
@@ -482,11 +531,30 @@ function mergeMeta(existing: Json, extra: Record<string, Json>): Json {
 }
 
 /**
- * Entry point for `POST /api/showdown/battle-result`.
+ * Entry point for `POST /api/showdown/battle-result`. A battle in a league's pool format is for testing: it is
+ * acknowledged and dropped (never stored, counted or shown in the admin inbox). Every other battle goes to
+ * `ingestShowdownBattle`.
+ */
+export async function ingestShowdownDelivery(
+  payload: ShowdownBattleWebhookPayload,
+): Promise<ShowdownBattleIngestResult | ShowdownBattleIgnoredResult> {
+  const sources = await listLiveShowdownFormatSources();
+  if (resolveShowdownFormat(payload.formatId, sources).kind === 'pool') {
+    logger.info('showdown/ingest', 'ignored a battle in a pool format', {
+      battleId: payload.battleId,
+      formatId: toShowdownId(payload.formatId),
+    });
+    return { battleId: payload.battleId, ignored: 'pool_format' };
+  }
+  return ingestShowdownBattle(payload, sources);
+}
+
+/**
  * Atomically deduplicates on `battle_id`, then evaluates and records the battle.
  */
 export async function ingestShowdownBattle(
   payload: ShowdownBattleWebhookPayload,
+  formatSources?: LiveShowdownFormatSources,
 ): Promise<ShowdownBattleIngestResult> {
   const p1Userid = toShowdownId(payload.p1);
   const p2Userid = toShowdownId(payload.p2);
@@ -503,6 +571,7 @@ export async function ingestShowdownBattle(
     payload_meta: {
       rated: payload.rated,
       challenge: payload.challenge,
+      ...(payload.formatVersion ? { format_version: payload.formatVersion } : {}),
     },
   });
 
@@ -513,7 +582,7 @@ export async function ingestShowdownBattle(
       logger.warn('showdown/ingest', 'resuming a Showdown battle left in received past its lease', {
         battleId: existing.battle_id,
       });
-      return evaluateShowdownBattle(existing);
+      return evaluateShowdownBattle(existing, formatSources);
     }
     if (existing.status === 'received') {
       // Not acknowledged: the sender keeps retrying until the lease expires and a delivery resumes the evaluation.
@@ -525,7 +594,7 @@ export async function ingestShowdownBattle(
     return toIngestResult(existing, true);
   }
 
-  return evaluateShowdownBattle(insertResult.row);
+  return evaluateShowdownBattle(insertResult.row, formatSources);
 }
 
 export interface AssignShowdownBattleInput {

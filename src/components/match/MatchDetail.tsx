@@ -23,6 +23,7 @@ import GameDetailCard from '@/components/match/GameDetailCard';
 import { ReplayGroup } from '@/components/match/replay/ReplayGroup';
 import MatchAnalysisCard from '@/components/match/MatchAnalysisCard';
 import MatchSchedulingPanel from '@/components/match/MatchSchedulingPanel';
+import MatchRosterComparison from '@/components/match/MatchRosterComparison';
 import PageContainer from '@/components/ui/PageContainer';
 import Card from '@/components/ui/Card';
 import ItemIcon from '@/components/ui/ItemIcon';
@@ -78,6 +79,8 @@ interface MatchDetailProps {
   nativeConfirmHref?: string;
   nativeSubmitHref?: string;
   nativePrepHref?: string;
+  /** The public roster-comparison endpoint for this pair; set only for leagues with league-level rosters. */
+  rosterComparisonHref?: string;
   legacyActions?: {
     isSiteAdmin?: boolean;
     canEditGames: boolean;
@@ -87,7 +90,7 @@ interface MatchDetailProps {
 
 export default async function MatchDetail({
   match, competition, round, battleStatsByGame, analysis, standings, player1Streaks, player2Streaks,
-  back, viewerId, notes, contentLocale, epb, proposals, nativeConfirmHref, nativeSubmitHref, nativePrepHref, legacyActions,
+  back, viewerId, notes, contentLocale, epb, proposals, nativeConfirmHref, nativeSubmitHref, nativePrepHref, rosterComparisonHref, legacyActions,
 }: MatchDetailProps) {
   function extractStanding(playerId: string): PlayerStanding | null {
     const idx = standings.findIndex((s) => s.player_id === playerId);
@@ -304,6 +307,10 @@ export default async function MatchDetail({
         roundDeadline={round?.deadline ?? null}
         initialProposals={proposals}
       />
+
+      {rosterComparisonHref && (
+        <MatchRosterComparison href={rosterComparisonHref} firstName={match.player_1_name} secondName={match.player_2_name} />
+      )}
 
       {/* ── Evolution Point Buy match summary ─────────────────────── */}
       {isEpb && epbSnapshots.length > 0 && (

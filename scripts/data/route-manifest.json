@@ -9,7 +9,7 @@
       "expires": ["revalidatePath"],
       "audit": ["ruleset.delete"],
       "emits": [],
-      "importFingerprint": "e2578e4747fd6297",
+      "importFingerprint": "12fc345666d3428b",
       "importFiles": 162,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -17,10 +17,10 @@
         "src/lib/league-trash/errors.ts": { "names": ["leagueTrashBlockError"], "closure": "6ff105536466cb1b", "files": 18 },
         "src/lib/ruleset-studio/api-body.ts": { "names": ["readBoundedJson"], "closure": "30a24c6e69a82d8c", "files": 20 },
         "src/lib/ruleset-studio/api-schemas.ts": { "names": ["rulesetVisibilitySchema", "validationFailedResponse"], "closure": "451415fb6ee561d5", "files": 36 },
-        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "7be108dfbfc04207", "files": 93 },
+        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "fd14c5350ca72433", "files": 93 },
         "src/lib/ruleset-studio/library.ts": {
           "names": ["assertCanEditDraft", "changeVisibility", "getRulesetDetail", "removeDefinition"],
-          "closure": "f9fd9d912c94ab76",
+          "closure": "e27e09c7fb08f960",
           "files": 105
         },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
@@ -106,7 +106,7 @@
       "expires": ["expireSeasonReads"],
       "audit": ["season.bind_point_buy_list", "season.set_test_flag", "season.update"],
       "emits": [],
-      "importFingerprint": "1ff5c0e9f99b3444",
+      "importFingerprint": "105ad3cb89feca5b",
       "importFiles": 316,
       "imports": {
         "src/lib/api/delete-rebuild-warning.ts": { "names": ["testFlagRebuildUnsettledWarning", "toTestFlagRebuildWarning"], "closure": "1aded7404bcdef25", "files": 2 },
@@ -115,14 +115,14 @@
         "src/lib/api/user-facing-error.ts": { "names": ["UserFacingError"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/audit/log.ts": { "names": ["diffField", "logAuditEvent"], "closure": "a1b7040cd994e2de", "files": 6 },
         "src/lib/auth/helpers.ts": { "names": ["requireAdmin", "requireResourceAdmin"], "closure": "04fcfa5895e6770e", "files": 86 },
-        "src/lib/format-studio/attach.ts": { "names": ["assertFormatTypeChangeAllowed"], "closure": "49d3684f0d8e06e5", "files": 242 },
+        "src/lib/format-studio/attach.ts": { "names": ["assertFormatTypeChangeAllowed"], "closure": "f5b273d2a3d08548", "files": 242 },
         "src/lib/league-phase/route-mode.ts": { "names": ["requireOpenPhaseRouteMode"], "closure": "97db15a688b7f095", "files": 9 },
         "src/lib/league-trash/errors.ts": { "names": ["toLeagueTrashError"], "closure": "6ff105536466cb1b", "files": 18 },
         "src/lib/league-trash/service.ts": { "names": ["finishLeagueDeleteRebuild", "trashLeague"], "closure": "2efb1fa848cc3159", "files": 147 },
         "src/lib/logger.ts": { "names": ["logger"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/rating/test-league-rebuild.ts": { "names": ["rebuildRatingsAfterTestFlagChange"], "closure": "1bda7995651254e2", "files": 58 },
         "src/lib/revalidation.ts": { "names": ["expirePublicTags", "expireRatingReads", "expireSeasonReads", "publicTags"], "closure": "0dd78e925674b4fa", "files": 29 },
-        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetChangeAllowed"], "closure": "3bf59fd551dc1cf8", "files": 94 },
+        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetChangeAllowed"], "closure": "deb87866d1eee218", "files": 94 },
         "src/lib/season/season-started.ts": { "names": ["isSeasonStarted"], "closure": "22107e832fff4993", "files": 4 },
         "src/lib/season/season-state.ts": { "names": ["seasonMachine"], "closure": "d2299edcd2524ed6", "files": 3 },
         "src/lib/season/settings-guards.ts": { "names": ["assertFormatChangeAllowed", "assertSeasonDateRange"], "closure": "5a93f2281e7b0434", "files": 4 },
@@ -142,7 +142,7 @@
       "expires": ["expireTournamentReads"],
       "audit": ["tournament.update"],
       "emits": [],
-      "importFingerprint": "38619462e3e6e88f",
+      "importFingerprint": "80a32657bcb5834e",
       "importFiles": 355,
       "imports": {
         "src/lib/api/delete-rebuild-warning.ts": { "names": ["toDeleteRebuildWarning"], "closure": "1aded7404bcdef25", "files": 2 },
@@ -155,7 +155,7 @@
         "src/lib/logger.ts": { "names": ["logger"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/reconcile/entity-delete-rebuild.ts": { "names": ["rebuildAfterTournamentDelete"], "closure": "814bb2a3a106e19f", "files": 146 },
         "src/lib/revalidation.ts": { "names": ["expireRatingReads", "expireTournamentReads"], "closure": "0dd78e925674b4fa", "files": 29 },
-        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetChangeAllowed"], "closure": "3bf59fd551dc1cf8", "files": 94 },
+        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetChangeAllowed"], "closure": "deb87866d1eee218", "files": 94 },
         "src/lib/supabase/queries/rounds.ts": { "names": ["getRoundsByTournament"], "closure": "985f7d3de80468e4", "files": 8 },
         "src/lib/supabase/queries/tournaments.ts": {
           "names": ["deleteTournament", "getParticipants", "getStagesBySeasonId", "getTournamentById", "getTournamentWithDetails"],
@@ -226,7 +226,7 @@
       "expires": ["expireFormatLibraryReads"],
       "audit": ["format.create"],
       "emits": [],
-      "importFingerprint": "b6e9e7e95f0fc3fd",
+      "importFingerprint": "542303f5066f0e2b",
       "importFiles": 214,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -239,7 +239,7 @@
           "closure": "a42e425a27219f67",
           "files": 47
         },
-        "src/lib/format-studio/library.ts": { "names": ["createFromBody", "toActor"], "closure": "101a2688b902e43f", "files": 142 },
+        "src/lib/format-studio/library.ts": { "names": ["createFromBody", "toActor"], "closure": "22f499ef0d48a760", "files": 142 },
         "src/lib/revalidation.ts": { "names": ["expireFormatLibraryReads"], "closure": "0dd78e925674b4fa", "files": 29 },
         "src/lib/supabase/queries/format-definitions.ts": { "names": ["listFormatDefinitions"], "closure": "cc434e53693bbfb7", "files": 21 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
@@ -254,7 +254,7 @@
       "expires": ["expireFormatLibraryReads"],
       "audit": ["format.fork"],
       "emits": [],
-      "importFingerprint": "79f741a2d1c8eef3",
+      "importFingerprint": "2811044ea87f4042",
       "importFiles": 211,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -262,7 +262,7 @@
         "src/lib/auth/helpers.ts": { "names": ["requireFormatViewer"], "closure": "04fcfa5895e6770e", "files": 86 },
         "src/lib/format-studio/api-body.ts": { "names": ["readBoundedJsonOrEmpty"], "closure": "346eae17a35a9a2d", "files": 20 },
         "src/lib/format-studio/api-schemas.ts": { "names": ["formatForkSchema", "validationFailedResponse"], "closure": "a42e425a27219f67", "files": 47 },
-        "src/lib/format-studio/library.ts": { "names": ["forkDefinition"], "closure": "101a2688b902e43f", "files": 142 },
+        "src/lib/format-studio/library.ts": { "names": ["forkDefinition"], "closure": "22f499ef0d48a760", "files": 142 },
         "src/lib/revalidation.ts": { "names": ["expireFormatLibraryReads"], "closure": "0dd78e925674b4fa", "files": 29 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
@@ -276,7 +276,7 @@
       "expires": ["expireFormatLibraryReads"],
       "audit": ["format.fork"],
       "emits": [],
-      "importFingerprint": "b9acb1df0509acad",
+      "importFingerprint": "2bd4afe6bb612f87",
       "importFiles": 211,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -284,7 +284,7 @@
         "src/lib/auth/helpers.ts": { "names": ["requireAnyAdmin"], "closure": "04fcfa5895e6770e", "files": 86 },
         "src/lib/format-studio/api-body.ts": { "names": ["readBoundedJsonOrEmpty"], "closure": "346eae17a35a9a2d", "files": 20 },
         "src/lib/format-studio/api-schemas.ts": { "names": ["presetForkSchema", "validationFailedResponse"], "closure": "a42e425a27219f67", "files": 47 },
-        "src/lib/format-studio/library.ts": { "names": ["forkPreset"], "closure": "101a2688b902e43f", "files": 142 },
+        "src/lib/format-studio/library.ts": { "names": ["forkPreset"], "closure": "22f499ef0d48a760", "files": 142 },
         "src/lib/revalidation.ts": { "names": ["expireFormatLibraryReads"], "closure": "0dd78e925674b4fa", "files": 29 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
@@ -298,7 +298,7 @@
       "expires": ["expireTournamentReads"],
       "audit": ["round.generate"],
       "emits": ["emitDiscordEvent(round_generated)", "emitDiscordEvent(tournament_started)", "emitSocialEvent(round_generated)", "emitSocialEvent(tournament_started)"],
-      "importFingerprint": "38618aaacf79ffdc",
+      "importFingerprint": "589f475c6995246d",
       "importFiles": 446,
       "imports": {
         "src/lib/ai/trigger.ts": { "names": ["triggerTournamentReport"], "closure": "88fe4104a6bab876", "files": 238 },
@@ -324,7 +324,7 @@
             "loadKitPhaseOfTournament",
             "wantsForcedStart"
           ],
-          "closure": "9ef8a761d4eb9aa9",
+          "closure": "0c402b1343d20e14",
           "files": 387
         },
         "src/lib/format-engine/write-fence.ts": { "names": ["kitWriteFence"], "closure": "e3b0c44298fc1c14", "files": 1 },
@@ -368,7 +368,7 @@
       "expires": ["revalidatePath"],
       "audit": ["ruleset.create"],
       "emits": [],
-      "importFingerprint": "857644bc39ee634c",
+      "importFingerprint": "5fb3fe14757aa326",
       "importFiles": 157,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -380,8 +380,8 @@
           "closure": "451415fb6ee561d5",
           "files": 36
         },
-        "src/lib/ruleset-studio/library.ts": { "names": ["createFromBody", "toActor"], "closure": "f9fd9d912c94ab76", "files": 105 },
-        "src/lib/supabase/queries/ruleset-definitions.ts": { "names": ["listRulesetDefinitions"], "closure": "8b18c5a4fe0ee07d", "files": 23 },
+        "src/lib/ruleset-studio/library.ts": { "names": ["createFromBody", "toActor"], "closure": "e27e09c7fb08f960", "files": 105 },
+        "src/lib/supabase/queries/ruleset-definitions.ts": { "names": ["listRulesetDefinitions"], "closure": "4b701763efb9ed9d", "files": 27 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
       "packages": ["next/cache", "next/server"]
@@ -394,7 +394,7 @@
       "expires": ["revalidatePath"],
       "audit": ["ruleset.fork"],
       "emits": [],
-      "importFingerprint": "754f49b37decd0c2",
+      "importFingerprint": "4521e049b1a5c224",
       "importFiles": 158,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -402,8 +402,8 @@
         "src/lib/ruleset-studio/access.ts": { "names": ["canEditDraft"], "closure": "caf5b7b621dd47f9", "files": 2 },
         "src/lib/ruleset-studio/api-body.ts": { "names": ["readBoundedJsonOrEmpty"], "closure": "30a24c6e69a82d8c", "files": 20 },
         "src/lib/ruleset-studio/api-schemas.ts": { "names": ["rulesetForkSchema", "validationFailedResponse"], "closure": "451415fb6ee561d5", "files": 36 },
-        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "7be108dfbfc04207", "files": 93 },
-        "src/lib/ruleset-studio/library.ts": { "names": ["forkDefinition"], "closure": "f9fd9d912c94ab76", "files": 105 },
+        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "fd14c5350ca72433", "files": 93 },
+        "src/lib/ruleset-studio/library.ts": { "names": ["forkDefinition"], "closure": "e27e09c7fb08f960", "files": 105 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
       "packages": ["next/cache", "next/server"]
@@ -416,7 +416,7 @@
       "expires": ["expirePhaseReads", "expireSeasonReads", "expireTournamentReads", "revalidatePath"],
       "audit": ["ruleset.pin"],
       "emits": [],
-      "importFingerprint": "db11067a908c2297",
+      "importFingerprint": "632882460d67ab38",
       "importFiles": 136,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -426,9 +426,9 @@
         "src/lib/ruleset-studio/api-body.ts": { "names": ["readBoundedJson"], "closure": "30a24c6e69a82d8c", "files": 20 },
         "src/lib/ruleset-studio/api-schemas.ts": { "names": ["rulesetPinsWithPhasesSchema", "validationFailedResponse"], "closure": "451415fb6ee561d5", "files": 36 },
         "src/lib/ruleset-studio/errors.ts": { "names": ["RulesetStudioError"], "closure": "d0fe16d0c1210f14", "files": 14 },
-        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "7be108dfbfc04207", "files": 93 },
-        "src/lib/ruleset-studio/phase-pins.ts": { "names": ["movePinsWithPhases"], "closure": "6fd6e981fd0fb7c8", "files": 107 },
-        "src/lib/ruleset-studio/pins.ts": { "names": ["movePins"], "closure": "3a252b57e352d2b7", "files": 98 },
+        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "fd14c5350ca72433", "files": 93 },
+        "src/lib/ruleset-studio/phase-pins.ts": { "names": ["movePinsWithPhases"], "closure": "26d9757afb8f6814", "files": 107 },
+        "src/lib/ruleset-studio/pins.ts": { "names": ["movePins"], "closure": "a98030e622be6468", "files": 98 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
       "packages": ["next/cache", "next/server"]
@@ -441,7 +441,7 @@
       "expires": [],
       "audit": [],
       "emits": [],
-      "importFingerprint": "de54f76a6389bb73",
+      "importFingerprint": "1b41c63e4051abce",
       "importFiles": 156,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -449,9 +449,9 @@
         "src/lib/ruleset-studio/api-body.ts": { "names": ["readBoundedJson"], "closure": "30a24c6e69a82d8c", "files": 20 },
         "src/lib/ruleset-studio/api-schemas.ts": { "names": ["rulesetPinImpactWithPhasesSchema", "validationFailedResponse"], "closure": "451415fb6ee561d5", "files": 36 },
         "src/lib/ruleset-studio/errors.ts": { "names": ["RulesetStudioError"], "closure": "d0fe16d0c1210f14", "files": 14 },
-        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "7be108dfbfc04207", "files": 93 },
-        "src/lib/ruleset-studio/phase-pin-impact.server.ts": { "names": ["computePinImpactWithPhases"], "closure": "529897c08a1fa7a9", "files": 136 },
-        "src/lib/ruleset-studio/pin-impact.server.ts": { "names": ["computePinImpact"], "closure": "1279e6f623233345", "files": 128 },
+        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "fd14c5350ca72433", "files": 93 },
+        "src/lib/ruleset-studio/phase-pin-impact.server.ts": { "names": ["computePinImpactWithPhases"], "closure": "116cc209e8fbe46a", "files": 136 },
+        "src/lib/ruleset-studio/pin-impact.server.ts": { "names": ["computePinImpact"], "closure": "128e3b0b39a13e29", "files": 128 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
       "packages": ["next/server"]
@@ -464,15 +464,15 @@
       "expires": ["revalidatePath"],
       "audit": ["ruleset.publish"],
       "emits": [],
-      "importFingerprint": "83fcfccb13a15fcd",
+      "importFingerprint": "5b8477d3391aa340",
       "importFiles": 158,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
         "src/lib/audit/log.ts": { "names": ["logAuditEvent"], "closure": "a1b7040cd994e2de", "files": 6 },
         "src/lib/ruleset-studio/api-body.ts": { "names": ["readBoundedJson"], "closure": "30a24c6e69a82d8c", "files": 20 },
         "src/lib/ruleset-studio/api-schemas.ts": { "names": ["rulesetPublishSchema", "validationFailedResponse"], "closure": "451415fb6ee561d5", "files": 36 },
-        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "7be108dfbfc04207", "files": 93 },
-        "src/lib/ruleset-studio/library.ts": { "names": ["assertCanEditDraft", "publish"], "closure": "f9fd9d912c94ab76", "files": 105 },
+        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "fd14c5350ca72433", "files": 93 },
+        "src/lib/ruleset-studio/library.ts": { "names": ["assertCanEditDraft", "publish"], "closure": "e27e09c7fb08f960", "files": 105 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
       "packages": ["next/cache", "next/server"]
@@ -485,7 +485,7 @@
       "expires": ["revalidatePath"],
       "audit": ["ruleset.fork"],
       "emits": [],
-      "importFingerprint": "ca7af0176c089940",
+      "importFingerprint": "52b8a130435c6361",
       "importFiles": 157,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -493,7 +493,7 @@
         "src/lib/auth/helpers.ts": { "names": ["requireAnyAdmin"], "closure": "04fcfa5895e6770e", "files": 86 },
         "src/lib/ruleset-studio/api-body.ts": { "names": ["readBoundedJsonOrEmpty"], "closure": "30a24c6e69a82d8c", "files": 20 },
         "src/lib/ruleset-studio/api-schemas.ts": { "names": ["presetForkSchema", "validationFailedResponse"], "closure": "451415fb6ee561d5", "files": 36 },
-        "src/lib/ruleset-studio/library.ts": { "names": ["forkPreset"], "closure": "f9fd9d912c94ab76", "files": 105 },
+        "src/lib/ruleset-studio/library.ts": { "names": ["forkPreset"], "closure": "e27e09c7fb08f960", "files": 105 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
       "packages": ["next/cache", "next/server"]
@@ -506,7 +506,7 @@
       "expires": ["expireFormatLibraryReads", "expireSeasonReads", "revalidatePath"],
       "audit": ["season.auto_bind_point_buy_list", "season.auto_create_battle_ruleset", "season.clear_battle_ruleset_bans", "season.create", "season.create_from_format"],
       "emits": [],
-      "importFingerprint": "6c4ded8eb85975d4",
+      "importFingerprint": "4da2313b86da1e80",
       "importFiles": 323,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -514,13 +514,13 @@
         "src/lib/auth/admin-scope.ts": { "names": ["getAdminScope"], "closure": "e054b0c78107d757", "files": 7 },
         "src/lib/auth/helpers.ts": { "names": ["requireAnyAdmin"], "closure": "04fcfa5895e6770e", "files": 86 },
         "src/lib/format-studio/api-schemas.ts": { "names": ["seasonCreateWithFormatSchema"], "closure": "a42e425a27219f67", "files": 47 },
-        "src/lib/format-studio/create-league.ts": { "names": ["createLeagueFromFormat"], "closure": "73c69fd06334b98b", "files": 252 },
+        "src/lib/format-studio/create-league.ts": { "names": ["createLeagueFromFormat"], "closure": "2bbf710ee8bed865", "files": 252 },
         "src/lib/league-phase/classic-storage.ts": { "names": ["createClassicLeague"], "closure": "475af751111d0cc8", "files": 32 },
         "src/lib/league-phase/format-storage.ts": { "names": ["legacyFormatStorage", "nativeFormatStorage"], "closure": "890bfed7116d9f45", "files": 44 },
         "src/lib/league-phase/route-mode.ts": { "names": ["getPhaseRouteMode", "requireOpenPhaseRouteMode"], "closure": "97db15a688b7f095", "files": 9 },
         "src/lib/logger.ts": { "names": ["logger"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/revalidation.ts": { "names": ["expireFormatLibraryReads", "expireSeasonReads"], "closure": "0dd78e925674b4fa", "files": 29 },
-        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetUsableForCreate"], "closure": "3bf59fd551dc1cf8", "files": 94 },
+        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetUsableForCreate"], "closure": "deb87866d1eee218", "files": 94 },
         "src/lib/season/clone.ts": {
           "names": ["assertCloneAllowed", "copyLeagueStructure", "createCloneTracker", "rollbackClonedLeague"],
           "closure": "d3c9cd104ad0a1b3",
@@ -528,7 +528,7 @@
         },
         "src/lib/season/format-rules-defaults.ts": { "names": ["initializeEpbFormatRules"], "closure": "f3189f4845dd1cb6", "files": 27 },
         "src/lib/season/format-utils.ts": { "names": ["isEvolutionPointBuy"], "closure": "0060e20a18d30504", "files": 3 },
-        "src/lib/season/point-buy-battle-ruleset.ts": { "names": ["ensurePointBuyBattleRuleset"], "closure": "a1e07ef49207c36a", "files": 113 },
+        "src/lib/season/point-buy-battle-ruleset.ts": { "names": ["ensurePointBuyBattleRuleset"], "closure": "468e4d6428875f4f", "files": 113 },
         "src/lib/season/settings-guards.ts": { "names": ["assertSeasonDateRange"], "closure": "5a93f2281e7b0434", "files": 4 },
         "src/lib/supabase/queries/point-buy-lists.ts": { "names": ["bindSeasonToList", "getActiveListVersion"], "closure": "c9268583a73b376c", "files": 31 },
         "src/lib/supabase/queries/resource-admins.ts": { "names": ["addResourceAdmin"], "closure": "7fa0a80c20cf63f3", "files": 6 },
@@ -577,7 +577,7 @@
       "expires": ["expireSeasonReads"],
       "audit": ["phase.create"],
       "emits": [],
-      "importFingerprint": "034c77d6c0cb850f",
+      "importFingerprint": "39dc343710c10c74",
       "importFiles": 195,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -591,7 +591,7 @@
         "src/lib/league-phase/route-mode.ts": { "names": ["requireOpenPhaseRouteMode"], "closure": "97db15a688b7f095", "files": 9 },
         "src/lib/logger.ts": { "names": ["logger"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/revalidation.ts": { "names": ["expireSeasonReads"], "closure": "0dd78e925674b4fa", "files": 29 },
-        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetUsableForCreate"], "closure": "3bf59fd551dc1cf8", "files": 94 },
+        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetUsableForCreate"], "closure": "deb87866d1eee218", "files": 94 },
         "src/lib/supabase/queries/league-phases.ts": { "names": ["getPhasesBySeasonId", "insertAdminPhase"], "closure": "a2390b5496c15e74", "files": 26 },
         "src/lib/supabase/queries/phase-admins.ts": { "names": ["addPhaseAdmin"], "closure": "0b84394ae5c52e4f", "files": 6 },
         "src/lib/supabase/queries/phase-rounds.ts": { "names": ["listRoundStatusesByPhaseIds"], "closure": "b6bdfaedf08bbcb9", "files": 17 },
@@ -611,10 +611,10 @@
       "expires": ["expirePhaseReads"],
       "audit": ["bracket.generate"],
       "emits": ["emitPhaseDiscordEvent(round_generated)", "emitPhaseSocialEvent(round_generated)"],
-      "importFingerprint": "2aff9d837d7d4639",
+      "importFingerprint": "2b58f6f7f09e1b80",
       "importFiles": 570,
       "imports": {
-        "src/app/api/seasons/[id]/phases/[phaseId]/generate-bracket/kit-start.ts": { "names": ["loadNativeKitBracket"], "closure": "33a8e8df44cb97ce", "files": 561 },
+        "src/app/api/seasons/[id]/phases/[phaseId]/generate-bracket/kit-start.ts": { "names": ["loadNativeKitBracket"], "closure": "899839ec1d289ed7", "files": 561 },
         "src/app/api/seasons/[id]/phases/[phaseId]/rounds/_lib/scope.ts": {
           "names": ["invalidPhaseRoundPath", "loadRoundPhase", "phaseRoundError"],
           "closure": "d8343b0cd7c01548",
@@ -679,7 +679,7 @@
       "expires": ["expireTournamentReads"],
       "audit": ["tournament.create"],
       "emits": [],
-      "importFingerprint": "4770821b198f5bc8",
+      "importFingerprint": "51b149422540125c",
       "importFiles": 109,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -688,7 +688,7 @@
         "src/lib/auth/helpers.ts": { "names": ["requireAnyAdmin"], "closure": "04fcfa5895e6770e", "files": 86 },
         "src/lib/logger.ts": { "names": ["logger"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/revalidation.ts": { "names": ["expireTournamentReads"], "closure": "0dd78e925674b4fa", "files": 29 },
-        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetUsableForCreate"], "closure": "3bf59fd551dc1cf8", "files": 94 },
+        "src/lib/ruleset-studio/pin-change.ts": { "names": ["assertRulesetUsableForCreate"], "closure": "deb87866d1eee218", "files": 94 },
         "src/lib/supabase/queries/resource-admins.ts": { "names": ["addResourceAdmin"], "closure": "7fa0a80c20cf63f3", "files": 6 },
         "src/lib/supabase/queries/tournaments.ts": {
           "names": ["createTournament", "getStagesBySeasonId", "listArchivedTournaments", "listTournaments", "listTournamentsByIds"],
@@ -707,7 +707,7 @@
       "expires": ["expireTournamentReads"],
       "audit": ["bracket.generate"],
       "emits": ["emitDiscordEvent(round_generated)", "emitSocialEvent(round_generated)"],
-      "importFingerprint": "60de4394ca51b35b",
+      "importFingerprint": "573ec11bc20abff7",
       "importFiles": 458,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -717,7 +717,7 @@
         "src/lib/discord/notify.ts": { "names": ["emitDiscordEvent"], "closure": "371bc7345c301ef9", "files": 92 },
         "src/lib/format-engine/route-guards.ts": {
           "names": ["announceKitRound", "assertPhaseReadyForFirstRound", "isKitEnginePhase", "loadKitPhaseOfTournament", "wantsForcedStart"],
-          "closure": "9ef8a761d4eb9aa9",
+          "closure": "0c402b1343d20e14",
           "files": 387
         },
         "src/lib/revalidation.ts": { "names": ["expireTournamentReads"], "closure": "0dd78e925674b4fa", "files": 29 },
@@ -778,14 +778,14 @@
       "expires": ["expireFormatLibraryReads"],
       "audit": [],
       "emits": [],
-      "importFingerprint": "1e0a8fca0968312a",
+      "importFingerprint": "df5192ad35d04ad8",
       "importFiles": 209,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
         "src/lib/auth/helpers.ts": { "names": ["requireFormatViewer"], "closure": "04fcfa5895e6770e", "files": 86 },
         "src/lib/format-studio/api-body.ts": { "names": ["assertEnvelopeDocument", "readBoundedJson"], "closure": "346eae17a35a9a2d", "files": 20 },
         "src/lib/format-studio/api-schemas.ts": { "names": ["formatDraftSchema", "validationFailedResponse"], "closure": "a42e425a27219f67", "files": 47 },
-        "src/lib/format-studio/library.ts": { "names": ["assertCanEditDraft", "saveDraft"], "closure": "101a2688b902e43f", "files": 142 },
+        "src/lib/format-studio/library.ts": { "names": ["assertCanEditDraft", "saveDraft"], "closure": "22f499ef0d48a760", "files": 142 },
         "src/lib/revalidation.ts": { "names": ["expireFormatLibraryReads"], "closure": "0dd78e925674b4fa", "files": 29 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
@@ -799,14 +799,14 @@
       "expires": ["revalidatePath"],
       "audit": [],
       "emits": [],
-      "importFingerprint": "36abc4d94c3e2cf6",
+      "importFingerprint": "2c972ba1ab8de143",
       "importFiles": 156,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
         "src/lib/ruleset-studio/api-body.ts": { "names": ["assertEnvelopeDocument", "readBoundedJson"], "closure": "30a24c6e69a82d8c", "files": 20 },
         "src/lib/ruleset-studio/api-schemas.ts": { "names": ["rulesetDraftSchema", "validationFailedResponse"], "closure": "451415fb6ee561d5", "files": 36 },
-        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "7be108dfbfc04207", "files": 93 },
-        "src/lib/ruleset-studio/library.ts": { "names": ["assertCanEditDraft", "saveDraft"], "closure": "f9fd9d912c94ab76", "files": 105 },
+        "src/lib/ruleset-studio/guards.ts": { "names": ["requireRulesetViewer"], "closure": "fd14c5350ca72433", "files": 93 },
+        "src/lib/ruleset-studio/library.ts": { "names": ["assertCanEditDraft", "saveDraft"], "closure": "e27e09c7fb08f960", "files": 105 },
         "src/lib/utils/rate-limit.ts": { "names": ["checkRateLimit", "rateLimitedResponse"], "closure": "7458684f369e8e60", "files": 6 }
       },
       "packages": ["next/cache", "next/server"]

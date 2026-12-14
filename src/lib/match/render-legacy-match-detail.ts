@@ -16,6 +16,7 @@ import { getListEntries } from '@/lib/supabase/queries/point-buy-lists';
 import { getSeasonById } from '@/lib/supabase/queries/seasons';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
 import { resolveContentLocale } from '@/i18n/content-locale';
+import { rosterComparisonHref } from '@/lib/team-comparison';
 import type { Locale } from '@/i18n/config';
 import { getLiveAccess, getSessionPlayer } from '@/lib/auth/helpers';
 import { hasViewedEpbReplay } from '@/lib/supabase/queries/epb-animation-views';
@@ -127,6 +128,7 @@ export async function renderLegacyMatchDetail(
     contentLocale,
     epb,
     proposals: initialProposals,
+    rosterComparisonHref: rosterComparisonHref(seasonId, tournament?.season_format_type, match.player_1_id, match.player_2_id),
     legacyActions: { isSiteAdmin: player?.isAdmin, canEditGames, gameVersions },
   });
 }
