@@ -21,6 +21,8 @@ vi.mock('@/lib/league-phase/phase-aggregate-storage', () => ({
   getPhaseAggregateSeasonId: vi.fn(),
 }));
 vi.mock('@/lib/revalidation', () => ({ revalidateMatchPages: vi.fn(), revalidatePublicPath: vi.fn(), expireSeasonReads: vi.fn() }));
+vi.mock('@/lib/rating/storage-mode', () => ({ resolveRatingStorageMode: vi.fn(async () => 'legacy') }));
+vi.mock('@/lib/gamification/signatures', () => ({ recomputeAllSignatures: vi.fn(async () => 0) }));
 
 import { clearAggregatesForScope, updateAggregatesForScope } from '@/lib/supabase/queries/aggregates';
 import { getBattleStatsByGame, getNewestGameCreatedAt, listGamesForAggregateRebuild } from '@/lib/supabase/queries/games';
@@ -58,7 +60,7 @@ describe('explicit mixed-store aggregate rebuild', () => {
     vi.mocked(listGamesForAggregateRebuild).mockResolvedValueOnce([legacy('same'), legacy('legacy'), legacy('queued')]);
     vi.mocked(listPhaseGameIdsWithLiveIncrementJobs).mockResolvedValue(new Set(['queued']));
     const hook = vi.fn(async () => {});
-    expect(await rebuildMixedAggregatesForScope('all_time', null, hook)).toEqual({ gamesProcessed: 3, aggregatesDeleted: 2, playerAggregatesDeleted: 3 });
+    expect(await rebuildMixedAggregatesForScope('all_time', null, hook)).toEqual({ gamesProcessed: 3, aggregatesDeleted: 2, playerAggregatesDeleted: 3, signaturesRecomputed: 0 });
     expect(getPhaseBattleStatsByGame).toHaveBeenCalledTimes(2);
     expect(getBattleStatsByGame).toHaveBeenCalledExactlyOnceWith('legacy');
     expect(updateAggregatesForScope).toHaveBeenCalledTimes(3);
