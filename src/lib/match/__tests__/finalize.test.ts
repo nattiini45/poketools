@@ -231,31 +231,16 @@ describe('finalizeMatchCompletion', () => {
     expect(createMixedRatingStorage).not.toHaveBeenCalled();
   });
 
-  it('finalizes through the legacy path on an install without the phase_storage_state table', async () => {
-    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce({
-      code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache",
-    });
-    const result = await finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' });
-    expect(result).toEqual({ finalized: true, complete: true, failed_steps: [] });
-    expect(updateRatings).toHaveBeenCalledWith('player-1', 'player-2', false, 'match-1');
-    expect(createMixedRatingStorage).not.toHaveBeenCalled();
-  });
-
-  it('records the streak step as failed when the legacy streak replay refuses the same missing-table read', async () => {
-    const missing = { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" };
-    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(missing);
-    vi.mocked(recomputeStreaks).mockRejectedValue(missing);
-    const result = await finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' });
-    expect(result).toMatchObject({ finalized: true, complete: false, failed_steps: expect.arrayContaining(['streaks']) });
-    expect(updateRatings).toHaveBeenCalledWith('player-1', 'player-2', false, 'match-1');
-    expect(markMatchFinalized).not.toHaveBeenCalled();
-  });
-
-  it('does not finalize when the storage-mode read fails for any other reason', async () => {
-    const failure = { code: 'PGRST301', message: 'JWT expired' };
-    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(failure);
-    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' })).rejects.toBe(failure);
+  it.each([
+    [{ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" }, 'phase_schema_missing'],
+    [{ code: 'PGRST301', message: 'JWT expired' }, 'rating_storage_mode_unreadable'],
+  ] as const)('refuses before any step when the storage-mode read fails (%j), so nothing is half-applied', async (error, code) => {
+    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(error);
+    await expect(finalizeMatchCompletion({ match, winnerId: 'player-1', previousStatus: 'pending_confirmation' }))
+      .rejects.toMatchObject({ code, statusCode: 503, cause: error });
     expect(updateRatings).not.toHaveBeenCalled();
+    expect(recomputeStreaks).not.toHaveBeenCalled();
+    expect(createMixedRatingStorage).not.toHaveBeenCalled();
     expect(markMatchFinalized).not.toHaveBeenCalled();
   });
 
@@ -1352,15 +1337,13 @@ describe('finalizeMatchCompletion', () => {
       );
     });
 
-    it('heals through the legacy path on an install without the phase_storage_state table', async () => {
-      vi.mocked(readPhaseStorageMode).mockRejectedValueOnce({
-        code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache",
-      });
-      vi.mocked(recomputeStreaks).mockResolvedValue(STREAK_CHANGES);
-
-      expect(await healMatchFinalization(completed)).toEqual({ healed: true, failed_steps: [] });
-      expect(recomputeStreaks).toHaveBeenCalledWith('player-1');
+    it('refuses the heal with phase_schema_missing while the phase_storage_state table is missing, so a later run retries it', async () => {
+      const missing = { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" };
+      vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(missing);
+      await expect(healMatchFinalization(completed)).rejects.toMatchObject({ code: 'phase_schema_missing', cause: missing });
+      expect(recomputeStreaks).not.toHaveBeenCalled();
       expect(recomputeStreaksWithStorage).not.toHaveBeenCalled();
+      expect(markMatchFinalized).not.toHaveBeenCalled();
     });
 
     it('heals verified standalone streaks from both match stores without reapplying ratings', async () => {

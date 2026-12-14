@@ -11,6 +11,10 @@ export default {
   unknown_error: 'Something went wrong. Please try again.',
   upstream_timeout: 'The server took too long to answer. Please try again in a moment.',
   phase_storage_unavailable: 'League phases are temporarily unavailable during maintenance.',
+  phase_schema_missing:
+    'Ratings cannot be updated until the database migrations are applied (the phase_storage_state table is missing). Nothing was written.',
+  rating_storage_mode_unreadable:
+    'Ratings cannot be updated right now because the rating storage mode could not be read. Nothing was written.',
   validation_failed: 'Validation failed: {issues}',
   rate_limited: 'Rate limit exceeded. Try again in {seconds}s.',
   rate_limit_unavailable: 'This action is temporarily unavailable. Try again in a minute.',

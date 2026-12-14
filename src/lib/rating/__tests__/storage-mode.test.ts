@@ -35,7 +35,7 @@ import { replacePlayerStreaks } from '@/lib/supabase/queries/streaks';
 import {
   assertLegacyRatingReplayAllowed,
   LegacyRatingReplayRefusedError,
-  resolveForwardRatingStorageMode,
+  RatingStorageModeUnreadableError,
   resolveRatingStorageMode,
 } from '@/lib/rating/storage-mode';
 import { getCompletedMatchesForRatingReplay, replacePlayerRatingCurve } from '@/lib/supabase/queries/ratings';
@@ -71,50 +71,42 @@ describe('resolveRatingStorageMode reads the stored mode, whatever READ_PHASE_ST
   });
 });
 
-describe('a read error never stands in for legacy mode before a from-scratch replay', () => {
+const MISSING_TABLE = [
+  { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" },
+  { code: '42P01', message: 'relation "public.phase_storage_state" does not exist' },
+];
+const OTHER_READ_ERRORS = [
+  { code: 'PGRST205', message: "Could not find the table 'public.some_other_table' in the schema cache" },
+  { code: 'PGRST301', message: 'JWT expired' },
+  new Error('fetch failed'),
+];
+
+describe('a failed mode read is a refusal with its own code, never a mode (the phase migrations are a prerequisite)', () => {
   it.each([
-    { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" },
-    { code: '42P01', message: 'relation "public.phase_storage_state" does not exist' },
-    { code: 'PGRST301', message: 'JWT expired' },
-    new Error('fetch failed'),
-  ])('refuses the rating and streak replays on %j', async (error) => {
+    ...MISSING_TABLE.map((error) => [error, 'phase_schema_missing'] as const),
+    ...OTHER_READ_ERRORS.map((error) => [error, 'rating_storage_mode_unreadable'] as const),
+  ])('refuses the resolver, the guard and both replays on %j with %s, writing nothing', async (error, code) => {
     h.error = error;
-    await expect(resolveRatingStorageMode()).rejects.toBe(error);
-    await expect(assertLegacyRatingReplayAllowed()).rejects.toBe(error);
-    await expect(rebuildRatingsForPlayers([PLAYER])).rejects.toBe(error);
-    await expect(recomputeStreaks(PLAYER)).rejects.toBe(error);
+    const refusal = { name: 'RatingStorageModeUnreadableError', code, statusCode: 503, cause: error };
+    await expect(resolveRatingStorageMode()).rejects.toMatchObject(refusal);
+    await expect(assertLegacyRatingReplayAllowed()).rejects.toMatchObject(refusal);
+    await expect(rebuildRatingsForPlayers([PLAYER])).rejects.toMatchObject(refusal);
+    await expect(recomputeStreaks(PLAYER)).rejects.toMatchObject(refusal);
     expect(replacePlayerRatingCurve).not.toHaveBeenCalled();
     expect(replacePlayerStreaks).not.toHaveBeenCalled();
   });
-});
 
-describe('the forward (one-match) path on an install without the phase schema', () => {
-  it.each([
-    { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" },
-    { code: '42P01', message: 'relation "public.phase_storage_state" does not exist' },
-  ])('resolves legacy when the read answers $code for phase_storage_state', async (error) => {
-    h.error = error;
-    await expect(resolveForwardRatingStorageMode()).resolves.toBe('legacy');
-  });
-
-  it.each([
-    { code: 'PGRST205', message: "Could not find the table 'public.some_other_table' in the schema cache" },
-    { code: '42P01', message: 'relation "public.some_other_table" does not exist' },
-    { code: 'PGRST301', message: 'JWT expired' },
-    new Error('fetch failed'),
-  ])('fails closed on any other read error (%j)', async (error) => {
-    h.error = error;
-    await expect(resolveForwardRatingStorageMode()).rejects.toBe(error);
-  });
-
-  it.each(['legacy', 'phase'])('returns the stored mode %s when the read succeeds', async (mode) => {
-    h.mode = mode;
-    await expect(resolveForwardRatingStorageMode()).resolves.toBe(mode);
-  });
-
-  it.each(['frozen_legacy', 'frozen_phase'])('throws the 503 during a maintenance freeze (%s)', async (mode) => {
-    h.mode = mode;
-    await expect(resolveForwardRatingStorageMode()).rejects.toMatchObject({ code: 'phase_storage_unavailable', statusCode: 503 });
+  it('no function the storage-mode module exports resolves a mode from a failed read', async () => {
+    const exported = Object.entries(await import('@/lib/rating/storage-mode') as Record<string, unknown>)
+      .filter((entry): entry is [string, () => Promise<unknown>] => typeof entry[1] === 'function')
+      .filter(([, fn]) => !(fn.prototype instanceof Error));
+    expect(exported.map(([name]) => name).sort()).toEqual(['assertLegacyRatingReplayAllowed', 'resolveRatingStorageMode']);
+    for (const error of [...MISSING_TABLE, ...OTHER_READ_ERRORS]) {
+      h.error = error;
+      for (const [name, fn] of exported) {
+        await expect(fn(), `${name} on ${JSON.stringify(error)}`).rejects.toBeInstanceOf(RatingStorageModeUnreadableError);
+      }
+    }
   });
 });
 

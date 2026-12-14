@@ -13,6 +13,8 @@ Version 0.6.0 (`package.json`, `package-lock.json`); rename this section to `[0.
 ### Upgrade notes
 
 
+- **Apply `20261117102000_phase_storage_fence.sql` BEFORE deploying the rating storage-mode change (#403).** Rating and streak writers, match finalize and its heal included, now read the storage mode from `phase_storage_state`. They refuse with 503 `phase_schema_missing` while the table is missing, writing nothing; a refused finalize is retried by the heal once the migration is applied. The rest of the phase foundation stays dormant as described below.
+
 - **Apply `20261124090000_aggregate_rebuild_lock.sql` BEFORE the follow-up change that wires it (CAS-427).** It adds
   the `aggregate_rebuild_lock` table and the rebuild-lock RPCs, and renames `claim_aggregate_jobs`,
   `claim_phase_aggregate_jobs`, `apply_aggregate_job`, `apply_phase_aggregate_job`, `rollback_game_aggregates` and
