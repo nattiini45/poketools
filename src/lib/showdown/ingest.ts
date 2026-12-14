@@ -15,7 +15,7 @@ import type { PhaseAggregateOwner } from '@/lib/league-phase/phase-aggregate-sto
 import { toShowdownId } from '@/lib/showdown/assertion';
 import { showdownReplayViewerUrl } from '@/lib/showdown/replay-link';
 import { showdownBattleMachine, type ShowdownBattleStatus } from '@/lib/showdown/battle-state';
-import { resolveShowdownFormat } from '@/lib/showdown/formats';
+import { resolveShowdownFormat, showdownFormatVersionToken } from '@/lib/showdown/formats';
 import {
   listLiveShowdownFormatSources,
   type LiveShowdownFormatSources,
@@ -261,6 +261,22 @@ async function evaluateReceivedBattle(
     });
   }
 
+  // A token from another version means the battle started under the format's previous pin (the server had not synced
+  // yet): never match it against the current one. A battle without a token (an older bridge, or a battle already running
+  // when the bridge was deployed) is matched against the current pin, as before.
+  const formatVersion = storedFormatVersion(row.payload_meta);
+  if (formatVersion === null) {
+    logger.info('showdown/ingest', 'battle carries no format version token; matching it against the current pin', {
+      battleId: row.battle_id,
+      formatId: normalizedFormatId,
+    });
+  } else if (formatVersion !== showdownFormatVersionToken(format.versionId)) {
+    return finish('unmatched', {
+      error_code: 'format_version_stale',
+      error_detail: `Format ${normalizedFormatId} pins another ruleset version than when this battle started.`,
+    });
+  }
+
   // 3. Resolve p1 & p2 Showdown userids -> active PokéTools players (refusing collisions).
   const p1Userid = toShowdownId(row.p1_userid);
   const p2Userid = toShowdownId(row.p2_userid);
@@ -494,6 +510,13 @@ async function recordCandidateGame(params: {
   return { gameId: recorded.game_id };
 }
 
+/** The format version token stored with a delivery (`payload_meta.format_version`), or null when it carried none. */
+function storedFormatVersion(meta: Json): string | null {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+  const token = meta.format_version;
+  return typeof token === 'string' && token !== '' ? token : null;
+}
+
 function mergeMeta(existing: Json, extra: Record<string, Json>): Json {
   if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
     return { ...existing, ...extra };
@@ -542,6 +565,7 @@ export async function ingestShowdownBattle(
     payload_meta: {
       rated: payload.rated,
       challenge: payload.challenge,
+      ...(payload.formatVersion ? { format_version: payload.formatVersion } : {}),
     },
   });
 

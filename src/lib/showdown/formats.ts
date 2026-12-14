@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
 import {
   showdownFormatName,
   showdownLeagueFormatName,
@@ -22,9 +23,22 @@ import {
   type LiveShowdownFormatSources,
 } from '@/lib/supabase/queries/ruleset-definitions';
 
-/** A `config/plc-formats.json` entry: a PS format plus the kind the server plugin reads (`format.plcKind`). */
+/**
+ * A `config/plc-formats.json` entry: a PS format plus what the server plugin reads: the kind (`format.plcKind`) and
+ * the version token (`format.plcVersion`) it records when a battle starts and sends back in the battle webhook.
+ */
 export interface PlcShowdownFormatEntry extends ShowdownFormatEntry {
   plcKind: PlcFormatKind;
+  plcVersion: string;
+}
+
+/**
+ * The opaque token of the ruleset version a format carries. A league's format keeps its name when its pin changes, so
+ * the token is what tells ingest that a battle started under the previous pin (`format_version_stale`). A digest, not
+ * the id: the export carries no ids.
+ */
+export function showdownFormatVersionToken(versionId: string): string {
+  return createHash('sha256').update(`plc-format-version:${versionId}`).digest('hex').slice(0, 16);
 }
 
 export interface ShowdownFormatsPayload {
@@ -156,7 +170,11 @@ export function buildShowdownFormatsExport(
   }
   const formats = plan.formats.map((p): PlcShowdownFormatEntry => {
     const rules = p.league ? narrowRulesToPool(p.version.resolved, poolIdsBySeason.get(p.league.seasonId) ?? []) : p.version.resolved;
-    return { ...toShowdownFormatEntry(p.name, rules, challengeSpeciesLookup(rules.gen)), plcKind: p.kind };
+    return {
+      ...toShowdownFormatEntry(p.name, rules, challengeSpeciesLookup(rules.gen)),
+      plcKind: p.kind,
+      plcVersion: showdownFormatVersionToken(p.version.id),
+    };
   });
   return { generatedAt: now.toISOString(), formats };
 }

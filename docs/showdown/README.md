@@ -143,6 +143,7 @@ Server side (server fork, plugin **server/chat-plugins/plc-bridge.ts**): a `hand
   "v": 1,
   "battleId": "battle-plcleague3v2-123",
   "formatId": "plcleague3v2",
+  "formatVersion": "0123456789abcdef",
   "endedAt": 1764700000,
   "players": ["p1userid", "p2userid"],
   "winner": "p1userid",
@@ -152,7 +153,7 @@ Server side (server fork, plugin **server/chat-plugins/plc-bridge.ts**): a `hand
 }
 ```
 
-`log` is the battle's spectator log (the same text a replay upload carries; `battle.room.log.log.join('\n')`, confirm the accessor against the pinned server commit). Headers: `X-PLC-Timestamp` (unix seconds) and `X-PLC-Signature: sha256=<hex HMAC-SHA256 over "<timestamp>.<raw body>" with SHOWDOWN_WEBHOOK_SECRET>`. Retries: 5 attempts with backoff over about an hour from a small on-disk queue in `logs/plc-outbox/`, so a PokéTools outage loses nothing. A forfeit or tie posts too (`winner` empty for a tie).
+`log` is the battle's spectator log (the same text a replay upload carries; `battle.room.log.log.join('\n')`, confirm the accessor against the pinned server commit). Headers: `X-PLC-Timestamp` (unix seconds) and `X-PLC-Signature: sha256=<hex HMAC-SHA256 over "<timestamp>.<raw body>" with SHOWDOWN_WEBHOOK_SECRET>`. Retries: 5 attempts with backoff over about an hour from a small on-disk queue in `logs/plc-outbox/`, so a PokéTools outage loses nothing. A forfeit or tie posts too (`winner` empty for a tie). `formatVersion` is the format's `plcVersion` from `config/plc-formats.json` as it was when the battle was created; it is optional, and ingest refuses a battle whose token is not the format's current version (`format_version_stale`).
 
 PokéTools side, route `src/app/api/showdown/battle-result/route.ts`, logic in `src/lib/showdown/ingest.ts`:
 

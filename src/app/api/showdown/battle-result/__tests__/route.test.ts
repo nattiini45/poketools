@@ -154,6 +154,21 @@ describe('POST /api/showdown/battle-result', () => {
     expect((await badSchemaRes.json()).code).toBe('showdown_battle_webhook_invalid');
   });
 
+  it('passes the format version token the bridge recorded at battle start through to ingest', async () => {
+    const body = JSON.stringify({ ...JSON.parse(VALID_BODY), formatVersion: '0123456789abcdef' });
+    const res = await POST(makeSignedRequest(body));
+    expect(res.status).toBe(200);
+    expect(mocks.ingestShowdownDelivery).toHaveBeenCalledWith(expect.objectContaining({ formatVersion: '0123456789abcdef' }));
+  });
+
+  it('returns 400 showdown_battle_webhook_invalid for a malformed format version token', async () => {
+    const body = JSON.stringify({ ...JSON.parse(VALID_BODY), formatVersion: 'not a token' });
+    const res = await POST(makeSignedRequest(body));
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('showdown_battle_webhook_invalid');
+    expect(mocks.ingestShowdownDelivery).not.toHaveBeenCalled();
+  });
+
   it('returns 200 with ingest outcome on a validly signed webhook', async () => {
     const res = await POST(makeSignedRequest(VALID_BODY));
     const json = await res.json();

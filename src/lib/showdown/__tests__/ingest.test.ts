@@ -79,6 +79,7 @@ import {
   ingestShowdownDelivery,
   type ShowdownBattleWebhookPayload,
 } from '../ingest';
+import { showdownFormatVersionToken } from '../formats';
 import { ReplayAlreadyRecordedError } from '@/lib/supabase/queries/games';
 import type { ShowdownBattleRow } from '@/lib/supabase/queries/showdown-battles';
 
@@ -591,5 +592,86 @@ describe('ingestShowdownDelivery: the two formats of a league', () => {
 
     expect(res).toMatchObject({ status: 'unmatched', errorCode: 'format_pool' });
     expect(mocks.recordGameResult).not.toHaveBeenCalled();
+  });
+});
+
+describe('ingest: the version token of a league format', () => {
+  // The bridge sends the token its format carried when the battle started; `Fixture League S1` now pins `ver-2`.
+  const leagueBattle = (formatVersion?: string) => {
+    const meta = formatVersion === undefined ? {} : { format_version: formatVersion };
+    mocks.insertShowdownBattleReceived.mockResolvedValue({
+      inserted: true,
+      row: makeRow({ battle_id: 'battle-plcfixtureleagues1-9', format_id: 'plcfixtureleagues1', payload_meta: meta }),
+    });
+    return makePayload({ battleId: 'battle-plcfixtureleagues1-9', formatId: 'plcfixtureleagues1', formatVersion });
+  };
+
+  beforeEach(() => {
+    mocks.findOpenMatchesForShowdownBattle.mockResolvedValue([
+      {
+        kind: 'phase',
+        matchId: 'pmatch-1',
+        phaseId: 'phase-1',
+        seasonId: 'season-1',
+        player1Id: 'player-red',
+        player2Id: 'player-blue',
+      },
+    ]);
+    mocks.getSeasonById.mockResolvedValue({ id: 'season-1', format_type: 'singles' });
+    mocks.getInitialPoolForPlayer.mockResolvedValue(null);
+    mocks.recordAdminPhaseReplay.mockResolvedValue({ game_id: 'pgame-1', bo_reached: false });
+  });
+
+  it('stores the token the bridge delivered with the battle', async () => {
+    await ingestShowdownDelivery(leagueBattle(showdownFormatVersionToken('ver-2')));
+
+    expect(mocks.insertShowdownBattleReceived).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload_meta: expect.objectContaining({ format_version: showdownFormatVersionToken('ver-2') }),
+      }),
+    );
+  });
+
+  it('parks a battle played under the league\'s previous pin as unmatched format_version_stale, never matched', async () => {
+    const res = await ingestShowdownDelivery(leagueBattle(showdownFormatVersionToken('ver-old')));
+
+    expect(res).toMatchObject({ status: 'unmatched', errorCode: 'format_version_stale' });
+    expect(mocks.findOpenMatchesForShowdownBattle).not.toHaveBeenCalled();
+    expect(mocks.recordAdminPhaseReplay).not.toHaveBeenCalled();
+    expect(mocks.recordGameResult).not.toHaveBeenCalled();
+  });
+
+  it('parks a standalone tournament battle whose token is not its format\'s version', async () => {
+    mocks.insertShowdownBattleReceived.mockResolvedValue({
+      inserted: true,
+      row: makeRow({ payload_meta: { format_version: showdownFormatVersionToken('ver-2') } }),
+    });
+
+    const res = await ingestShowdownDelivery(makePayload({ formatVersion: showdownFormatVersionToken('ver-2') }));
+
+    expect(res).toMatchObject({ status: 'unmatched', errorCode: 'format_version_stale' });
+    expect(mocks.recordGameResult).not.toHaveBeenCalled();
+  });
+
+  it('records a battle whose token is the league\'s current pin', async () => {
+    const res = await ingestShowdownDelivery(leagueBattle(showdownFormatVersionToken('ver-2')));
+
+    expect(res).toMatchObject({ status: 'recorded', matchId: 'pmatch-1' });
+    expect(mocks.findOpenMatchesForShowdownBattle).toHaveBeenCalledWith({
+      playerAId: 'player-red',
+      playerBId: 'player-blue',
+      scope: { seasonId: 'season-1', rulesetVersionId: 'ver-2' },
+    });
+  });
+
+  it('matches a battle without a token (an older bridge, a battle running at deploy) against the current pin', async () => {
+    const res = await ingestShowdownDelivery(leagueBattle(undefined));
+
+    expect(res).toMatchObject({ status: 'recorded', matchId: 'pmatch-1' });
+    expect(mocks.findOpenMatchesForShowdownBattle).toHaveBeenCalledWith({
+      playerAId: 'player-red',
+      playerBId: 'player-blue',
+      scope: { seasonId: 'season-1', rulesetVersionId: 'ver-2' },
+    });
   });
 });

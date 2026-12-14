@@ -17,6 +17,7 @@ import {
   narrowRulesToPool,
   planShowdownFormats,
   resolveShowdownFormat,
+  showdownFormatVersionToken,
 } from '../formats';
 
 // Made-up leagues, rulesets and ids only.
@@ -128,6 +129,25 @@ describe('Showdown formats export (two metagames per league)', () => {
     const kit = byName.get('[PLC] Fixture Kit Cup Pool')!;
     expect(kit.banlist).toEqual(['pokemon:zacian']);
     expect(kit.unbanlist).toEqual([]);
+  });
+
+  it('gives each format an opaque version token: one per pinned version, shared by a league\'s two formats', () => {
+    for (const format of payload.formats) expect(format.plcVersion).toMatch(/^[a-f0-9]{16}$/);
+    expect(byName.get('[PLC] Fixture Kit Cup')!.plcVersion).toBe(showdownFormatVersionToken('v-kit'));
+    expect(byName.get('[PLC] Fixture Kit Cup Pool')!.plcVersion).toBe(showdownFormatVersionToken('v-kit'));
+    expect(byName.get('[PLC] Fixture Evo League S1')!.plcVersion).toBe(showdownFormatVersionToken('v-natdex'));
+    expect(byName.get('[PLC] Fixture Open v2')!.plcVersion).toBe(showdownFormatVersionToken('v-tour'));
+    expect(showdownFormatVersionToken('v-kit')).not.toBe(showdownFormatVersionToken('v-natdex'));
+  });
+
+  it('keeps a league\'s format name when its pin changes, and changes its version token', () => {
+    const repinned: LiveShowdownFormatSources = {
+      ...sources,
+      leagues: sources.leagues.map((l) => (l.seasonId === 's-kit' ? { ...l, stages: [] } : l)),
+    };
+    const after = new Map(buildShowdownFormatsExport(repinned, pools).formats.map((f) => [f.name, f]));
+    expect(after.get('[PLC] Fixture Kit Cup')!.plcVersion).toBe(showdownFormatVersionToken('v-natdex'));
+    expect(after.get('[PLC] Fixture Kit Cup')!.plcVersion).not.toBe(byName.get('[PLC] Fixture Kit Cup')!.plcVersion);
   });
 
   it('carries no ids', () => {
