@@ -80,3 +80,13 @@ it('shows a refused read by its code and retries on request', async () => {
   expect(await screen.findByRole('heading', { name: 'Aria’s roster' })).toBeTruthy();
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it('renders a refused read in the viewer’s language from the seasons error catalog', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({
+    success: false, error: 'Player p-2 is not a participant of this league', code: 'roster_comparison_not_participant', params: { player_id: 'p-2' },
+  })));
+  const user = userEvent.setup();
+  render(withI18n(<MatchRosterComparison href={HREF} firstName="Aria" secondName="Cleo" />, { locale: 'de' }));
+  await user.click(screen.getByRole('button', { name: 'Kader anzeigen' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Spieler p-2 nimmt nicht an dieser Liga teil.');
+});

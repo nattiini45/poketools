@@ -7,6 +7,7 @@ import { useT } from '@/i18n/client';
 import { toApiErrorLike, type ApiErrorLike } from '@/i18n/api-errors';
 import { useApiErrorText } from '@/i18n/use-api-error';
 import { matchRostersMessages } from '@/i18n/messages/match-rosters';
+import { errorsSeasons } from '@/i18n/messages/errors/seasons';
 import { teamComparisonMessages } from '@/i18n/messages/team-comparison';
 import ComparisonPanels from '@/components/team-comparison/ComparisonPanels';
 import ItemIcon from '@/components/ui/ItemIcon';
@@ -22,7 +23,7 @@ import styles from '@/components/team-comparison/team-comparison.module.css';
 export default function MatchRosterComparison({ href, firstName, secondName }: { href: string; firstName: string; secondName: string }) {
   const t = useT(matchRostersMessages);
   const tc = useT(teamComparisonMessages);
-  const apiErrorText = useApiErrorText();
+  const apiErrorText = useApiErrorText(errorsSeasons);
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<SeasonRosterComparison | null>(null);
   const [error, setError] = useState<ApiErrorLike | null>(null);
