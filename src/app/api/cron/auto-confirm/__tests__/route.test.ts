@@ -93,6 +93,7 @@ describe('POST /api/cron/auto-confirm', () => {
     vi.mocked(healMatchFinalization).mockResolvedValue({ healed: true, failed_steps: [] });
     vi.mocked(findMatchesNeedingAdmin).mockResolvedValue(new Map());
     vi.mocked(getMatchById).mockResolvedValue({ ...match, status: 'pending_confirmation' } as never);
+    vi.mocked(readPhaseStorageMode).mockResolvedValue('legacy');
   });
 
   afterEach(() => {
@@ -101,13 +102,24 @@ describe('POST /api/cron/auto-confirm', () => {
     errorSpy.mockRestore();
   });
 
+  it('refuses each match before its status write when the storage mode cannot be read', async () => {
+    vi.mocked(readPhaseStorageMode).mockRejectedValue({ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(500);
+    expect(updateMatchStatus).not.toHaveBeenCalled();
+    expect(finalizeMatchCompletion).not.toHaveBeenCalled();
+    expect((await response.json()).details).toContain('"steps":["confirm"]');
+  });
+
   it('gives the batch the full function budget', () => {
     expect(maxDuration).toBe(300);
   });
 
   it('runs native and standalone worklists and combines their results in phase mode', async () => {
     vi.stubEnv('READ_PHASE_STORAGE_STATE', 'true');
-    vi.mocked(readPhaseStorageMode).mockResolvedValueOnce('phase');
+    vi.mocked(readPhaseStorageMode).mockResolvedValue('phase');
     phaseAutoConfirm.mockResolvedValueOnce({
       needsAdmin: ['phase-review'], checked: 2, completed: 1, skipped_no_winner: 0, skipped_conflict: 1, failed: [],
       heal: { checked: 1, healed: 0, skipped: 0, failed: [],
@@ -120,23 +132,24 @@ describe('POST /api/cron/auto-confirm', () => {
       data: { needsAdmin: ['phase-review'], checked: 3, completed: 2, skipped_conflict: 1,
         heal: { checked: 1, scan_truncated: true } },
     });
-    expect(readPhaseStorageMode).toHaveBeenCalledTimes(1);
+    // Once for the route, once before the standalone match's status write (finalize itself never reads it).
+    expect(readPhaseStorageMode).toHaveBeenCalledTimes(2);
     expect(phaseAutoConfirm).toHaveBeenCalledWith(5, expect.any(Number));
     expect(listMatchesReadyForAutoConfirm).toHaveBeenCalledWith(expect.any(String), 5, true);
     expect(listMatchesNeedingFinalize).toHaveBeenCalledWith(expect.any(String), 100, undefined, true);
-    expect(finalizeStandaloneMatchCompletion).toHaveBeenCalledTimes(1);
-    expect(finalizeMatchCompletion).not.toHaveBeenCalled();
+    expect(finalizeMatchCompletion).toHaveBeenCalledTimes(1);
+    expect(finalizeMatchCompletion).toHaveBeenCalledWith(expect.objectContaining({ storageMode: 'phase' }));
   });
 
   it('does not lose standalone work when the native worklist fails', async () => {
     vi.stubEnv('READ_PHASE_STORAGE_STATE', 'true');
-    vi.mocked(readPhaseStorageMode).mockResolvedValueOnce('phase');
+    vi.mocked(readPhaseStorageMode).mockResolvedValue('phase');
     const nativeFailure = new Error('native worklist failed');
     phaseAutoConfirm.mockRejectedValueOnce(nativeFailure);
 
     const response = await POST(request());
     expect(response.status).toBe(500);
-    expect(finalizeStandaloneMatchCompletion).toHaveBeenCalledTimes(1);
+    expect(finalizeMatchCompletion).toHaveBeenCalledWith(expect.objectContaining({ storageMode: 'phase' }));
     expect(safeErrorResponse).toHaveBeenCalledWith(nativeFailure, 'Failed to auto-confirm matches');
   });
 
@@ -233,6 +246,7 @@ describe('POST /api/cron/auto-confirm', () => {
       match: { ...match, status: 'completed' },
       winnerId: 'player-1',
       previousStatus: 'pending_confirmation',
+      storageMode: 'legacy',
     });
     expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'match.auto_confirm' }));
   });

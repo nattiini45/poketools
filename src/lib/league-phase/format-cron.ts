@@ -1,4 +1,5 @@
 import 'server-only';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 
 import { createFormatCronPass, type FormatCronPort } from '@/lib/format-engine/runtime/cron';
 import { fireEvent, fireLockedActionEvents } from '@/lib/format-engine/runtime/fire';
@@ -45,6 +46,7 @@ export function createNativeFormatCronPass(input: NativeFormatCronInput) {
     completeForfeit: (value) => completePhaseFormatForfeit(value),
     stageAdminOutcome: (...args) => input.services.stageAdminOutcome(...args),
     discardStagedAdminOutcome: (...args) => input.services.discardStagedAdminOutcome(...args),
+    resolveStorageMode: () => resolveRatingStorageMode(),
     finalize: (value) => input.services.finalizeMatchCompletion(value),
     revalidate: (...args) => input.revalidate(...args),
     auditForfeit: (match, status, plan, stage) => logAuditEvent({

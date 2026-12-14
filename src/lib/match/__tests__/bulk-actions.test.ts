@@ -9,6 +9,7 @@ vi.mock('@/lib/supabase/queries/matches', () => ({
 }));
 vi.mock('@/lib/supabase/queries/match-proposals', () => ({ cancelPendingMatchProposalsForMatch: vi.fn() }));
 vi.mock('@/lib/match/finalize', () => ({ finalizeMatchCompletion: vi.fn() }));
+vi.mock('@/lib/rating/storage-mode', () => ({ resolveRatingStorageMode: vi.fn() }));
 vi.mock('@/lib/revalidation', () => ({ revalidateMatchPages: vi.fn() }));
 // The real state machine, wrapped so the parity test can read the calls.
 vi.mock('@/lib/tournament/match-state', async (importOriginal) => {
@@ -37,6 +38,8 @@ import {
 } from '@/lib/supabase/queries/matches';
 import { cancelPendingMatchProposalsForMatch } from '@/lib/supabase/queries/match-proposals';
 import { finalizeMatchCompletion } from '@/lib/match/finalize';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
+import { UserFacingError } from '@/lib/api/user-facing-error';
 import { revalidateMatchPages } from '@/lib/revalidation';
 import { validateTransition } from '@/lib/tournament/match-state';
 import { checkRateLimit } from '@/lib/utils/rate-limit';
@@ -105,6 +108,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(updateMatchStatus).mockResolvedValue({ id: ID_1 } as never);
   vi.mocked(finalizeMatchCompletion).mockResolvedValue({ finalized: true, failed_steps: [], complete: true });
+  vi.mocked(resolveRatingStorageMode).mockResolvedValue('legacy');
   vi.mocked(setMatchScheduledAtIfOpen).mockResolvedValue({ id: ID_1 } as never);
   vi.mocked(updateMatchNotesIfUnchanged).mockResolvedValue({ id: ID_1 } as never);
   vi.mocked(cancelPendingMatchProposalsForMatch).mockResolvedValue([]);
@@ -131,11 +135,22 @@ describe('runBulkAction: confirm', () => {
       match: { ...m, winner_id: P1, status: 'completed' },
       winnerId: P1,
       previousStatus: 'pending_confirmation',
+      storageMode: 'legacy',
     });
-    const order = [validateTransition, updateMatchStatus, finalizeMatchCompletion].map(
+    const order = [validateTransition, resolveRatingStorageMode, updateMatchStatus, finalizeMatchCompletion].map(
       (fn) => vi.mocked(fn).mock.invocationCallOrder[0]
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('refuses the item with the read code before the status write when the storage mode cannot be read', async () => {
+    vi.mocked(resolveRatingStorageMode).mockRejectedValueOnce(
+      new UserFacingError('Ratings cannot be updated ... Nothing was written.', { code: 'phase_schema_missing', status: 503 })
+    );
+    const [outcome] = await runBulkAction(confirm(ID_1), mapOf(match()), ctx());
+    expect(outcome.result).toEqual({ id: ID_1, ok: false, code: 'phase_schema_missing' });
+    expect(updateMatchStatus).not.toHaveBeenCalled();
+    expect(finalizeMatchCompletion).not.toHaveBeenCalled();
   });
 
   it('audits the completion with the status and winner change, and the batch id', async () => {

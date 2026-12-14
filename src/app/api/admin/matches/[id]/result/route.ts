@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { safeErrorResponse } from '@/lib/api/error-response';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { authorizeCorrectionTarget, correctionAuditTarget, revalidateCorrectionTarget } from '../reset/correction-target';
 import { formatZodErrors, matchResultSchema } from '@/lib/validation';
 import { getMatchById, updateMatchStatus } from '@/lib/supabase/queries/matches';
@@ -138,6 +139,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     let staged: StagedAdminOutcome | null = null;
     let updated: Match | Pick<Match, 'id' | 'status' | 'winner_id' | 'confirmed_at'> | null;
     let nativeConfirmedAt: string | null = null;
+    // The storage mode is read before the first write, so finalize never reads it after the commit (docs/rating.md,
+    // "Storage mode"). A failed read refuses the settle with its own 503 code, with nothing written.
+    const storageMode = await resolveRatingStorageMode();
     if (target.kind === 'phase') {
       nativeConfirmedAt = await settlePhaseMatchAsAdmin(target.match, player.playerId, parsed.data);
       updated = nativeConfirmedAt ? { id, status: 'completed', winner_id: winnerId, confirmed_at: nativeConfirmedAt } : null;
@@ -234,7 +238,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           match: { ...target.match, winner_id: winnerId, status: 'completed' },
         })
       : await finalizeMatchCompletion({
-          ...completion, adminOutcome, match: { ...target.match, winner_id: winnerId, status: 'completed' },
+          ...completion, adminOutcome, storageMode, match: { ...target.match, winner_id: winnerId, status: 'completed' },
         });
     if (!finalize.finalized && finalize.reason === 'match_changed') {
       // Another request reset or reopened the match after the status flip above; it owns the cleanup, nothing is left to finalize.

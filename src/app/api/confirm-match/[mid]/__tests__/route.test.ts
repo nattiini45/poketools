@@ -797,27 +797,22 @@ describe('POST /api/confirm-match/[mid]', () => {
     consoleError.mockRestore();
   });
 
-  it('returns 503 match_finalize_deferred, keeping the completion, when the storage-mode read fails after the status write', async () => {
+  it.each([
+    [{ code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" }, 'phase_schema_missing'],
+    [{ code: 'PGRST301', message: 'JWT expired' }, 'rating_storage_mode_unreadable'],
+  ] as const)('refuses the confirm before the status write when the storage mode cannot be read (%j)', async (error, code) => {
     arrangeConfirm();
-    const missing = { code: 'PGRST205', message: "Could not find the table 'public.phase_storage_state' in the schema cache" };
-    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(missing);
+    vi.mocked(readPhaseStorageMode).mockRejectedValueOnce(error);
 
     const response = await POST(makeRequest({ action: 'confirm' }), routeParams('642bef26-17c2-466f-8eca-61a394f687ca'));
     const payload = await response.json();
 
     expect(response.status).toBe(503);
-    expect(payload.code).toBe('match_finalize_deferred');
-    expect(payload.error).toContain('The result was confirmed');
-    expect(payload.error).not.toContain('Nothing was written');
-    // The completion stays; no follow-up step ran and the marker stays unset, so the heal retries the match.
-    expect(updateMatchStatus).toHaveBeenCalledTimes(1);
+    expect(payload.code).toBe(code);
+    expect(payload.error).toContain('Nothing was written');
+    expect(updateMatchStatus).not.toHaveBeenCalled();
     expect(updateRatings).not.toHaveBeenCalled();
     expect(markMatchFinalized).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
-      action: 'match.finalize_failed',
-      resource_id: '642bef26-17c2-466f-8eca-61a394f687ca',
-      metadata: expect.objectContaining({ failed_steps: ['storage_mode'], storage_mode_error: 'phase_schema_missing' }),
-    }));
   });
 
   it('counts every failed step in match_finalize_incomplete', async () => {

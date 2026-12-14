@@ -56,6 +56,20 @@ const CALLERS: Readonly<Record<string, Caller>> = {
   },
 };
 
+/**
+ * Every module that calls the legacy finalize. Each resolves the storage mode (`resolveRatingStorageMode()`, directly or
+ * as its core's `resolveStorageMode` port), and in `order[0]` the mode read comes before the completion's first write:
+ * finalize never reads the mode after the commit (docs/rating.md, "Storage mode").
+ */
+const FINALIZE_CALLERS: Readonly<Record<string, { order: readonly [file: string, read: string, firstWrite: string] }>> = {
+  'src/lib/match/match-decisions.ts': { order: ['src/lib/match/match-decisions-core.ts', 'storage.resolveStorageMode()', 'storage.updateMatchStatus('] },
+  'src/lib/match/auto-confirm.ts': { order: ['src/lib/match/auto-confirm.ts', 'storage.resolveStorageMode()', 'storage.updateMatchStatus('] },
+  'src/lib/match/bulk-actions.ts': { order: ['src/lib/match/bulk-actions.ts', 'resolveRatingStorageMode()', 'await updateMatchStatus('] },
+  'src/lib/format-engine/runtime/cron.ts': { order: ['src/lib/format-engine/runtime/cron.ts', 'port.resolveStorageMode()', 'port.stageAdminOutcome('] },
+  'src/app/api/admin/matches/[id]/result/route.ts': { order: ['src/app/api/admin/matches/[id]/result/route.ts', 'resolveRatingStorageMode()', 'await stageAdminOutcome('] },
+  'src/lib/visual-seed/seed.ts': { order: ['src/lib/visual-seed/seed.ts', 'resolveRatingStorageMode()', 'await updateMatchStatus(spec.id'] },
+};
+
 const SOURCE_DIRS = ['src', 'scripts'];
 const SKIP_DIRS = new Set(['node_modules', '__tests__', '.next', 'private']);
 
@@ -151,6 +165,20 @@ describe('legacy rating writers are reached only through the storage-mode entry 
       'src/lib/league-phase/route-mode.ts',
       'src/lib/rating/storage-mode.ts',
     ]);
+  });
+
+  it('every caller of the legacy finalize resolves the storage mode before its first write', () => {
+    const callers = SOURCE_DIRS.flatMap((dir) => sourceFiles(dir))
+      .filter((file) => valueImports(file, readFileSync(path.join(ROOT, file), 'utf8')).get('@/lib/match/finalize')?.has('finalizeMatchCompletion'));
+    expect(callers.sort()).toEqual(Object.keys(FINALIZE_CALLERS).sort());
+    const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
+    const late = Object.entries(FINALIZE_CALLERS).filter(([file, { order: [orderFile, modeRead, firstWrite] }]) => {
+      const source = read(orderFile);
+      const at = source.indexOf(modeRead);
+      const written = source.indexOf(firstWrite);
+      return !/\bresolveRatingStorageMode\(\)/.test(read(file)) || at < 0 || written < 0 || at > written;
+    });
+    expect(late, 'resolve the storage mode before the completion is written and pass it to finalizeMatchCompletion').toEqual([]);
   });
 
   it('lists no caller that no longer imports a legacy writer', () => {

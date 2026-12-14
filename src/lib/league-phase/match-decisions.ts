@@ -1,4 +1,5 @@
 import { createMatchDecisionHandler } from '@/lib/match/match-decisions-core';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { getPhaseMatchById, updatePhaseMatchStatus } from '@/lib/supabase/queries/phase-matches';
 import type { createPhaseMatchFinalizer } from './finalization';
 import type { MatchDecisionPlayer } from '@/lib/match/match-decisions-core';
@@ -24,6 +25,7 @@ export function createNativeMatchDecisionHandler(effects: NativeMatchDecisionEff
     canAdminister: (player, id) => effects.canAdminister(player, id),
     updateMatchStatus: (id, status, winnerId, submitterId, notes, expectedStatus, asAdmin) =>
       updatePhaseMatchStatus(id, status, winnerId, submitterId, status === 'completed' ? notes : undefined, expectedStatus, asAdmin ? 'admin' : 'player'),
+    resolveStorageMode: () => resolveRatingStorageMode(),
     finalizeMatchCompletion: (input) => effects.finalizer.finalizeMatchCompletion(input),
     resourceType: 'phase_match',
     auditOwner: (match) => ({ phase_id: match.phase_id }),

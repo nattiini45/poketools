@@ -16,9 +16,7 @@ import { getRatingHistoryByMatch, getRatingHistoryByMatches, loadRatingScope } f
 import { matchCountsForRatings } from '@/lib/rating/rating-scope';
 import { getRoundById } from '@/lib/supabase/queries/rounds';
 import { runEpbMatchdayHooks } from '@/lib/match/epb-matchday';
-import { RatingStorageModeUnreadableError, resolveRatingStorageMode, type RatingStorageMode } from '@/lib/rating/storage-mode';
-import { UserFacingError } from '@/lib/api/user-facing-error';
-import { logAuditEvent } from '@/lib/audit/log';
+import { resolveRatingStorageMode, type RatingStorageMode } from '@/lib/rating/storage-mode';
 import { creditMatchRealKills } from '@/lib/match/evolution-match-evaluator';
 import { isEvolutionPointBuy } from '@/lib/season/format-utils';
 import { buildFinalizationNotifications } from './finalization-notifications';
@@ -204,43 +202,20 @@ async function standaloneFinalizer(tournamentId: string) {
   });
 }
 
+/** A completion's finalize input, with the storage mode its caller resolved before the completion's first write. */
+export type FinalizeInStorageModeInput = FinalizeMatchCompletionInput & { storageMode: RatingStorageMode };
+
 /**
- * Thrown by `finalizeMatchCompletion` when the rating storage mode cannot be read. Its callers run it after the
- * completion is committed, so the match stays completed while no follow-up step ran: committed but incomplete. The
- * `match.finalize_failed` audit event records it for admins, `finalized_at` stays NULL and the finalize heal retries the
- * match once the mode can be read. `cause` is the `RatingStorageModeUnreadableError` with its own code. HTTP 503.
+ * Finalizes a committed completion in the storage mode its caller resolved with `resolveRatingStorageMode()` before the
+ * completion's first write (docs/rating.md, "Storage mode"). It never reads the mode itself: a read that failed after
+ * the commit would leave a completed match without its ratings, which the heal does not replay. A caller whose read
+ * failed refuses the whole action, with nothing written.
  */
-export class MatchFinalizeDeferredError extends UserFacingError<'match_finalize_deferred'> {
-  constructor(cause: RatingStorageModeUnreadableError) {
-    super(
-      'The result was confirmed, but its ratings and the other follow-up steps could not run yet because the rating storage mode could not be read. The failure was logged for the admins; the steps run automatically once the storage mode can be read.',
-      { code: 'match_finalize_deferred', status: 503 }
-    );
-    this.name = 'MatchFinalizeDeferredError';
-    this.cause = cause;
+export async function finalizeMatchCompletion({ storageMode, ...input }: FinalizeInStorageModeInput): Promise<FinalizeMatchCompletionResult> {
+  if (storageMode !== 'legacy' && storageMode !== 'phase') {
+    throw new Error('finalizeMatchCompletion needs the storage mode its caller resolved before writing the completion');
   }
-}
-
-async function resolveModeAfterCompletion({ match, winnerId }: FinalizeMatchCompletionInput): Promise<RatingStorageMode> {
-  try {
-    return await resolveRatingStorageMode();
-  } catch (error) {
-    if (!(error instanceof RatingStorageModeUnreadableError)) throw error;
-    logAuditEvent({
-      actor_id: null,
-      actor_name: 'System',
-      action: 'match.finalize_failed',
-      resource_type: 'match',
-      resource_id: match.id,
-      resource_name: `${match.player_1_name} vs ${match.player_2_name}`,
-      metadata: { tournament_id: match.tournament_id, winner_id: winnerId, failed_steps: ['storage_mode'], storage_mode_error: error.code ?? null },
-    });
-    throw new MatchFinalizeDeferredError(error);
-  }
-}
-
-export async function finalizeMatchCompletion(input: FinalizeMatchCompletionInput): Promise<FinalizeMatchCompletionResult> {
-  return await resolveModeAfterCompletion(input) === 'phase'
+  return storageMode === 'phase'
     ? finalizeStandaloneMatchCompletion(input)
     : finalizer.finalizeMatchCompletion(input);
 }

@@ -19,6 +19,7 @@ import { runDevSeed } from '@/lib/dev-seed/seed';
 import { FORMAT_DEFAULTS } from '@/lib/pkmn/formats';
 import { recordGameResult } from '@/lib/pkmn/game-pipeline';
 import { finalizeMatchCompletion } from '@/lib/match/finalize';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { drainPendingAggregateJobs } from '@/lib/match/aggregate-rebuild';
 import { computeDraftState, legacySeatOrder } from '@/lib/draft/engine';
 import { defaultPickOrder } from '@/lib/draft/pool-format';
@@ -371,12 +372,14 @@ async function playMatch(spec: MatchSpec, admin: SessionPlayer): Promise<string[
       throw new Error('match ' + spec.id + ' did not reach pending_confirmation (status ' + (pending?.status ?? 'missing') + ')');
     }
     const winnerId = pending.winner_id;
+    const storageMode = await resolveRatingStorageMode();
     const confirmed = await updateMatchStatus(spec.id, 'completed', winnerId, pending.submitter_id ?? admin.playerId, undefined, 'pending_confirmation');
     if (!confirmed) throw new Error('match ' + spec.id + ' changed while the seed confirmed it');
     const finalized = await finalizeMatchCompletion({
       match: { ...pending, winner_id: winnerId, status: 'completed' },
       winnerId,
       previousStatus: 'pending_confirmation',
+      storageMode,
     });
     if (!finalized.finalized || (finalized.failed_steps ?? []).length > 0) {
       throw new Error('match ' + spec.id + ' finalize incomplete: ' + (finalized.reason ?? (finalized.failed_steps ?? []).join(', ')));

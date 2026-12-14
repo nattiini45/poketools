@@ -2,6 +2,7 @@ import { createMatchDecisionHandler } from './match-decisions-core';
 import { canAdministerMatchAccess } from '@/lib/auth/match-access';
 import { getMatchById, updateMatchStatus } from '@/lib/supabase/queries/matches';
 import { finalizeMatchCompletion } from './finalize';
+import { resolveRatingStorageMode } from '@/lib/rating/storage-mode';
 import { revalidateMatchPages } from '@/lib/revalidation';
 import { getTournamentById } from '@/lib/supabase/queries/tournaments';
 import { emitDiscordEvent } from '@/lib/discord/notify';
@@ -14,6 +15,7 @@ export const handleLegacyMatchDecision = createMatchDecisionHandler<MatchWithPla
   canAdminister: (player, id) => canAdministerMatchAccess(player, id),
   updateMatchStatus: (id, status, winnerId, submitterId, notes, expectedStatus) =>
     updateMatchStatus(id, status, winnerId, submitterId, notes, expectedStatus),
+  resolveStorageMode: () => resolveRatingStorageMode(),
   finalizeMatchCompletion: (input) => finalizeMatchCompletion(input),
   resourceType: 'match',
   auditOwner: (match) => ({ tournament_id: match.tournament_id }),

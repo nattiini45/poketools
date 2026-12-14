@@ -4,7 +4,6 @@ import { safeErrorResponse } from '@/lib/api/error-response';
 import {
   findMatchesNeedingAdmin,
   finalizeMatchCompletion,
-  finalizeStandaloneMatchCompletion,
   healMatchFinalization,
   healStandaloneMatchFinalization,
   type FinalizeStep,
@@ -25,6 +24,7 @@ import type { ApiResult } from '@/types/api';
 
 import type { MatchWithPlayers } from '@/types/match';
 import type { FinalizeMatchCompletionResult, HealMatchFinalizationResult, NeedsAdminReason } from '@/lib/match/finalize';
+import { resolveRatingStorageMode, type RatingStorageMode } from '@/lib/rating/storage-mode';
 
 export type AutoConfirmMatch = Pick<MatchWithPlayers,
   'id' | 'status' | 'winner_id' | 'notes' | 'auto_confirm_at' | 'updated_at' |
@@ -38,7 +38,9 @@ export interface AutoConfirmStorage<M extends AutoConfirmMatch> {
   listMatchesReadyForAutoConfirm(nowIso: string, limit: number): Promise<M[]>;
   listMatchesNeedingFinalize(cutoff: string, limit: number, after?: FinalizeWorklistCursor): Promise<M[]>;
   updateMatchStatus(...args: Parameters<typeof updateMatchStatus>): Promise<object | null>;
-  finalizeMatchCompletion(input: { match: M; winnerId: string; previousStatus: typeof AUTO_CONFIRM_FROM }): Promise<FinalizeMatchCompletionResult>;
+  /** The rating storage mode, read before each status write: finalize never reads it after the commit. */
+  resolveStorageMode(): Promise<RatingStorageMode>;
+  finalizeMatchCompletion(input: { match: M; winnerId: string; previousStatus: typeof AUTO_CONFIRM_FROM; storageMode: RatingStorageMode }): Promise<FinalizeMatchCompletionResult>;
   healMatchFinalization(match: M): Promise<HealMatchFinalizationResult>;
   findMatchesNeedingAdmin(matches: readonly M[]): Promise<Map<string, NeedsAdminReason>>;
 }
@@ -167,6 +169,8 @@ export function createAutoConfirmRunner<M extends AutoConfirmMatch>(storage: Aut
         // match machine): a player confirm or dispute that landed after the list
         // read wins, and finalize never runs twice.
         storage.machine.assertTransition(AUTO_CONFIRM_FROM, 'completed', 'system');
+        // Read before the status write: a failed read leaves the match unconfirmed, with nothing written.
+        const storageMode = await storage.resolveStorageMode();
         const updated = await storage.updateMatchStatus(
           match.id,
           'completed',
@@ -184,6 +188,7 @@ export function createAutoConfirmRunner<M extends AutoConfirmMatch>(storage: Aut
           match: { ...match, winner_id: winnerId, status: 'completed' },
           winnerId,
           previousStatus: AUTO_CONFIRM_FROM,
+          storageMode,
         });
 
         logAuditEvent({
@@ -431,7 +436,8 @@ export function createLegacyAutoConfirmRunner(standaloneOnly = false) {
       ? listMatchesNeedingFinalize(cutoff, limit, after, true)
       : listMatchesNeedingFinalize(cutoff, limit, after),
     updateMatchStatus: (...args) => updateMatchStatus(...args),
-    finalizeMatchCompletion: (input) => standaloneOnly ? finalizeStandaloneMatchCompletion(input) : finalizeMatchCompletion(input),
+    resolveStorageMode: () => resolveRatingStorageMode(),
+    finalizeMatchCompletion: (input) => finalizeMatchCompletion(input),
     healMatchFinalization: (match) => standaloneOnly ? healStandaloneMatchFinalization(match) : healMatchFinalization(match),
     findMatchesNeedingAdmin: (...args) => findMatchesNeedingAdmin(...args),
   });
