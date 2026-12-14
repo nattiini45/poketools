@@ -173,6 +173,31 @@ describe('ReplaysPage', () => {
     );
   });
 
+  it('opens a game recorded from Showdown in the replay viewer, never through a showdown:// link', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'true');
+    vi.stubEnv('NEXT_PUBLIC_SHOWDOWN_URL', 'https://showdown.plc-toolkit.com');
+    try {
+      const rows = [{ ...ALICE_BOB, replayUrl: 'showdown://battle-plcgen9ouv1-42' }];
+      listReplayLibraryPage.mockResolvedValueOnce({ rows, total: 1, page: 1 });
+      listReplayLibraryFacetRows.mockResolvedValueOnce(facetsOf(rows));
+
+      const html = renderToStaticMarkup(await ReplaysPage({ searchParams: Promise.resolve({}) }));
+
+      expect(html).not.toContain('showdown://');
+      expect(html).toContain('href="https://showdown.plc-toolkit.com/replay/battle-plcgen9ouv1-42"');
+
+      vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'false');
+      listReplayLibraryPage.mockResolvedValueOnce({ rows, total: 1, page: 1 });
+      listReplayLibraryFacetRows.mockResolvedValueOnce(facetsOf(rows));
+      const withoutHost = renderToStaticMarkup(await ReplaysPage({ searchParams: Promise.resolve({}) }));
+      expect(withoutHost).not.toContain('showdown://');
+      expect(withoutHost).not.toContain('Open replay');
+      expect(withoutHost).toContain('Alice vs Bob, Summer League, Round 2, match 1');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('renders the full required naming format for every visible row', async () => {
     listReplayLibraryPage.mockResolvedValueOnce({ rows: [ALICE_BOB, ALICE_CHRIS], total: 2, page: 1 });
     listReplayLibraryFacetRows.mockResolvedValueOnce(facetsOf([ALICE_BOB, ALICE_CHRIS]));

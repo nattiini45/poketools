@@ -47,6 +47,25 @@ export async function getShowdownBattleById(battleId: string): Promise<ShowdownB
   return data;
 }
 
+/** What the public replay log needs of a battle: its log, its players and whether it is a recorded game. */
+export type ShowdownBattleReplaySource = Pick<
+  ShowdownBattleRow,
+  'battle_id' | 'format_id' | 'p1_userid' | 'p2_userid' | 'ended_at' | 'status' | 'game_id' | 'phase_game_id' | 'raw_log'
+>;
+
+const REPLAY_SOURCE_COLUMNS = 'battle_id, format_id, p1_userid, p2_userid, ended_at, status, game_id, phase_game_id, raw_log';
+
+export async function getShowdownBattleReplaySource(battleId: string): Promise<ShowdownBattleReplaySource | null> {
+  const { data, error } = await supabase
+    .from('showdown_battles')
+    .select(REPLAY_SOURCE_COLUMNS)
+    .eq('battle_id', battleId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
 export interface InsertShowdownBattleInput {
   battle_id: string;
   format_id: string;

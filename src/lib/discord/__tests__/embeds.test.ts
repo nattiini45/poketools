@@ -104,6 +104,46 @@ describe('buildEmbed — match_result', () => {
     expect(embed.description).toContain('[Watch Replay]');
   });
 
+  it('links a game recorded from Showdown to the replay viewer, never to showdown://', () => {
+    vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'true');
+    vi.stubEnv('NEXT_PUBLIC_SHOWDOWN_URL', 'https://showdown.plc-toolkit.com');
+    try {
+      const base = {
+        player_1_name: 'Alice',
+        player_2_name: 'Bob',
+        winner_name: 'Alice',
+        game_score: '2-0',
+        replay_url: 'showdown://battle-plcgen9ouv1-42',
+        tournament_name: 'Cup',
+      };
+      const payloads = [
+        makePayload({ kind: 'match_result', ...base, round_name: 'R1' }),
+        makePayload({ kind: 'match_confirmed', ...base }),
+      ];
+      for (const payload of payloads) {
+        const { embed } = buildEmbed(payload, { ...NO_SPOILERS, show_replay_link: true }, 'en');
+        expect(embed.description).toContain('[Watch Replay](https://showdown.plc-toolkit.com/replay/battle-plcgen9ouv1-42)');
+        expect(embed.description).not.toContain('showdown://');
+      }
+
+      vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', 'false');
+      const { embed } = buildEmbed(makePayload({
+        kind: 'match_result',
+        player_1_name: 'Alice',
+        player_2_name: 'Bob',
+        winner_name: 'Alice',
+        game_score: '2-0',
+        replay_url: 'showdown://battle-plcgen9ouv1-42',
+        tournament_name: 'Cup',
+        round_name: 'R1',
+      }), { ...NO_SPOILERS, show_replay_link: true }, 'en');
+      expect(embed.description).not.toContain('[Watch Replay]');
+      expect(embed.description).not.toContain('showdown://');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('omits replay link when option is off', () => {
     const { embed } = buildEmbed(makePayload({
       kind: 'match_result',

@@ -10,6 +10,7 @@ import { localizeSpecies } from '@/lib/pkmn/i18n/names/species';
 import { buildDraftEmbed } from './draft-embeds';
 import type { DiscordEmbed } from './notify';
 import type { DraftPickOrder, DraftPricing } from '@/types/draft';
+import { replayLinkHref } from '@/lib/showdown/replay-link';
 
 type DiscordT = Translator<typeof outboundDiscordMessages.en>;
 
@@ -141,8 +142,9 @@ export function buildNotificationEmbed(
 
       let description = `${roundLabel(data.round_name, lang)}\n\n${scoreLine}`;
 
-      if (data.replay_url && opts.show_replay_link) {
-        description += `\n[${t('watchReplay')}](${data.replay_url})`;
+      const replayHref = replayLinkHref(data.replay_url);
+      if (replayHref && opts.show_replay_link) {
+        description += `\n[${t('watchReplay')}](${replayHref})`;
       }
 
       if (data.game_stats?.length && opts.show_pokemon_details) {
@@ -167,8 +169,9 @@ export function buildNotificationEmbed(
 
       let description = scoreLine;
 
-      if (data.replay_url && opts.show_replay_link) {
-        description += `\n[${t('watchReplay')}](${data.replay_url})`;
+      const replayHref = replayLinkHref(data.replay_url);
+      if (replayHref && opts.show_replay_link) {
+        description += `\n[${t('watchReplay')}](${replayHref})`;
       }
 
       if (data.game_stats?.length && opts.show_pokemon_details) {

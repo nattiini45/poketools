@@ -50,6 +50,7 @@ import { LocalTime } from '@/i18n/LocalTime';
 import { translateEngineLabel } from '@/i18n/content/engine-labels';
 import { discoverMessages } from '@/i18n/messages/discover';
 import type discoverEn from '@/i18n/messages/discover/en';
+import { replayLinkHref } from '@/lib/showdown/replay-link';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 60;
@@ -157,6 +158,7 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
     sortState.direction,
     mode === 'phase' || mode === 'frozen_phase' ? 'phase' : 'legacy',
   );
+  const pageReplayHrefs = pageRows.map((row) => replayLinkHref(row.replayUrl));
   const leagueOptions = getReplayLibraryLeagueOptions(facetRows);
   const tournamentOptions = getReplayLibraryTournamentOptions(facetRows);
   const roundOptions = getReplayLibraryRoundOptions(facetRows);
@@ -353,7 +355,7 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
               </tr>
             </thead>
             <tbody className="block lg:table-row-group">
-              {pageRows.map((row) => (
+              {pageRows.map((row, index) => (
                 <tr
                   key={row.replayUrl}
                   className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-hairline px-4 py-4 transition-colors duration-80 last:border-b-0 hover:bg-hover lg:table-row lg:p-0"
@@ -401,16 +403,18 @@ export default async function ReplaysPage({ searchParams }: PageProps) {
                       <ButtonLink href={row.matchUrl} variant="secondary" size="sm" className="max-lg:h-11 max-lg:flex-1">
                         {t('replays.matchPage')}
                       </ButtonLink>
-                      <ButtonLink
-                        href={row.replayUrl}
-                        external
-                        variant="primary"
-                        size="sm"
-                        className="max-lg:h-11 max-lg:flex-1"
-                      >
-                        {t('replays.openReplay')}
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      </ButtonLink>
+                      {pageReplayHrefs[index] && (
+                        <ButtonLink
+                          href={pageReplayHrefs[index]}
+                          external
+                          variant="primary"
+                          size="sm"
+                          className="max-lg:h-11 max-lg:flex-1"
+                        >
+                          {t('replays.openReplay')}
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </ButtonLink>
+                      )}
                     </div>
                   </td>
                 </tr>

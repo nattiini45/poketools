@@ -142,8 +142,8 @@
       "expires": ["expireTournamentReads"],
       "audit": ["tournament.update"],
       "emits": [],
-      "importFingerprint": "72a6bcca502d816b",
-      "importFiles": 353,
+      "importFingerprint": "38619462e3e6e88f",
+      "importFiles": 355,
       "imports": {
         "src/lib/api/delete-rebuild-warning.ts": { "names": ["toDeleteRebuildWarning"], "closure": "1aded7404bcdef25", "files": 2 },
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
@@ -171,8 +171,8 @@
         },
         "src/lib/tournament/tournament-transition.ts": {
           "names": ["statusEffectsAuditMetadata", "updateTournamentWithStatus"],
-          "closure": "db753467dd583c98",
-          "files": 278
+          "closure": "d7ce2702b27e95f7",
+          "files": 280
         },
         "src/lib/validation/index.ts": { "names": ["formatZodErrors", "tournamentUpdateSchema"], "closure": "1288937308006f66", "files": 26 }
       },
@@ -298,16 +298,16 @@
       "expires": ["expireTournamentReads"],
       "audit": ["round.generate"],
       "emits": ["emitDiscordEvent(round_generated)", "emitDiscordEvent(tournament_started)", "emitSocialEvent(round_generated)", "emitSocialEvent(tournament_started)"],
-      "importFingerprint": "43e2c3dd327f989a",
-      "importFiles": 444,
+      "importFingerprint": "38618aaacf79ffdc",
+      "importFiles": 446,
       "imports": {
-        "src/lib/ai/trigger.ts": { "names": ["triggerTournamentReport"], "closure": "ceebd15a92ea252a", "files": 236 },
+        "src/lib/ai/trigger.ts": { "names": ["triggerTournamentReport"], "closure": "88fe4104a6bab876", "files": 238 },
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
         "src/lib/api/invalid-path-id.ts": { "names": ["rejectInvalidPathId"], "closure": "b77d948c2af27d9a", "files": 2 },
         "src/lib/api/user-facing-error.ts": { "names": ["UserFacingError"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/audit/log.ts": { "names": ["logAuditEvent"], "closure": "a1b7040cd994e2de", "files": 6 },
         "src/lib/auth/helpers.ts": { "names": ["requireResourceAdmin"], "closure": "04fcfa5895e6770e", "files": 86 },
-        "src/lib/discord/notify.ts": { "names": ["emitDiscordEvent"], "closure": "6518ff51e80fcf40", "files": 90 },
+        "src/lib/discord/notify.ts": { "names": ["emitDiscordEvent"], "closure": "371bc7345c301ef9", "files": 92 },
         "src/lib/feature-flags.ts": { "names": ["ENABLE_KALE_CABBAGE"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/format-engine/groups.ts": { "names": ["ensureKitPhaseGroups"], "closure": "c194c08621846690", "files": 86 },
         "src/lib/format-engine/pairing-server.ts": { "names": ["loadPairingAids"], "closure": "6ac8c9decf1a5eeb", "files": 138 },
@@ -324,14 +324,14 @@
             "loadKitPhaseOfTournament",
             "wantsForcedStart"
           ],
-          "closure": "8c4dd967effb1966",
-          "files": 385
+          "closure": "9ef8a761d4eb9aa9",
+          "files": 387
         },
         "src/lib/format-engine/write-fence.ts": { "names": ["kitWriteFence"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/logger.ts": { "names": ["logger"], "closure": "e3b0c44298fc1c14", "files": 1 },
         "src/lib/revalidation.ts": { "names": ["expireTournamentReads"], "closure": "0dd78e925674b4fa", "files": 29 },
         "src/lib/season/start-season.ts": { "names": ["startSeasonIfUpcoming"], "closure": "7b864a24713ba1eb", "files": 34 },
-        "src/lib/social/notify.ts": { "names": ["emitSocialEvent"], "closure": "fb7ae4d04094a47a", "files": 76 },
+        "src/lib/social/notify.ts": { "names": ["emitSocialEvent"], "closure": "f325b74e2303211d", "files": 78 },
         "src/lib/supabase/queries/matches.ts": {
           "names": ["getCompletedMatchRecords", "getMatchesByTournament", "getPairedMatchRecords"],
           "closure": "f4fe182bbd3a3731",
@@ -611,10 +611,10 @@
       "expires": ["expirePhaseReads"],
       "audit": ["bracket.generate"],
       "emits": ["emitPhaseDiscordEvent(round_generated)", "emitPhaseSocialEvent(round_generated)"],
-      "importFingerprint": "e54b3f460580f2bd",
-      "importFiles": 568,
+      "importFingerprint": "2aff9d837d7d4639",
+      "importFiles": 570,
       "imports": {
-        "src/app/api/seasons/[id]/phases/[phaseId]/generate-bracket/kit-start.ts": { "names": ["loadNativeKitBracket"], "closure": "b42b9899009b4efd", "files": 559 },
+        "src/app/api/seasons/[id]/phases/[phaseId]/generate-bracket/kit-start.ts": { "names": ["loadNativeKitBracket"], "closure": "33a8e8df44cb97ce", "files": 561 },
         "src/app/api/seasons/[id]/phases/[phaseId]/rounds/_lib/scope.ts": {
           "names": ["invalidPhaseRoundPath", "loadRoundPhase", "phaseRoundError"],
           "closure": "d8343b0cd7c01548",
@@ -626,7 +626,7 @@
         "src/lib/audit/agent-context.ts": { "names": ["getAgentAuditContext"], "closure": "1890b322bb61ff2c", "files": 1 },
         "src/lib/audit/log.ts": { "names": ["logAuditEvent"], "closure": "a1b7040cd994e2de", "files": 6 },
         "src/lib/auth/helpers.ts": { "names": ["requirePlayer"], "closure": "04fcfa5895e6770e", "files": 86 },
-        "src/lib/discord/notify.ts": { "names": ["emitPhaseDiscordEvent"], "closure": "6518ff51e80fcf40", "files": 90 },
+        "src/lib/discord/notify.ts": { "names": ["emitPhaseDiscordEvent"], "closure": "371bc7345c301ef9", "files": 92 },
         "src/lib/league-phase/bracket-persistence.ts": {
           "names": ["createNativeBracketPersistence", "isInitialClassicPhaseBracket"],
           "closure": "5747cc22aac5bfb0",
@@ -634,9 +634,9 @@
         },
         "src/lib/revalidation.ts": { "names": ["expirePhaseReads"], "closure": "0dd78e925674b4fa", "files": 29 },
         "src/lib/season/start-season.ts": { "names": ["startSeasonIfUpcoming"], "closure": "7b864a24713ba1eb", "files": 34 },
-        "src/lib/social/notify.ts": { "names": ["emitPhaseSocialEvent"], "closure": "fb7ae4d04094a47a", "files": 76 },
+        "src/lib/social/notify.ts": { "names": ["emitPhaseSocialEvent"], "closure": "f325b74e2303211d", "files": 78 },
         "src/lib/supabase/queries/league-phases.ts": { "names": ["getPhaseParticipants"], "closure": "a2390b5496c15e74", "files": 26 },
-        "src/lib/tournament/bracket-generate.ts": { "names": ["generateEliminationBracket"], "closure": "0472baec610516b3", "files": 343 },
+        "src/lib/tournament/bracket-generate.ts": { "names": ["generateEliminationBracket"], "closure": "1f63ea5dc34b2db1", "files": 345 },
         "src/lib/tournament/generate-options.ts": { "names": ["parseGenerateOptions"], "closure": "ffea3ad3063d0321", "files": 27 }
       },
       "packages": ["next/server"]
@@ -707,25 +707,25 @@
       "expires": ["expireTournamentReads"],
       "audit": ["bracket.generate"],
       "emits": ["emitDiscordEvent(round_generated)", "emitSocialEvent(round_generated)"],
-      "importFingerprint": "f3c28cf9fe86dfda",
-      "importFiles": 456,
+      "importFingerprint": "60de4394ca51b35b",
+      "importFiles": 458,
       "imports": {
         "src/lib/api/error-response.ts": { "names": ["safeErrorResponse"], "closure": "ce1811a3e7574d91", "files": 5 },
         "src/lib/api/invalid-path-id.ts": { "names": ["rejectInvalidPathId"], "closure": "b77d948c2af27d9a", "files": 2 },
         "src/lib/audit/log.ts": { "names": ["logAuditEvent"], "closure": "a1b7040cd994e2de", "files": 6 },
         "src/lib/auth/helpers.ts": { "names": ["requireResourceAdmin"], "closure": "04fcfa5895e6770e", "files": 86 },
-        "src/lib/discord/notify.ts": { "names": ["emitDiscordEvent"], "closure": "6518ff51e80fcf40", "files": 90 },
+        "src/lib/discord/notify.ts": { "names": ["emitDiscordEvent"], "closure": "371bc7345c301ef9", "files": 92 },
         "src/lib/format-engine/route-guards.ts": {
           "names": ["announceKitRound", "assertPhaseReadyForFirstRound", "isKitEnginePhase", "loadKitPhaseOfTournament", "wantsForcedStart"],
-          "closure": "8c4dd967effb1966",
-          "files": 385
+          "closure": "9ef8a761d4eb9aa9",
+          "files": 387
         },
         "src/lib/revalidation.ts": { "names": ["expireTournamentReads"], "closure": "0dd78e925674b4fa", "files": 29 },
         "src/lib/season/start-season.ts": { "names": ["startSeasonIfUpcoming"], "closure": "7b864a24713ba1eb", "files": 34 },
-        "src/lib/social/notify.ts": { "names": ["emitSocialEvent"], "closure": "fb7ae4d04094a47a", "files": 76 },
+        "src/lib/social/notify.ts": { "names": ["emitSocialEvent"], "closure": "f325b74e2303211d", "files": 78 },
         "src/lib/supabase/queries/rounds.ts": { "names": ["getRoundsByTournament"], "closure": "985f7d3de80468e4", "files": 8 },
         "src/lib/supabase/queries/tournaments.ts": { "names": ["getParticipants", "getTournamentById"], "closure": "dc70eb64e7d8de0e", "files": 10 },
-        "src/lib/tournament/bracket-generate.ts": { "names": ["generateEliminationBracket"], "closure": "0472baec610516b3", "files": 343 },
+        "src/lib/tournament/bracket-generate.ts": { "names": ["generateEliminationBracket"], "closure": "1f63ea5dc34b2db1", "files": 345 },
         "src/lib/tournament/generate-options.ts": { "names": ["parseGenerateOptions"], "closure": "ffea3ad3063d0321", "files": 27 }
       },
       "packages": ["next/server"]
