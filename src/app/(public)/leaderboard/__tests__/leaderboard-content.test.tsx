@@ -34,7 +34,7 @@ describe('Global Ratings table', () => {
 
   it('explains under the table that signatures count line-up appearances in replay games', () => {
     const en = renderWithI18n(<LeaderboardContent initialRows={rows} />);
-    expect(en).toContain('Signatures count the replay games a Pokémon was in the line-up: 10 games unlock the first slot.');
+    expect(en).toContain('Signatures count the replay games in which a Pokémon was in the line-up: 10 games unlock the first slot.');
     expect(en).not.toContain('earlier records');
     expect(renderWithI18n(<LeaderboardContent initialRows={rows} />, { locale: 'de' })).toContain(
       'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in der Aufstellung stand: 10 Spiele schalten den ersten Platz frei.'
@@ -43,7 +43,7 @@ describe('Global Ratings table', () => {
 
   it('names the earlier records when the rows show the supplemented set', () => {
     expect(renderWithI18n(<LeaderboardContent initialRows={rows} signaturesWithSupplement />)).toContain(
-      'Signatures count the replay games a Pokémon was in the line-up, plus its line-up appearances in earlier records: 10 in total unlock the first slot.'
+      'Signatures count the replay games in which a Pokémon was in the line-up, plus its line-up appearances in earlier records: 10 in total unlock the first slot.'
     );
     expect(renderWithI18n(<LeaderboardContent initialRows={rows} signaturesWithSupplement />, { locale: 'de' })).toContain(
       'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in der Aufstellung stand, dazu seine Einsätze in früheren Ergebnissen: insgesamt 10 schalten den ersten Platz frei.'
