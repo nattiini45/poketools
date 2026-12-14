@@ -102,6 +102,8 @@ export interface PlayerProfile {
   rating: PlayerRating | null;
   streaks: PlayerStreaks | null;
   signatures: SignaturePokemon[];
+  /** Server-side only: the supplemented signature set (`SignatureSets`), chosen per viewer and dropped before any response. */
+  supplemented_signatures?: SignaturePokemon[] | null;
   achievements: EarnedAchievement[];
   live_pokemon_counters?: ProfilePokemonCounter[];
   history?: HistoricalStatisticsView;
@@ -120,8 +122,8 @@ export interface ProfilePokemonCounter {
  * A profile as anyone but the player themself or an admin receives it: the
  * same sections, with the player row narrowed to the `PublicPlayer` card.
  */
-export type PublicPlayerProfile = Omit<PlayerProfile, 'player' | 'live_pokemon_counters'> & { player: PublicPlayer };
-export type CachedPlayerProfile = PublicPlayerProfile & Pick<PlayerProfile, 'live_pokemon_counters'>;
+export type PublicPlayerProfile = Omit<PlayerProfile, 'player' | 'live_pokemon_counters' | 'supplemented_signatures'> & { player: PublicPlayer };
+export type CachedPlayerProfile = PublicPlayerProfile & Pick<PlayerProfile, 'live_pokemon_counters' | 'supplemented_signatures'>;
 
 // ─── Raw battle stat with tournament context (internal) ─────────────
 

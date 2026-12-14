@@ -22,7 +22,8 @@ import { currentSignInPath } from '@/lib/auth/redirect-to-sign-in';
 import { publicReads } from '@/lib/cache/public-reads';
 import { playerMetadata } from '@/lib/seo/page-metadata';
 import { readPlayerProfile } from '@/lib/seo/page-reads';
-import { packExtensions } from '@/lib/pack-extensions';
+import { packExtensions, signaturesIncludeSupplement } from '@/lib/pack-extensions';
+import { selectSignatureSet } from '@/lib/gamification/signature-sets';
 import { combineHistoricalProfile, readHistoricalProfile } from '@/lib/profile/historical-statistics';
 import { toPublicPlayerProfile } from '@/lib/profile/redact';
 import { getT } from '@/i18n/server';
@@ -49,18 +50,21 @@ export default async function PlayerProfilePage({ params }: PageProps) {
   const { id } = await params;
   const viewer = await getSessionPlayer();
 
-  const [cachedProfile, historical, ratingHistory, achievementDefinitions, t] = await Promise.all([
+  const [cachedProfile, historical, ratingHistory, achievementDefinitions, t, signaturesWithSupplement] = await Promise.all([
     readPlayerProfile(id),
     readHistoricalProfile(id),
     publicReads.playerRatingHistory(id, 60),
     publicReads.achievementDefinitions(),
     getT(profileMessages),
+    signaturesIncludeSupplement(),
   ]);
 
   if (!cachedProfile) {
     notFound();
   }
-  const profile = toPublicPlayerProfile(combineHistoricalProfile(cachedProfile, historical.data, historical.history));
+  const profile = toPublicPlayerProfile(combineHistoricalProfile(
+    selectSignatureSet(cachedProfile, signaturesWithSupplement), historical.data, historical.history,
+  ));
 
   const publicPlayer = profile.player;
   const isLoggedIn = viewer != null;

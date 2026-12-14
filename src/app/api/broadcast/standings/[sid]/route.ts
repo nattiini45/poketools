@@ -173,7 +173,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
     const enrichedStandings: EnrichedStandingsRow[] = baseStandings.map((s) => {
       const ratingData = ratingsMap.get(s.player_id) ?? null;
-      const topSig = signaturesMap.get(s.player_id)?.[0] ?? null;
+      const topSig = signaturesMap.get(s.player_id)?.signatures[0] ?? null;
 
       return {
         ...s,

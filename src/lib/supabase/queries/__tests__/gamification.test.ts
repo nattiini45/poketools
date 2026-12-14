@@ -234,15 +234,15 @@ describe('queries/signatures', () => {
     it('returns map keyed by player_id', async () => {
       mockBuilder.in.mockReturnValue({
         data: [
-          { player_id: 'p1', signatures: [{ pokemon_name: 'Pikachu' }] },
-          { player_id: 'p2', signatures: [{ pokemon_name: 'Eevee' }] },
+          { player_id: 'p1', signatures: [{ pokemon_name: 'Pikachu' }], supplemented_signatures: null },
+          { player_id: 'p2', signatures: [{ pokemon_name: 'Eevee' }], supplemented_signatures: [{ pokemon_name: 'Garchomp' }] },
         ],
         error: null,
       });
 
       const result = await getPlayerSignaturesBatch(['p1', 'p2']);
-      expect(result.get('p1')).toEqual([{ pokemon_name: 'Pikachu' }]);
-      expect(result.get('p2')).toEqual([{ pokemon_name: 'Eevee' }]);
+      expect(result.get('p1')).toEqual({ signatures: [{ pokemon_name: 'Pikachu' }], supplemented_signatures: null });
+      expect(result.get('p2')).toEqual({ signatures: [{ pokemon_name: 'Eevee' }], supplemented_signatures: [{ pokemon_name: 'Garchomp' }] });
     });
 
     it('throws on error', async () => {
@@ -262,7 +262,7 @@ describe('queries/signatures', () => {
 
       const result = await upsertPlayerSignatures('p1', [
         { pokemon_name: 'Charizard', games: 10 } as never,
-      ]);
+      ], null);
 
       expect(result.id).toBe('sig1');
       expect(mockBuilder.upsert).toHaveBeenCalled();
@@ -273,7 +273,7 @@ describe('queries/signatures', () => {
         data: null,
         error: { message: 'upsert sig error' },
       });
-      await expect(upsertPlayerSignatures('p1', [])).rejects.toEqual({
+      await expect(upsertPlayerSignatures('p1', [], null)).rejects.toEqual({
         message: 'upsert sig error',
       });
     });

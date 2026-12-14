@@ -15,7 +15,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@pack-extensions', () => ({ default: mocks.extensions }));
 vi.mock('@/lib/auth/helpers', () => ({ getSessionPlayer: mocks.getSessionPlayer }));
 
-import { extensionAdminLinks, extensionAuditActionLabels, loadSupplement, packExtensions, siteNavExtraLinks } from '..';
+import {
+  extensionAdminLinks,
+  extensionAuditActionLabels,
+  hasSignatureSupplement,
+  loadSupplement,
+  packExtensions,
+  signaturesIncludeSupplement,
+  siteNavExtraLinks,
+} from '..';
 import exampleExtensions from '@/format-packs/example/extensions';
 
 function setExtensions(ext: PackExtensions): void {
@@ -172,5 +180,37 @@ describe('extensionAdminLinks', () => {
     const boom = new Error('boom');
     setExtensions({ adminLinks: vi.fn().mockRejectedValue(boom) });
     await expect(extensionAdminLinks()).rejects.toBe(boom);
+  });
+});
+
+describe('signature supplement (include decision)', () => {
+  it('without a signature provider: the live set for every viewer, no session read', async () => {
+    const include = vi.fn().mockResolvedValue(true);
+    setExtensions({ includeSupplementaryRecords: include });
+    expect(hasSignatureSupplement()).toBe(false);
+    await expect(signaturesIncludeSupplement()).resolves.toBe(false);
+    expect(include).not.toHaveBeenCalled();
+    expect(mocks.getSessionPlayer).not.toHaveBeenCalled();
+  });
+
+  it('includes the supplemented set when the records count for the viewer', async () => {
+    const include = vi.fn().mockResolvedValue(true);
+    setExtensions({ includeSupplementaryRecords: include, supplementarySignatureAppearances: vi.fn() });
+    expect(hasSignatureSupplement()).toBe(true);
+    await expect(signaturesIncludeSupplement()).resolves.toBe(true);
+    expect(include).toHaveBeenCalledWith({ viewerPlayerId: 'viewer-1' });
+  });
+
+  it('shows the live set when the records do not count for the viewer', async () => {
+    setExtensions({ includeSupplementaryRecords: vi.fn().mockResolvedValue(false), supplementarySignatureAppearances: vi.fn() });
+    await expect(signaturesIncludeSupplement()).resolves.toBe(false);
+  });
+
+  it('logs a failed include decision and shows the live set', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new Error('settings read failed');
+    setExtensions({ includeSupplementaryRecords: vi.fn().mockRejectedValue(cause), supplementarySignatureAppearances: vi.fn() });
+    await expect(signaturesIncludeSupplement()).resolves.toBe(false);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('signature include decision failed'), cause);
   });
 });

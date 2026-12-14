@@ -5,7 +5,9 @@ import { fullPlayerRow } from '@/lib/players/__tests__/private-player-fields';
 
 vi.mock('@/lib/auth/helpers', () => ({ requireAuth: vi.fn(), AuthError: class extends Error {} }));
 vi.mock('@/lib/profile/compose', () => ({ composePlayerProfile: vi.fn() }));
-vi.mock('@/lib/pack-extensions', () => ({ loadSupplement: vi.fn(), packExtensions: { historicalProfile: vi.fn() } }));
+vi.mock('@/lib/pack-extensions', () => ({
+  loadSupplement: vi.fn(), packExtensions: { historicalProfile: vi.fn() }, signaturesIncludeSupplement: vi.fn(async () => false),
+}));
 
 import { GET } from '../route';
 import { requireAuth } from '@/lib/auth/helpers';

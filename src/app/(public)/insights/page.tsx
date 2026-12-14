@@ -16,7 +16,8 @@ import { getPhaseRouteMode } from '@/lib/league-phase/route-mode';
 import { phaseStatsHref } from '@/lib/league-phase/paths';
 import { findNativePhaseAliasOwner } from '@/lib/supabase/queries/phase-route-owners';
 import { withoutHiddenIds, withoutHiddenPlayers } from '@/lib/players/hidden-players';
-import { loadSupplement, packExtensions } from '@/lib/pack-extensions';
+import { loadSupplement, packExtensions, signaturesIncludeSupplement } from '@/lib/pack-extensions';
+import { selectSignatureSet } from '@/lib/gamification/signature-sets';
 import type { SupplementaryKillRowView } from '@/components/supplementary/SupplementaryKillRanking';
 import {
   aggregatesToUsageRows,
@@ -273,7 +274,7 @@ async function InsightsPageContent({ searchParams }: PageProps) {
     typeof params.tab === 'string' ? params.tab : undefined,
   );
 
-  const [leagues, tournaments, allRatingRows, scopeData, allStreakEntries, t, supplementaryKills, hiddenPlayerIds, archiveOptions] = await Promise.all([
+  const [leagues, tournaments, allRatingRows, scopeData, allStreakEntries, t, supplementaryKills, hiddenPlayerIds, archiveOptions, signaturesWithSupplement] = await Promise.all([
     native ? publicReads.nativeSeasonList() : publicReads.seasonList(),
     publicReads.tournamentList(),
     publicReads.ratingLeaderboard(5),
@@ -283,8 +284,10 @@ async function InsightsPageContent({ searchParams }: PageProps) {
     loadSupplementaryKills(scope),
     publicReads.hiddenPlayerIds(),
     historicalCompetitionOptions(),
+    signaturesIncludeSupplement(),
   ]);
-  const ratingRows = withoutHiddenPlayers(allRatingRows, hiddenPlayerIds);
+  const ratingRows = withoutHiddenPlayers(allRatingRows, hiddenPlayerIds)
+    .map((row) => selectSignatureSet(row, signaturesWithSupplement));
   const streakEntries = withoutHiddenPlayers(allStreakEntries, hiddenPlayerIds);
   const ExtensionInsightsSection = packExtensions.InsightsSection;
 
@@ -336,6 +339,7 @@ async function InsightsPageContent({ searchParams }: PageProps) {
         aggregateScopeType={scopeData.aggregateScopeType}
         aggregateScopeId={scopeData.aggregateScopeId}
         ratingRows={ratingRows}
+        signaturesWithSupplement={signaturesWithSupplement}
         streakEntries={streakEntries}
         supplementaryKills={supplementaryKills}
       />

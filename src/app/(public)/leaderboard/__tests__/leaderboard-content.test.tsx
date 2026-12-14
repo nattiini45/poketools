@@ -32,12 +32,21 @@ describe('Global Ratings table', () => {
     expect(rowOf(html, 'Edge Ember')).not.toContain('Provisional');
   });
 
-  it('explains under the table where signatures come from', () => {
-    expect(renderWithI18n(<LeaderboardContent initialRows={rows} />)).toContain(
-      'Signatures come from submitted replays: a Pokémon brought at least 10 times in replay games.'
-    );
+  it('explains under the table that signatures count line-up appearances in replay games', () => {
+    const en = renderWithI18n(<LeaderboardContent initialRows={rows} />);
+    expect(en).toContain('Signatures count the replay games a Pokémon was in the line-up: 10 games unlock the first slot.');
+    expect(en).not.toContain('earlier records');
     expect(renderWithI18n(<LeaderboardContent initialRows={rows} />, { locale: 'de' })).toContain(
-      'Signature-Pokémon kommen aus eingereichten Replays: ein Pokémon, das du in Replay-Spielen mindestens 10-mal eingesetzt hast.'
+      'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in deiner Aufstellung stand: 10 Spiele schalten den ersten Platz frei.'
+    );
+  });
+
+  it('names the earlier records when the rows show the supplemented set', () => {
+    expect(renderWithI18n(<LeaderboardContent initialRows={rows} signaturesWithSupplement />)).toContain(
+      'Signatures count the replay games a Pokémon was in the line-up, plus its line-up appearances in earlier records: 10 unlock the first slot.'
+    );
+    expect(renderWithI18n(<LeaderboardContent initialRows={rows} signaturesWithSupplement />, { locale: 'de' })).toContain(
+      'Signature-Pokémon zählen die Replay-Spiele, in denen ein Pokémon in deiner Aufstellung stand, dazu seine Einsätze in früheren Ergebnissen: 10 schalten den ersten Platz frei.'
     );
   });
 });

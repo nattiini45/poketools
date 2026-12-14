@@ -4,6 +4,8 @@ import { safeErrorResponse } from '@/lib/api/error-response';
 import { composePlayerProfile } from '@/lib/profile/compose';
 import { selectProfileStorage } from '@/lib/profile/storage';
 import { toPublicPlayerProfile } from '@/lib/profile/redact';
+import { signaturesIncludeSupplement } from '@/lib/pack-extensions';
+import { selectSignatureSet } from '@/lib/gamification/signature-sets';
 import { combineHistoricalProfile, readHistoricalProfile } from '@/lib/profile/historical-statistics';
 import type { ApiResult } from '@/types/api';
 import type { PlayerProfile, PublicPlayerProfile } from '@/types/profile';
@@ -38,8 +40,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
     const viewer = session.player;
     const seesFullRow = viewer != null && (viewer.playerId === id || viewer.isAdmin === true);
-    const historical = await readHistoricalProfile(id);
-    const combined = combineHistoricalProfile(profile, historical.data, historical.history);
+    const [historical, withSupplement] = await Promise.all([readHistoricalProfile(id), signaturesIncludeSupplement()]);
+    const combined = combineHistoricalProfile(selectSignatureSet(profile, withSupplement), historical.data, historical.history);
     const publicProfile = toPublicPlayerProfile(combined);
     if (seesFullRow) {
       return NextResponse.json<ApiResult<PlayerProfile>>({ success: true, data: { ...publicProfile, player: combined.player } }, { headers: { 'Cache-Control': 'private, no-store' } });

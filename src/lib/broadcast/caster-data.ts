@@ -181,10 +181,10 @@ async function loadNativeCasterData(match: PhaseMatchWithPlayers, viewer: TeamVi
   const scope = { type: 'phase' as const, id: phaseId };
   const [player1, player2] = await Promise.all([
     buildCasterPlayer({ id: p1Id, name: match.player_1_name, avatarUrl: match.player_1_avatar_url,
-      rating: ratingMap.get(p1Id), signature: sigMap.get(p1Id)?.[0]?.pokemon_name, streak: p1Streaks,
+      rating: ratingMap.get(p1Id), signature: sigMap.get(p1Id)?.signatures[0]?.pokemon_name, streak: p1Streaks,
       sets: roster(team1, p1Id, actual1), nextMatch: nextMatch(p1Id) }, gen, aggMap, totalGames, matchRecords, scope),
     buildCasterPlayer({ id: p2Id, name: match.player_2_name, avatarUrl: match.player_2_avatar_url,
-      rating: ratingMap.get(p2Id), signature: sigMap.get(p2Id)?.[0]?.pokemon_name, streak: p2Streaks,
+      rating: ratingMap.get(p2Id), signature: sigMap.get(p2Id)?.signatures[0]?.pokemon_name, streak: p2Streaks,
       sets: roster(team2, p2Id, actual2), nextMatch: nextMatch(p2Id) }, gen, aggMap, totalGames, matchRecords, scope),
   ]);
   const headToHead = completed.filter(row =>
@@ -454,8 +454,9 @@ async function loadLegacyCasterData(matchId: string, viewer: TeamViewer, standal
   // ── Assemble ──────────────────────────────────────────────────
   const p1Rating = ratingMap.get(p1Id);
   const p2Rating = ratingMap.get(p2Id);
-  const p1Sigs = sigMap.get(p1Id);
-  const p2Sigs = sigMap.get(p2Id);
+  // Broadcast graphics have no viewer: they show the live set.
+  const p1Sigs = sigMap.get(p1Id)?.signatures;
+  const p2Sigs = sigMap.get(p2Id)?.signatures;
 
   return {
     matchId,

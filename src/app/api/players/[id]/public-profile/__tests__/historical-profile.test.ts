@@ -4,7 +4,9 @@ import type { PlayerProfile } from '@/types/profile';
 import { fullPlayerRow } from '@/lib/players/__tests__/private-player-fields';
 
 vi.mock('@/lib/profile/compose', () => ({ composePlayerProfile: vi.fn() }));
-vi.mock('@/lib/pack-extensions', () => ({ loadSupplement: vi.fn(), packExtensions: { historicalProfile: vi.fn() } }));
+vi.mock('@/lib/pack-extensions', () => ({
+  loadSupplement: vi.fn(), packExtensions: { historicalProfile: vi.fn() }, signaturesIncludeSupplement: vi.fn(async () => false),
+}));
 
 import { GET } from '../route';
 import { composePlayerProfile } from '@/lib/profile/compose';

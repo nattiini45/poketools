@@ -69,6 +69,26 @@ export async function loadSupplement<T>(
   }
 }
 
+/** Whether the active pack supplies signature appearances at all, so a response may differ per viewer. */
+export function hasSignatureSupplement(): boolean {
+  return packExtensions.supplementarySignatureAppearances !== undefined;
+}
+
+/**
+ * Whether this request sees the supplemented signature set: false without a signature provider (no session read, no
+ * query), else the include decision for the viewer. A failed decision is logged with its cause and the viewer sees the
+ * live set, which is never wrong for any viewer.
+ */
+export async function signaturesIncludeSupplement(): Promise<boolean> {
+  if (!hasSignatureSupplement()) return false;
+  try {
+    return await supplementaryRecordsIncluded();
+  } catch (err) {
+    console.error('[pack-extensions] signature include decision failed; showing the live set:', err);
+    return false;
+  }
+}
+
 /**
  * Public pages the active pack extension adds to the site navigation; [] without a provider
  * (nothing runs). A provider is static pack code: an error it throws propagates to the caller

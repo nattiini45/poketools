@@ -184,6 +184,7 @@ export async function composePlayerProfile(
     rating: playerRating,
     streaks: playerStreaks,
     signatures: playerSignatures?.signatures ?? [],
+    supplemented_signatures: playerSignatures?.supplemented_signatures ?? null,
     achievements: playerAchievements,
   };
 }

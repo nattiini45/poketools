@@ -6443,18 +6443,21 @@ export type Database = {
           id: string
           player_id: string
           signatures: Json
+          supplemented_signatures: Json | null
           updated_at: string
         }
         Insert: {
           id?: string
           player_id: string
           signatures?: Json
+          supplemented_signatures?: Json | null
           updated_at?: string
         }
         Update: {
           id?: string
           player_id?: string
           signatures?: Json
+          supplemented_signatures?: Json | null
           updated_at?: string
         }
         Relationships: [

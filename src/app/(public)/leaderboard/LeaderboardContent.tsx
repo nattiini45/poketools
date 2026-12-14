@@ -18,9 +18,11 @@ const MIN_GAMES_OPTIONS = [5, 10, 20] as const;
 
 interface LeaderboardContentProps {
   initialRows: RatingLeaderboardEntry[];
+  /** The rows show the supplemented signature set: the hint names the earlier records. */
+  signaturesWithSupplement?: boolean;
 }
 
-export default function LeaderboardContent({ initialRows }: LeaderboardContentProps) {
+export default function LeaderboardContent({ initialRows, signaturesWithSupplement = false }: LeaderboardContentProps) {
   const t = useT(insightsMessages);
   const dl = useDataLocale();
   const [minGames, setMinGames] = useState<number>(5);
@@ -170,7 +172,7 @@ export default function LeaderboardContent({ initialRows }: LeaderboardContentPr
           defaultSort={{ key: 'rating', direction: 'desc' }}
         />
       )}
-      <p className="mt-3 text-caption text-fg-muted">{t('leaderboard.signaturesHint', { count: SIGNATURE_THRESHOLDS[0] })}</p>
+      <p className="mt-3 text-caption text-fg-muted">{t(signaturesWithSupplement ? 'leaderboard.signaturesHintWithEarlierRecords' : 'leaderboard.signaturesHint', { count: SIGNATURE_THRESHOLDS[0] })}</p>
     </div>
   );
 }

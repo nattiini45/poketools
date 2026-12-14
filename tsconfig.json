@@ -36,6 +36,10 @@
       "@pack-format-providers": [
         "./src/format-packs/private/extensions/format-providers",
         "./src/format-packs/example/extensions/format-providers"
+      ],
+      "@pack-signature-providers": [
+        "./src/format-packs/private/extensions/signature-providers",
+        "./src/format-packs/example/extensions/signature-providers"
       ]
     },
     "target": "ES2020"

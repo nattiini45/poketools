@@ -34,6 +34,12 @@ const PACK_FORMAT_PROVIDERS_ENTRY = FORMAT_PACK_ENTRY.replace(/index\.ts$/, 'ext
 if (!existsSync(new URL(PACK_FORMAT_PROVIDERS_ENTRY, import.meta.url))) {
   throw new Error(`[format-pack] ${PACK_FORMAT_PROVIDERS_ENTRY} is missing (a pack without format providers exports {})`);
 }
+// The lightweight signature-provider entry (`extensions/signature-providers.ts`): the pack's line-up appearances for
+// signatures, read on signature writes (match finalize, rebuilds) without the full extension barrel and its components.
+const PACK_SIGNATURE_PROVIDERS_ENTRY = FORMAT_PACK_ENTRY.replace(/index\.ts$/, 'extensions/signature-providers.ts');
+if (!existsSync(new URL(PACK_SIGNATURE_PROVIDERS_ENTRY, import.meta.url))) {
+  throw new Error(`[format-pack] ${PACK_SIGNATURE_PROVIDERS_ENTRY} is missing (a pack without signature providers exports {})`);
+}
 // The Vercel build log is checked against this line.
 console.log(`[format-pack] using ${FORMAT_PACK_ENTRY.includes('/private/') ? 'private' : 'example'} pack`);
 // A production build that fell back to the example pack (FORMAT_PACK unset) warns: its placeholder
@@ -120,6 +126,7 @@ const nextConfig = {
       '@format-pack': FORMAT_PACK_ENTRY,
       '@pack-extensions': PACK_EXTENSIONS_ENTRY,
       '@pack-format-providers': PACK_FORMAT_PROVIDERS_ENTRY,
+      '@pack-signature-providers': PACK_SIGNATURE_PROVIDERS_ENTRY,
       // Pack validation runs on the server only; client bundles get the identity (no zod).
       '@/lib/format-pack/validate': { browser: './src/lib/format-pack/validate.browser.ts' },
     },

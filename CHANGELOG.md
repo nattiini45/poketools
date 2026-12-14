@@ -12,6 +12,7 @@ Version 0.6.0 (`package.json`, `package-lock.json`); rename this section to `[0.
 
 ### Upgrade notes
 
+- **Apply `20261214130000_player_signatures_supplemented.sql` BEFORE deploying the line-up signature basis.** It adds the nullable `player_signatures.supplemented_signatures` column (an array or NULL). Every leaderboard, profile and signature read selects it, so code deployed first fails those reads. After the deploy, run one all_time aggregate rebuild (`POST /api/admin/aggregates`): it recomputes every signature on the new basis and fills the second set.
 
 - **Apply `20261117102000_phase_storage_fence.sql` BEFORE deploying the rating storage-mode change (#403).** Rating and streak writers, match finalize and its heal included, now read the storage mode from `phase_storage_state`. They refuse with 503 `phase_schema_missing` while the table is missing, writing nothing; a refused finalize is retried by the heal once the migration is applied. The rest of the phase foundation stays dormant as described below.
 
@@ -216,6 +217,8 @@ Version 0.6.0 (`package.json`, `package-lock.json`); rename this section to `[0.
   says that the string cannot carry level rules, team constraints or per-player pools.
 
 ### Changed
+
+- Signatures count line-up appearances: a Pokémon counts once per replay game in which it was in the player's line-up (`total_appearances`), whether it switched in or not; before, only games in which it switched in counted (`total_brought`). Thresholds are unchanged (10, 15, 20, 30, 40, 50). The hint under Global Ratings says so (English and German). A format pack may add its own line-up appearances (`supplementarySignatureAppearances`, "Pack extensions"): they go into a second stored set, `player_signatures.supplemented_signatures`, which the Global Ratings table, profiles and the signature and profile APIs show to viewers who include supplementary records; the hint then names the earlier records. Broadcast graphics, achievements and AI context keep the live set. With such a provider, `GET /api/ratings` answers `no-store` instead of a shared edge cache, since its rows depend on the viewer.
 
 - **Aggregate rebuilds now fence result writes (CAS-427).** `rebuildAggregatesForScope` and `rebuildMixedAggregatesForScope`
   run under the singleton `aggregate_rebuild_lock` row (120 s TTL, heartbeated per page). While a rebuild holds it, the

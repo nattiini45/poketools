@@ -44,6 +44,7 @@ vi.mock('next/navigation', () => ({ redirect: h.redirect }));
 vi.mock('@/lib/pack-extensions', () => ({
   loadSupplement: vi.fn(async () => ({ state: 'absent' })),
   packExtensions: { supplementaryKillRanking: undefined },
+  signaturesIncludeSupplement: vi.fn(async () => false),
 }));
 vi.mock('@/i18n/server', () => ({ getT: async () => (key: string) => key }));
 vi.mock('@/components/ui/PageContainer', () => ({ default: () => null }));

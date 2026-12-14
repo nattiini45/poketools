@@ -5,8 +5,8 @@ import { postgrestQuoted } from '@/lib/supabase/postgrest-filter';
 import { readAllPages } from '@/lib/supabase/read-all-pages';
 import { createRatingScope, type RatingScope } from '@/lib/rating/rating-scope';
 import type { Json, Tables } from '@/types/database';
-import type { SignaturePokemon } from '@/types/signature';
-import type { PlayerRating, RatingHistoryEntry, RatingLeaderboardEntry } from '@/types/rating';
+import type { SignaturePokemon, SignatureSets } from '@/types/signature';
+import type { PlayerRating, RatingHistoryEntry, RatingLeaderboardRow } from '@/types/rating';
 
 type PlayerRatingRow = Tables<'player_ratings'>;
 type RatingHistoryRow = Tables<'rating_history'>;
@@ -589,7 +589,7 @@ export async function getLeaderboard(minGames?: number): Promise<PlayerRating[]>
   return mapped.filter((r) => (r.wins + r.losses + r.draws) >= minGames);
 }
 
-export async function getLeaderboardEntries(minGames?: number): Promise<RatingLeaderboardEntry[]> {
+export async function getLeaderboardEntries(minGames?: number): Promise<RatingLeaderboardRow[]> {
   const ratings = await getLeaderboard(minGames);
   if (ratings.length === 0) return [];
 
@@ -603,7 +603,7 @@ export async function getLeaderboardEntries(minGames?: number): Promise<RatingLe
         .in('id', playerIds),
       supabase
         .from('player_signatures')
-        .select('player_id, signatures')
+        .select('player_id, signatures, supplemented_signatures')
         .in('player_id', playerIds),
     ]);
 
@@ -615,13 +615,14 @@ export async function getLeaderboardEntries(minGames?: number): Promise<RatingLe
     playerMap.set(player.id, { name: player.name, avatar_url: player.avatar_url });
   }
 
-  const signaturesMap = new Map<string, SignaturePokemon[]>();
-  for (const row of signatures as Pick<PlayerSignaturesRow, 'player_id' | 'signatures'>[]) {
+  const signaturesMap = new Map<string, SignatureSets>();
+  for (const row of signatures as Pick<PlayerSignaturesRow, 'player_id' | 'signatures' | 'supplemented_signatures'>[]) {
     const raw = row.signatures;
-    signaturesMap.set(
-      row.player_id,
-      Array.isArray(raw) ? (raw as unknown as SignaturePokemon[]) : []
-    );
+    const supplemented = row.supplemented_signatures;
+    signaturesMap.set(row.player_id, {
+      signatures: Array.isArray(raw) ? (raw as unknown as SignaturePokemon[]) : [],
+      supplemented_signatures: Array.isArray(supplemented) ? (supplemented as unknown as SignaturePokemon[]) : null,
+    });
   }
 
   return ratings.map((rating) => {
@@ -630,7 +631,8 @@ export async function getLeaderboardEntries(minGames?: number): Promise<RatingLe
       ...rating,
       player_name: player?.name ?? 'Unknown Player',
       player_avatar_url: player?.avatar_url ?? null,
-      signatures: signaturesMap.get(rating.player_id) ?? [],
+      signatures: signaturesMap.get(rating.player_id)?.signatures ?? [],
+      supplemented_signatures: signaturesMap.get(rating.player_id)?.supplemented_signatures ?? null,
     };
   });
 }
