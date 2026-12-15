@@ -247,3 +247,89 @@ describe('Replay library row', () => {
     expect(frames()).toHaveLength(0);
   });
 });
+
+describe('keeping an opened player clear of the sticky nav', () => {
+  const NAV_CLEARANCE = /\bscroll-mt-20\b/;
+  let scrolled: Element[] = [];
+  const realRect = Element.prototype.getBoundingClientRect;
+
+  function placeEverythingAt(top: number) {
+    Element.prototype.getBoundingClientRect = function () {
+      return { top, bottom: top + 40, left: 0, right: 100, width: 100, height: 40, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+    };
+  }
+
+  beforeEach(() => {
+    scrolled = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+  });
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = realRect;
+  });
+
+  async function expectRevealOf(trigger: HTMLElement) {
+    await vi.waitFor(() => expect(scrolled).toHaveLength(1));
+    expect(scrolled[0].contains(trigger)).toBe(true);
+    expect(scrolled[0].className).toMatch(NAV_CLEARANCE);
+  }
+
+  it('scrolls a game card back below the nav when the closing player above pushed it up', async () => {
+    const user = userEvent.setup();
+    render(withI18n(<ReplayGroup>{[card(game('g1', 1, PS_URL)), card(game('g2', 2, VIEWER_URL))]}</ReplayGroup>));
+    const [first, second] = screen.getAllByRole('button', { name: 'Watch replay' });
+    await user.click(first);
+    placeEverythingAt(-120);
+
+    await user.click(second);
+
+    await expectRevealOf(second);
+  });
+
+  it('scrolls a game list row back below the nav', async () => {
+    const user = userEvent.setup();
+    render(withI18n(<GameList games={[game('g1', 1, PS_URL), game('g2', 2, VIEWER_URL)]} player1Name="Mara" player2Name="Cilan" player1Id="p1" player2Id="p2" />));
+    const [first, second] = screen.getAllByRole('button', { name: 'Watch' });
+    await user.click(first);
+    placeEverythingAt(-120);
+
+    await user.click(second);
+
+    await expectRevealOf(second);
+  });
+
+  it('scrolls a library row back below the nav', async () => {
+    const user = userEvent.setup();
+    render(withI18n(
+      <table>
+        <ReplayGroup>
+          {[PS_URL, VIEWER_URL].map((url, i) => (
+            <ReplayLibraryRowGroup key={i} rowId={`row-${i}`} replayUrl={url} title={`Row ${i + 1}`} linkHref={url} rowClassName="row">
+              <td><ReplayLibraryWatch replayUrl={url} /></td>
+            </ReplayLibraryRowGroup>
+          ))}
+        </ReplayGroup>
+      </table>,
+    ));
+    const [first, second] = screen.getAllByRole('button', { name: 'Watch' });
+    await user.click(first);
+    placeEverythingAt(-120);
+
+    await user.click(second);
+
+    await expectRevealOf(second);
+  });
+
+  it('leaves the page where it is when the opened card is already in view', async () => {
+    const user = userEvent.setup();
+    placeEverythingAt(300);
+    render(withI18n(<ReplayGroup>{[card(game('g1', 1, PS_URL))]}</ReplayGroup>));
+
+    await user.click(screen.getByRole('button', { name: 'Watch replay' }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(frames()).toHaveLength(1);
+    expect(scrolled).toHaveLength(0);
+  });
+});

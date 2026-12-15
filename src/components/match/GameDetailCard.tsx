@@ -12,7 +12,7 @@ import MovesOverflowList from '@/components/match/MovesOverflowList';
 import GameDetailEditForm from '@/components/match/GameDetailEditForm';
 import ReplayPlayer from '@/components/match/replay/ReplayPlayer';
 import ReplayWatchTrigger from '@/components/match/replay/ReplayWatchTrigger';
-import { useReplayDisclosure } from '@/components/match/replay/ReplayGroup';
+import { REPLAY_REVEAL_CLASS, useReplayDisclosure, useRevealWhenOpened } from '@/components/match/replay/ReplayGroup';
 import { motion, AnimatePresence } from '@/components/shared/motion';
 import { DURATION, EASE } from '@/lib/motion/tokens';
 import { useDataLocale, useT } from '@/i18n/client';
@@ -181,6 +181,7 @@ export default function GameDetailCard({
   const showdownOrigin = getShowdownPublicUrl();
   const embedSource = replayEmbedSource(game.replay_url, showdownOrigin);
   const replay = useReplayDisclosure(game.id);
+  const revealRef = useRevealWhenOpened<HTMLDivElement>(replay.open);
 
   function handleEditClick() {
     setCollapsed(false);
@@ -202,7 +203,7 @@ export default function GameDetailCard({
     'inline-flex min-h-6 items-center rounded-[3px] text-body font-[550] text-accent-ink hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus';
 
   return (
-    <Card variant="outlined" padding="md">
+    <Card ref={revealRef} variant="outlined" padding="md" className={REPLAY_REVEAL_CLASS}>
       <ReplayRoot enabled={Boolean(embedSource && showdownOrigin)} open={replay.open} onOpenChange={replay.setOpen}>
         {/* Header — clickable region toggles collapse; action buttons stop propagation */}
         <div

@@ -5,7 +5,7 @@ import { Collapsible, CollapsiblePanel } from '@ui-sdk/react/collapsible';
 import Badge from '@/components/ui/Badge';
 import ReplayPlayer from '@/components/match/replay/ReplayPlayer';
 import ReplayWatchTrigger from '@/components/match/replay/ReplayWatchTrigger';
-import { ReplayGroup, useReplayDisclosure } from '@/components/match/replay/ReplayGroup';
+import { REPLAY_REVEAL_CLASS, ReplayGroup, useReplayDisclosure, useRevealWhenOpened } from '@/components/match/replay/ReplayGroup';
 import { useT } from '@/i18n/client';
 import { enumLabel } from '@/i18n/content/enum-label';
 import { enumMessages } from '@/i18n/messages/enums';
@@ -28,11 +28,16 @@ const ROW_CLASS = 'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-poke-md b
 function GameRow({ game, children }: { game: GameSummary; children: (watch: ReactNode) => ReactNode }) {
   const t = useT(matchMessages);
   const replay = useReplayDisclosure(game.id);
+  const revealRef = useRevealWhenOpened<HTMLDivElement>(replay.open);
   const showdownOrigin = getShowdownPublicUrl();
   const source = replayEmbedSource(game.replay_url, showdownOrigin);
   if (!source || !showdownOrigin) return <div className={ROW_CLASS}>{children(null)}</div>;
   return (
-    <Collapsible open={replay.open} onOpenChange={(next) => replay.setOpen(next)} className={ROW_CLASS}>
+    <Collapsible
+      open={replay.open}
+      onOpenChange={(next) => replay.setOpen(next)}
+      render={<div ref={revealRef} className={`${ROW_CLASS} ${REPLAY_REVEAL_CLASS}`} />}
+    >
       {children(<ReplayWatchTrigger watchLabel={t('gameList.watch')} closeLabel={t('gameList.close')} className="min-h-7 px-2.5 text-caption" />)}
       <CollapsiblePanel className="basis-full pt-1">
         <ReplayPlayer

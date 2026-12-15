@@ -4,7 +4,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { Collapsible, CollapsiblePanel } from '@ui-sdk/react/collapsible';
 import ReplayPlayer from '@/components/match/replay/ReplayPlayer';
 import ReplayWatchTrigger from '@/components/match/replay/ReplayWatchTrigger';
-import { useReplayDisclosure } from '@/components/match/replay/ReplayGroup';
+import { REPLAY_REVEAL_CLASS, useReplayDisclosure, useRevealWhenOpened } from '@/components/match/replay/ReplayGroup';
 import { useT } from '@/i18n/client';
 import { discoverMessages } from '@/i18n/messages/discover';
 import { replayEmbedSource } from '@/lib/showdown/replay-embed';
@@ -32,6 +32,7 @@ interface ReplayLibraryRowGroupProps {
  */
 export function ReplayLibraryRowGroup({ rowId, replayUrl, title, linkHref, rowClassName, children }: ReplayLibraryRowGroupProps) {
   const replay = useReplayDisclosure(rowId);
+  const revealRef = useRevealWhenOpened<HTMLTableRowElement>(replay.open);
   const showdownOrigin = getShowdownPublicUrl();
   const source = replayEmbedSource(replayUrl, showdownOrigin);
 
@@ -54,7 +55,7 @@ export function ReplayLibraryRowGroup({ rowId, replayUrl, title, linkHref, rowCl
       onOpenChange={(next) => replay.setOpen(next)}
       render={<tbody className="block lg:table-row-group" />}
     >
-      <tr className={`${rowClassName} cursor-pointer`} onClick={onRowClick}>
+      <tr ref={revealRef} className={`${rowClassName} ${REPLAY_REVEAL_CLASS} cursor-pointer`} onClick={onRowClick}>
         {children}
       </tr>
       <CollapsiblePanel render={<tr className="block border-b border-hairline lg:table-row [tbody:last-of-type>&]:border-b-0" />}>
