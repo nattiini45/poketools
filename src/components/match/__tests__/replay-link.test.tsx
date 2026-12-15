@@ -39,15 +39,15 @@ afterEach(() => {
 });
 
 describe.each([
-  ['GameDetailCard', card, 'View Replay ↗'],
-  ['GameList', list, 'Replay'],
-] as const)('%s replay link', (_name, render, label) => {
+  ['GameDetailCard', card, 'View Replay ↗', 'aria-label="Open the replay in a new tab"'],
+  ['GameList', list, 'Replay', '>Replay<'],
+] as const)('%s replay link', (_name, render, label, viewerLinkMarker) => {
   it('links a stored showdown:// game to the replay viewer on the Showdown host', () => {
     showdownHost('https://showdown.plc-toolkit.com');
     const html = render('showdown://battle-plcgen9ouv1-42');
     expect(html).not.toContain('showdown://');
     expect(html).toContain(`href="${VIEWER_URL}"`);
-    expect(html).toContain(`>${label}<`);
+    expect(html).toContain(viewerLinkMarker);
   });
 
   it('shows no replay link for a showdown:// game when no Showdown host is configured', () => {

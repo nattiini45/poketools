@@ -20,6 +20,7 @@ import {
   computeMatchGamesWon,
 } from '@/lib/match/aggregation';
 import GameDetailCard from '@/components/match/GameDetailCard';
+import { ReplayGroup } from '@/components/match/replay/ReplayGroup';
 import MatchAnalysisCard from '@/components/match/MatchAnalysisCard';
 import MatchSchedulingPanel from '@/components/match/MatchSchedulingPanel';
 import MatchRosterComparison from '@/components/match/MatchRosterComparison';
@@ -404,21 +405,23 @@ export default async function MatchDetail({
       {match.games.length > 0 ? (
         <div className="space-y-3">
           <SectionHeading icon="dubious-disc">{t('detail.games')}</SectionHeading>
-          {match.games.map((game) => (
-            <GameDetailCard
-              key={game.id}
-              game={game}
-              stats={battleStatsByGame[game.id] ?? []}
-              player1Id={match.player_1_id}
-              player2Id={match.player_2_id}
-              player1Name={match.player_1_name}
-              player2Name={match.player_2_name}
-              defaultCollapsed
-              canEdit={canEditGames}
-              editVersion={legacyActions?.gameVersions.get(game.id)}
-              isSiteAdmin={isSiteAdmin ?? false}
-            />
-          ))}
+          <ReplayGroup>
+            {match.games.map((game) => (
+              <GameDetailCard
+                key={game.id}
+                game={game}
+                stats={battleStatsByGame[game.id] ?? []}
+                player1Id={match.player_1_id}
+                player2Id={match.player_2_id}
+                player1Name={match.player_1_name}
+                player2Name={match.player_2_name}
+                defaultCollapsed
+                canEdit={canEditGames}
+                editVersion={legacyActions?.gameVersions.get(game.id)}
+                isSiteAdmin={isSiteAdmin ?? false}
+              />
+            ))}
+          </ReplayGroup>
         </div>
       ) : (
         <p className="text-body text-fg-muted">{t('detail.noGames')}</p>
