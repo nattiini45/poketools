@@ -41,6 +41,7 @@ export default {
     empty: 'No Pokémon match “{query}”.',
     results: { one: '{count} Pokémon', other: '{count} Pokémon' },
     limit: 'Limit reached',
+    noArt: 'Art coming soon',
     needOne: 'Pick at least one Pokémon.',
   },
   arrangement: {
@@ -73,7 +74,7 @@ export default {
     label: 'Preview',
     off: 'No background',
     native: 'Showdown’s art shows in Showdown only.',
-    unavailable: 'Previews are not available on this site yet. Your choice still saves.',
+    missingArt: 'Art coming soon for {names}. They show once it lands; the rest show now.',
     empty: 'Nothing to show yet.',
   },
   save: 'Save background',

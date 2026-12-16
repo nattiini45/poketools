@@ -43,6 +43,7 @@ export default defineDe<typeof en>()({
     empty: 'Kein Pokémon passt zu „{query}“.',
     results: { one: '{count} Pokémon', other: '{count} Pokémon' },
     limit: 'Limit erreicht',
+    noArt: 'Bild folgt bald',
     needOne: 'Wähle mindestens ein Pokémon.',
   },
   arrangement: {
@@ -75,7 +76,7 @@ export default defineDe<typeof en>()({
     label: 'Vorschau',
     off: 'Kein Hintergrund',
     native: 'Showdowns Art erscheint nur in Showdown.',
-    unavailable: 'Auf dieser Seite gibt es noch keine Vorschau. Deine Auswahl wird trotzdem gespeichert.',
+    missingArt: 'Bild folgt bald für {names}. Sie erscheinen, sobald es da ist; die übrigen siehst du schon jetzt.',
     empty: 'Noch nichts zu zeigen.',
   },
   save: 'Hintergrund speichern',

@@ -1,4 +1,5 @@
 import { getSessionPlayer } from '@/lib/auth/helpers';
+import { backgroundPlatesUrl } from '@/lib/backgrounds/canvas';
 import { loadSignatureSpecies } from '@/lib/backgrounds/load.server';
 import { backgroundSpeciesNames } from '@/lib/backgrounds/species';
 import type { BackgroundPreference } from '@/lib/backgrounds/preference';
@@ -11,8 +12,12 @@ import BackgroundSettingsForm from './BackgroundSettingsForm';
  * the stored row and the signature species are read here (display reads; the write goes through the live guard of
  * `PUT /api/players/me/background`). A failed read is logged and disclosed in the card; the form then starts from
  * the default.
+ *
+ * Hidden where no plates are served: no PokéTools surface would draw the choice, and the Showdown client does not
+ * read it yet, so a player could save something that shows nowhere.
  */
 export default async function BackgroundSettingsSection() {
+  if (!backgroundPlatesUrl()) return null;
   const sessionPlayer = await getSessionPlayer();
   if (!sessionPlayer) return null;
   let stored: BackgroundPreference | null = null;

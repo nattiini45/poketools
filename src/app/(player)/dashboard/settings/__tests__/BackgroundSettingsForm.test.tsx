@@ -12,6 +12,12 @@ import type { BackgroundPreference } from '@/lib/backgrounds/preference';
 
 /** jsdom has no Web Animations; UI SDK's radio indicator waits on them when it animates out. */
 Element.prototype.getAnimations = () => [];
+/** jsdom has no ResizeObserver; the preview canvas only needs it to exist. */
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
 
 const checked = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
 const disabled = (el: HTMLElement) => (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('data-disabled');
@@ -141,5 +147,24 @@ describe('BackgroundSettingsForm', () => {
   it('discloses a failed read', () => {
     show({ readFailed: true });
     expect(screen.getByText(/Your saved background could not be loaded/)).toBeTruthy();
+  });
+
+  it('marks picked Pokémon without art and keeps them in the choice', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BACKGROUND_PLATES_URL', '/plates-test');
+    const manifest = {
+      version: 1,
+      kind: '3d',
+      generatedAt: '2026-12-16T00:00:00.000Z',
+      plates: [{ id: 'gible', species: 'Gible', dexId: 443, form: 'regular', types: ['Dragon', 'Ground'], file: 'regular/443.webp', width: 10, height: 10, focus: { x: 5, y: 3 } }],
+    };
+    const fetchMock = stubFetch((url) => (url === '/plates-test/plates.v1.json' ? json(200, manifest) : json(404, {})));
+    show({ stored: { ...STORED, species: ['gible', 'pikachu'] }, speciesNames: { gible: 'Gible', pikachu: 'Pikachu' } });
+
+    await waitFor(() => expect(screen.getByText('Art coming soon for Pikachu. They show once it lands; the rest show now.')).toBeTruthy());
+    const marks = screen.getAllByText('Art coming soon');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].parentElement?.textContent).toContain('Pikachu');
+    expect(screen.getByText('Pokémon (2 of 6)')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/plates-test/plates.v1.json');
   });
 });

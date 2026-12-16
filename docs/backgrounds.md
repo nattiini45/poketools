@@ -6,7 +6,7 @@ turned into a halftone print.
 
 Status: the engine, the offline plate bake, the preference API, the settings chooser and the profile header exist.
 The Showdown client comes in a later change. Plates are not published, so a deployment without
-`NEXT_PUBLIC_BACKGROUND_PLATES_URL` draws no background anywhere; players can still save a choice.
+`NEXT_PUBLIC_BACKGROUND_PLATES_URL` draws no background anywhere and shows no chooser.
 
 ## File Structure
 
@@ -109,7 +109,9 @@ no signature yet resolves to `off`.
 
 **Plates.** `NEXT_PUBLIC_BACKGROUND_PLATES_URL` is the base of the baked plates (`plates.v1.json` and the hashed
 files), root-relative or https; `backgroundPlatesUrl()` (`canvas.ts`) reads it and returns null for anything else.
-Unset means no surface draws a background: the profile page does not even read the preference. Dev servers started
+Unset means no surface draws a background: the profile page does not even read the preference, and the settings card
+is hidden (a choice would show nowhere: the Showdown client does not read it yet). Off, Showdown art and a
+background without figures render the profile card exactly as before, gate or not. Dev servers started
 with `.claude/local-assets.cjs` set `/models/backgrounds` once a local bake has written `plates.v1.json`.
 
 **Drawing.** `BackgroundArt` (client) measures its element, loads the manifest once per page, decodes the figures'
@@ -133,7 +135,9 @@ for effects, a multiple combobox for picked Pokémon backed by `/api/pkmn/search
 preview and reports unsaved changes to the page's save bar; a save sends the whole preference to
 `PUT /api/players/me/background`. A player who never saved sees the default (the signature pattern with
 signatures, off without) marked as such; a halftone without signatures switches to picking, and an empty pick is
-refused before any request.
+refused before any request. Every Pokémon can be picked; one without a plate (2D comes later) keeps its chip with an
+"Art coming soon" mark, the preview names it, and the preview and the profile draw the rest. The choice saves as is,
+so it fills in once that art exists.
 
 ## Showdown client
 
@@ -172,7 +176,8 @@ species without a 3D figure (`PlateKind` `'2d'`, `chainPlateSources`), are open 
 - `ProfileHeader-background.test.tsx` and the profile page test (CI): the band and the three-column card, nothing for
   off or Showdown art, no read without plates, resolution against the shown signatures.
 - `BackgroundSettingsForm.test.tsx` (CI, jsdom): defaults, the halftone options, the PUT body, the empty pick,
-  chips, Showdown art and a German API error.
+  chips, the "Art coming soon" mark, Showdown art and a German API error. `BackgroundSettingsSection.test.tsx`: the
+  card is hidden and reads nothing without plates.
 - `baked-plates.test.ts` (opt-in, `BACKGROUND_PLATES=1` after a local bake): every baked plate in every
   slot of every arrangement on every surface.
 - `scripts/backgrounds/__tests__/lib.test.mjs` (CI): inputs, plan checks, hashed names, focus estimate.

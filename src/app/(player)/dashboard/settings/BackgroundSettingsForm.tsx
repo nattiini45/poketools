@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { Checkbox, CheckboxGroup, CheckboxIndicator } from '@ui-sdk/react/checkbox';
 import {
@@ -30,8 +30,8 @@ import { toApiErrorLike, type ApiErrorLike } from '@/i18n/api-errors';
 import { backgroundsMessages } from '@/i18n/messages/backgrounds';
 import { errorsPlayers } from '@/i18n/messages/errors';
 import { useApiErrorText } from '@/i18n/use-api-error';
-import { backgroundPlatesUrl, drawsFigures } from '@/lib/backgrounds/canvas';
-import { ARRANGEMENTS, EFFECTS, MAX_FIGURES, type Arrangement, type Effect } from '@/lib/backgrounds/engine';
+import { backgroundPlatesUrl, drawsFigures, plateSource } from '@/lib/backgrounds/canvas';
+import { ARRANGEMENTS, EFFECTS, MAX_FIGURES, type Arrangement, type Effect, type PlateSource } from '@/lib/backgrounds/engine';
 import {
   BACKGROUND_KINDS,
   DEFAULT_PREFERENCE_SETTINGS,
@@ -120,6 +120,20 @@ export default function BackgroundSettingsForm({ stored, readFailed, signatureSp
   const [message, setMessage] = useState<SaveMessage | null>(null);
   const [staleRead, setStaleRead] = useState(readFailed);
   const [query, setQuery] = useState('');
+  // The plate manifest, to mark Pokémon that have no art yet; until it loads nothing is marked.
+  const [plates, setPlates] = useState<PlateSource | null>(null);
+  useEffect(() => {
+    const base = backgroundPlatesUrl();
+    if (!base) return;
+    let cancelled = false;
+    void plateSource(base).then((source) => {
+      if (!cancelled) setPlates(source);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const hasArt = useCallback((id: string) => plates === null || plates.entry(id) !== null, [plates]);
   const hasSignatures = signatureSpecies.length > 0;
   const signatureCount = Math.min(MAX_FIGURES, signatureSpecies.length);
   const dirty = !sameSettings(draft, saved);
@@ -176,7 +190,7 @@ export default function BackgroundSettingsForm({ stored, readFailed, signatureSp
   });
 
   const resolved = resolveBackground(isDefault && !dirty ? null : draft, signatureSpecies);
-  const platesAvailable = backgroundPlatesUrl() !== null;
+  const withoutArt = drawsFigures(resolved) ? resolved.species.filter((id) => !hasArt(id)) : [];
 
   const messageText =
     message === null ? null : message.type === 'success' ? t('saved') : message.key === 'api' ? errorText(message.error) : message.key === 'needOne' ? t('picker.needOne') : t('saveFailed');
@@ -199,18 +213,19 @@ export default function BackgroundSettingsForm({ stored, readFailed, signatureSp
         {/* Preview */}
         <div className="flex flex-col gap-2">
           <p className="text-caption font-medium text-fg">{t('preview.label')}</p>
-          {drawsFigures(resolved) && platesAvailable ? (
+          {drawsFigures(resolved) ? (
             <BackgroundArt background={resolved} className="h-44 rounded-poke-md border border-hairline sm:h-52" />
           ) : (
             <div className="flex h-44 items-center justify-center rounded-poke-md border border-hairline bg-sunken px-4 text-center text-body text-fg-muted sm:h-52">
-              {!platesAvailable && drawsFigures(resolved)
-                ? t('preview.unavailable')
-                : resolved.kind === 'native'
+              {resolved.kind === 'native'
                   ? t('preview.native')
                   : resolved.kind === 'off' && draft.kind === 'off'
                     ? t('preview.off')
                     : t('preview.empty')}
             </div>
+          )}
+          {withoutArt.length > 0 && (
+            <p className="text-caption text-fg-muted">{t('preview.missingArt', { names: formatter.list(withoutArt.map(speciesLabel)) })}</p>
           )}
           {isDefault && !dirty && <p className="text-caption text-fg-muted">{t('defaultNote')}</p>}
         </div>
@@ -331,6 +346,7 @@ export default function BackgroundSettingsForm({ stored, readFailed, signatureSp
                           (state.value as string[]).map((id) => (
                             <ComboboxChip key={id} value={id} className="inline-flex items-center gap-1 rounded-poke-sm border border-hairline bg-accent-subtle py-0.5 pl-2 pr-1 text-body text-fg data-[highlighted]:border-hairline-strong">
                               {speciesLabel(id)}
+                              {!hasArt(id) && <span className="text-caption text-fg-muted">{t('picker.noArt')}</span>}
                               <ComboboxChipRemove aria-label={t('picker.remove', { name: speciesLabel(id) })} className="inline-flex h-6 w-6 items-center justify-center rounded-poke-sm text-fg-muted hover:bg-hover hover:text-fg">
                                 <XIcon aria-hidden="true" className="h-3.5 w-3.5" />
                               </ComboboxChipRemove>
