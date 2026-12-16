@@ -222,6 +222,14 @@ export function expirePlayerVisibilityReads(playerId: string): void {
   expirePublicTags(playerVisibilityTags(playerId));
 }
 
+/**
+ * Expire the reads a background change shows in: the player's own public reads (`playerBackground`, the profile
+ * header). PUT /api/players/me/background calls this right after the write commits.
+ */
+export function expirePlayerBackgroundReads(playerId: string): void {
+  expirePublicTags([publicTags.player(playerId)]);
+}
+
 /** Expire the public reads a draft write changed (see `draftWriteTags`). */
 export function expireDraftReads(seasonId: string): void {
   expirePublicTags(draftWriteTags(seasonId));

@@ -4,13 +4,16 @@ Halftone and signature-pattern backgrounds built from a player's Pokémon, for t
 the PokéTools profile header. No generative AI: every image is our own render of a 3D figure,
 turned into a halftone print.
 
-Status: the engine and the offline plate bake exist. The preference API, the settings chooser, the
-profile header and the Showdown client come in later changes; nothing ships to users yet.
+Status: the engine, the offline plate bake and the preference API exist. The settings chooser, the profile header
+and the Showdown client come in later changes; nothing shows to users yet.
 
 ## File Structure
 
 ```
 src/lib/backgrounds/
+├── preference.ts        # kinds, the request schema, the D5 default, resolveBackground (client-safe)
+├── species.ts           # species ids checked against the Dex; signature species (server)
+├── load.server.ts       # a player's stored background and what it resolves to (server)
 ├── engine/              # self-contained: imports only its own files
 │   ├── index.ts         # public surface
 │   ├── types.ts         # Plate, Surface, BackgroundSpec, ARRANGEMENTS, EFFECTS, INKS, MAX_FIGURES, defaults
@@ -24,9 +27,13 @@ src/lib/backgrounds/
 │   ├── visibility.ts    # measureVisibility: how much of each head shows
 │   ├── plate-source.ts  # plate manifests and sources (3D now, 2D later)
 │   └── color.ts         # colour helpers
-└── __tests__/           # engine, plate source, opt-in baked plates; synthetic plates in fixtures.ts
+└── __tests__/           # engine, plate source, preference, species, opt-in baked plates; synthetic plates in fixtures.ts
 scripts/backgrounds/     # offline plate bake (README.md there)
 ```
+
+Also: `supabase/migrations/20261216120000_player_backgrounds.sql`, `src/lib/supabase/queries/player-backgrounds.ts`,
+`src/app/api/players/me/background/route.ts`, `src/app/api/showdown/background/route.ts` and the cached read
+`publicReads.playerBackground`.
 
 ## The engine
 
@@ -65,6 +72,47 @@ leaves above the head). `settleHeads` runs after the layout:
 `measureVisibility` checks the result: with `trackOwner`, every figure and card records which figure
 owns each pixel, and a head counts as shown where it is on screen, uncovered and owned by its own figure.
 
+## Preference
+
+`player_backgrounds` holds one row per player (RLS on, no policies, service role only). The row keeps the settings of
+every kind, so switching kinds and back restores them.
+
+| Field | Values |
+|---|---|
+| `kind` | `off`, `native` (Showdown's own art), `halftone`, `pattern` (signature pattern) |
+| `native_art` | `horizon`, `ocean`, `shaymin`, `charizards`; required for `native` |
+| `source` | `signatures` (slot order) or `pick` |
+| `species` | 0–6 `@pkmn` ids, picked freely; at least one for a picked halftone |
+| `figure_count` | 1–6: how many signatures a halftone from signatures shows |
+| `arrangement`, `effects` | the engine's lists; default C (`peek`) with rings |
+
+Ink is not stored: it follows the viewer's light or dark theme.
+
+**Default.** A player without a row gets the signature pattern when they have signatures, and the
+cream ground (`off`) otherwise. `resolveBackground` (`preference.ts`) applies it and resolves a stored row against
+the signatures the viewer sees (the same set the profile shows, `selectSignatureSet`). A halftone from signatures with
+no signature yet resolves to `off`.
+
+**Routes.**
+- `GET /api/players/me/background`: the stored row (null until chosen) and what it resolves to.
+- `PUT /api/players/me/background`: replaces the row. The live `requirePlayer()` guard names the row; the body is the
+  strict zod schema (2 KB cap), every species must be a real Dex entry (no CAP or Pokéstar), 30 writes per minute per
+  player. After the write it expires the player's public reads (`expirePlayerBackgroundReads`), so the profile header
+  shows the change on the next view.
+- `publicReads.playerBackground(playerId)`: the stored row for public pages, tagged `player:<id>` (30 s TTL).
+
+## Showdown client
+
+`GET /api/showdown/background` is how the self-hosted client learns the signed-in player's background. It mirrors
+`POST /api/showdown/assertion`: the client calls it cross-origin with the PokéTools session cookie, so CORS allows
+exactly `SHOWDOWN_CLIENT_ORIGIN` with credentials (`Vary: Origin`, never cached), the live `requirePlayer()` guard
+decides, and reads are limited to 60 per 10 minutes per player. Any other origin gets 403 before the guard runs; with
+the integration off it answers 503. The response is the resolved background:
+
+```json
+{ "success": true, "data": { "kind": "halftone", "isDefault": false, "species": ["litten", "froakie"], "arrangement": "peek", "effects": ["rings"] } }
+```
+
 ## Plates
 
 A plate is straight-alpha RGBA pixels of one Pokémon, trimmed, with a focus point. The bake
@@ -80,6 +128,11 @@ species without a 3D figure (`PlateKind` `'2d'`, `chainPlateSources`), are open 
   band). Every arrangement × 1–6 Pokémon × light and dark ink keeps every head on screen and at least
   60% visible; every effect toggles on its own in all 16 combinations; the pattern shows every signature.
 - `plate-source.test.ts` (CI): manifests, decode caching and retry, the 3D → 2D chain.
+- `preference.test.ts` (CI): the D5 default, resolution of every kind, the request schema.
+- `species.test.ts` (CI): Dex checks and signature species in slot order.
+- `src/lib/supabase/queries/__tests__/player-backgrounds.test.ts` (CI) and `player-backgrounds.local.test.ts` (local
+  stack, `npm run test:db`): round trip, CHECK constraints, the cascade, and that the anon key reads and writes nothing.
+- Route tests: `src/app/api/players/me/background/__tests__/route.test.ts`, `src/app/api/showdown/background/__tests__/route.test.ts`.
 - `baked-plates.test.ts` (opt-in, `BACKGROUND_PLATES=1` after a local bake): every baked plate in every
   slot of every arrangement on every surface.
 - `scripts/backgrounds/__tests__/lib.test.mjs` (CI): inputs, plan checks, hashed names, focus estimate.

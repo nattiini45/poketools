@@ -44,6 +44,17 @@ export function readShowdownAssertionConfig(): ShowdownAssertionConfig | null {
   };
 }
 
+/**
+ * The Showdown client's origin (`SHOWDOWN_CLIENT_ORIGIN`) for credentialed client reads that need no signing key, such
+ * as the background (`GET /api/showdown/background`). Null when the feature flag is off or the origin is unset.
+ */
+export function readShowdownClientOrigin(): string | null {
+  if (!isShowdownEnabled()) return null;
+  const env = readEnv(showdownAssertionEnvSchema);
+  if (!env.SHOWDOWN_CLIENT_ORIGIN) return null;
+  return normalizeShowdownUrl(env.SHOWDOWN_CLIENT_ORIGIN) || null;
+}
+
 /** Return the configured sync bearer secret, or null when unset. */
 export function readShowdownSyncSecret(): string | null {
   if (!isShowdownEnabled()) return null;

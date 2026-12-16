@@ -6367,6 +6367,50 @@ export type Database = {
           },
         ]
       }
+      player_backgrounds: {
+        Row: {
+          arrangement: string
+          effects: string[]
+          figure_count: number
+          kind: string
+          native_art: string | null
+          player_id: string
+          source: string
+          species: string[]
+          updated_at: string
+        }
+        Insert: {
+          arrangement?: string
+          effects?: string[]
+          figure_count?: number
+          kind: string
+          native_art?: string | null
+          player_id: string
+          source?: string
+          species?: string[]
+          updated_at?: string
+        }
+        Update: {
+          arrangement?: string
+          effects?: string[]
+          figure_count?: number
+          kind?: string
+          native_art?: string | null
+          player_id?: string
+          source?: string
+          species?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_backgrounds_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_claim_disposable_refs: {
         Row: {
           reason: string

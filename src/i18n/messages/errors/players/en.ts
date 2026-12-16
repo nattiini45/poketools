@@ -89,4 +89,9 @@ export default {
   push_list_failed: 'Failed to load push devices',
   push_subscribe_failed: 'Failed to save the push subscription',
   push_unsubscribe_failed: 'Failed to remove the push device',
+  background_load_failed: 'Failed to load the background',
+  background_save_failed: 'Failed to save the background',
+  background_too_large: 'The background settings are too large.',
+  background_invalid: 'The background settings are invalid.',
+  background_species_unknown: 'Unknown Pokémon: {species}.',
 } as const;

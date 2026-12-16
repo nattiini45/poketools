@@ -25,4 +25,6 @@ export default {
   showdown_battle_id_invalid: 'Invalid Showdown battle id.',
   showdown_replay_not_found: 'No replay of this Showdown battle is available.',
   showdown_replay_log_failed: 'Failed to load the Showdown battle log',
+  showdown_background_origin_forbidden: 'Origin is not allowed for the Showdown background.',
+  showdown_background_failed: 'Failed to load the Showdown background',
 } as const;
