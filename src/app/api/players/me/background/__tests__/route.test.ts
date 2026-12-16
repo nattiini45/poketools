@@ -110,7 +110,7 @@ describe('PUT /api/players/me/background', () => {
   });
 
   it('refuses a caller the live guard refuses, before reading the body', async () => {
-    mocks.requirePlayer.mockRejectedValue(new AuthError('Not signed in', 401, 'unauthorized'));
+    mocks.requirePlayer.mockRejectedValue(new AuthError('Not authenticated', 401, 'unauthenticated'));
     const res = await PUT(put(BODY));
     expect(res.status).toBe(401);
     expect(mocks.checkRateLimit).not.toHaveBeenCalled();
