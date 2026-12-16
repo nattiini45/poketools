@@ -166,6 +166,8 @@ public/models/world/env/*
 # run by predev/prebuild); maintainers' builds fetch the real files (scripts/fetch-private-assets.mjs).
 /public/avatar/
 /public/models/draft-room/
+# background plates baked from those figures (scripts/backgrounds/bake-plates.mjs): a local mirror, never committed
+/public/models/backgrounds/
 # broadcast sprite renders: the deployment re-hosts them in its `sprites` bucket; the local mirror
 # (scripts/sprites/mirror-broadcast.mjs output) and its download cache are never committed
 /public/sprites/
