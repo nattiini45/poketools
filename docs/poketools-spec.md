@@ -1309,7 +1309,8 @@ The admin navigation gets one item in the Competitions group, not `siteAdminOnly
 
 ```text
 POST /api/showdown/assertion                        (player)  Sign RSA-SHA256 PS login assertion (strict Origin CORS)
-GET  /api/showdown/background                       (player)  The player's resolved background for the PS client (strict Origin CORS, credentials)
+GET  /api/showdown/background                       (player)  The player's stored and resolved background for the PS client (strict Origin CORS, credentials)
+PUT  /api/showdown/background                       (player)  Save the player's background from the PS client (strict Origin CORS, credentials)
 GET  /api/showdown/staff                            (service) Bearer SHOWDOWN_SYNC_SECRET: active staff ranks (~ / @ / %)
 GET  /api/showdown/formats                          (service) Bearer SHOWDOWN_SYNC_SECRET: [PLC] season + pool formats per live league, ruleset formats per live tournament
 POST /api/showdown/battle-result                    (webhook) HMAC-SHA256 (SHOWDOWN_WEBHOOK_SECRET, ±10m, 1 MiB cap): battle ingest
@@ -2098,7 +2099,7 @@ The cost caps, rate limits, per-turn limits and proposal lifetimes of §18.6 and
 |---|---|---|
 | `NEXT_PUBLIC_ENABLE_SHOWDOWN` | `false` | Shows the Showdown nav link and `/showdown` iframe when set to `true` with `NEXT_PUBLIC_SHOWDOWN_URL` |
 | `NEXT_PUBLIC_SHOWDOWN_URL` | unset | Origin of the self-hosted PS client (also added to CSP `frame-src`) |
-| `SHOWDOWN_CLIENT_ORIGIN` | unset | Exact allowed `Origin` for `POST /api/showdown/assertion` and `GET /api/showdown/background` CORS |
+| `SHOWDOWN_CLIENT_ORIGIN` | unset | Exact allowed `Origin` for `POST /api/showdown/assertion` and `GET`/`PUT /api/showdown/background` CORS |
 | `SHOWDOWN_ASSERTION_KEY_ID` | unset | Numeric PS loginserver key id (e.g. `101`) |
 | `SHOWDOWN_ASSERTION_PRIVATE_KEY` | unset | Base64-encoded RSA-2048 private key PEM for signing PS login assertions |
 | `SHOWDOWN_SYNC_SECRET` | unset | Shared Bearer secret for `GET /api/showdown/staff` and `GET /api/showdown/formats` |

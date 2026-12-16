@@ -78,7 +78,7 @@ src/app/
 | Route | Auth | Purpose |
 |---|---|---|
 | `POST /api/showdown/assertion` (+ `OPTIONS`) | Live `requirePlayer()` + strict `Origin` CORS | Sign RSA-SHA256 PS login assertion |
-| `GET /api/showdown/background` (+ `OPTIONS`) | Live `requirePlayer()` + strict `Origin` CORS with credentials; 60 / 10 min per player | The player's resolved background ([Backgrounds](./backgrounds.md)) |
+| `GET` / `PUT /api/showdown/background` (+ `OPTIONS`) | Live `requirePlayer()` + strict `Origin` CORS with credentials; reads 60 / 10 min, writes 30 / min per player | The player's background: read the stored and resolved one, save a change from the client ([Backgrounds](./backgrounds.md)) |
 | `GET /api/showdown/staff` | `Bearer SHOWDOWN_SYNC_SECRET` | Export active staff ranks (`~`, `@`, `%`) |
 | `GET /api/showdown/formats` | `Bearer SHOWDOWN_SYNC_SECRET` | Export `[PLC]` formats for pinned live competitions |
 | `POST /api/showdown/battle-result` | HMAC-SHA256 (`SHOWDOWN_WEBHOOK_SECRET`, `±10m`) | Idempotent battle-end ingest (1 MiB cap) |
@@ -98,7 +98,7 @@ src/app/
 - `src/lib/showdown/__tests__/replay-log.test.ts` — only recorded games with a game are public; chat and joins removed.
 - `src/app/api/showdown/battles/[battleId]/log/__tests__/route.test.ts` — CORS, cache headers, 400/404/429/503, safe 500.
 - `src/app/api/showdown/assertion/__tests__/route.test.ts` — CORS, live auth, suspension, collision, rate limit.
-- `src/app/api/showdown/background/__tests__/route.test.ts` — exact-origin CORS with credentials, live auth, rate limit, 503 when off.
+- `src/app/api/showdown/background/__tests__/route.test.ts` — exact-origin CORS with credentials, live auth, rate limits, 503 when off, PUT validation and tag expiry.
 - `src/app/api/showdown/staff/__tests__/route.test.ts` — Bearer auth + `expectNoPrivatePlayerData`.
 - `src/lib/showdown/__tests__/formats.test.ts` — season/pool naming, pool envelopes, live-stage pin rule, id collisions.
 - `src/app/api/showdown/formats/__tests__/route.test.ts` — Bearer auth + zero UUID leakage.

@@ -27,4 +27,5 @@ export default {
   showdown_replay_log_failed: 'Failed to load the Showdown battle log',
   showdown_background_origin_forbidden: 'Origin is not allowed for the Showdown background.',
   showdown_background_failed: 'Failed to load the Showdown background',
+  showdown_background_save_failed: 'Failed to save the Showdown background',
 } as const;
