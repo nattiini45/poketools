@@ -29,6 +29,7 @@ vi.mock('@/components/player/AccountSecuritySection', () => ({ default: () => nu
 vi.mock('@/components/player/WorldExperienceSection', () => ({ default: () => null }));
 vi.mock('@/components/shared/LanguagePicker', () => ({ LanguageSettingsSection: () => null }));
 vi.mock('../settings/SpriteStyleSettingsSection', () => ({ default: () => null }));
+vi.mock('../settings/BackgroundSettingsSection', () => ({ default: () => null }));
 vi.mock('../avatar/AvatarBuilderPage', () => ({ default: () => null }));
 
 import SettingsPage from '../settings/page';
