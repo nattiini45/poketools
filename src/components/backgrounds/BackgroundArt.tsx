@@ -5,7 +5,7 @@ import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils/cn';
 import { backgroundPlatesUrl, backgroundSpec, drawsFigures, loadFigures, paintBackground, parseCssRgb, plateSource } from '@/lib/backgrounds/canvas';
 import type { ResolvedBackground } from '@/lib/backgrounds/preference';
-import type { RGB } from '@/lib/backgrounds/engine';
+import { EFFECTS, type RGB } from '@/lib/backgrounds/engine';
 
 const CREAM: RGB = [232, 217, 181];
 const MAX_DPR = 2;
@@ -27,10 +27,16 @@ export default function BackgroundArt({ background, className }: BackgroundArtPr
   const { resolvedTheme } = useTheme();
   const ink = resolvedTheme === 'dark' ? 'dark' : 'light';
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const [ready, setReady] = useState(false);
-  const key = drawsFigures(background)
-    ? [background.kind, background.species.join(','), background.kind === 'halftone' ? `${background.arrangement}:${background.effects.join(',')}` : ''].join('|')
-    : '';
+  // The drawn fields as primitives, so the effect re-runs on a real change, not on a new object with the same values.
+  const drawn = drawsFigures(background) ? background : null;
+  const kind = drawn?.kind ?? null;
+  const speciesKey = drawn ? drawn.species.join(',') : '';
+  const arrangement = drawn?.kind === 'halftone' ? drawn.arrangement : null;
+  const effectsKey = drawn?.kind === 'halftone' ? drawn.effects.join(',') : '';
+  const drawKey = [kind, speciesKey, arrangement, effectsKey, ink, size?.width, size?.height].join('|');
+  // The key of the last composition that drew; the canvas shows only while it matches what is asked for now.
+  const [drewKey, setDrewKey] = useState<string | null>(null);
+  const ready = drewKey === drawKey;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -48,32 +54,29 @@ export default function BackgroundArt({ background, className }: BackgroundArtPr
     const host = hostRef.current;
     const canvas = canvasRef.current;
     const base = backgroundPlatesUrl();
-    if (!host || !canvas || !size || size.width < 8 || size.height < 8 || !base || !drawsFigures(background)) {
-      setReady(false);
-      return;
-    }
+    if (!host || !canvas || !size || size.width < 8 || size.height < 8 || !base || !kind || !speciesKey) return;
+    const species = speciesKey.split(',');
+    const target: ResolvedBackground =
+      kind === 'halftone' && arrangement
+        ? { kind, isDefault: false, species, arrangement, effects: EFFECTS.filter((e) => effectsKey.split(',').includes(e)) }
+        : { kind: 'pattern', isDefault: false, species };
     let cancelled = false;
     void (async () => {
       const source = await plateSource(base);
       if (!source || cancelled) return;
-      const figures = await loadFigures(source, background.species);
+      const figures = await loadFigures(source, target.species);
       if (cancelled) return;
       const paper = parseCssRgb(getComputedStyle(host).backgroundColor) ?? CREAM;
-      const spec = backgroundSpec(background, figures, ink, paper);
-      if (!spec) {
-        setReady(false);
-        return;
-      }
+      const spec = backgroundSpec(target, figures, ink, paper);
+      if (!spec) return;
       const dpr = Math.min(MAX_DPR, Math.max(1, window.devicePixelRatio || 1));
       paintBackground(canvas, spec, { width: size.width, height: size.height, dpr, zone: { x: 0, y: 0, w: size.width, h: size.height } });
-      setReady(true);
+      setDrewKey(drawKey);
     })();
     return () => {
       cancelled = true;
     };
-    // `key` stands for the background's drawn fields.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ink, size]);
+  }, [kind, speciesKey, arrangement, effectsKey, ink, size, drawKey]);
 
   return (
     <div ref={hostRef} aria-hidden="true" data-slot="background-art" className={cn('pointer-events-none relative overflow-hidden bg-sunken', className)}>
