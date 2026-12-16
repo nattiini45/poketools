@@ -24,6 +24,9 @@ import { playerMetadata } from '@/lib/seo/page-metadata';
 import { readPlayerProfile } from '@/lib/seo/page-reads';
 import { packExtensions, signaturesIncludeSupplement } from '@/lib/pack-extensions';
 import { selectSignatureSet } from '@/lib/gamification/signature-sets';
+import { backgroundPlatesUrl } from '@/lib/backgrounds/canvas';
+import { resolveBackground } from '@/lib/backgrounds/preference';
+import { signatureSpeciesIds } from '@/lib/backgrounds/species';
 import { combineHistoricalProfile, readHistoricalProfile } from '@/lib/profile/historical-statistics';
 import { toPublicPlayerProfile } from '@/lib/profile/redact';
 import { getT } from '@/i18n/server';
@@ -50,13 +53,15 @@ export default async function PlayerProfilePage({ params }: PageProps) {
   const { id } = await params;
   const viewer = await getSessionPlayer();
 
-  const [cachedProfile, historical, ratingHistory, achievementDefinitions, t, signaturesWithSupplement] = await Promise.all([
+  // The header background is read only where plates are served (docs/backgrounds.md, "PokéTools surfaces").
+  const [cachedProfile, historical, ratingHistory, achievementDefinitions, t, signaturesWithSupplement, storedBackground] = await Promise.all([
     readPlayerProfile(id),
     readHistoricalProfile(id),
     publicReads.playerRatingHistory(id, 60),
     publicReads.achievementDefinitions(),
     getT(profileMessages),
     signaturesIncludeSupplement(),
+    backgroundPlatesUrl() ? publicReads.playerBackground(id) : Promise.resolve(undefined),
   ]);
 
   if (!cachedProfile) {
@@ -67,6 +72,8 @@ export default async function PlayerProfilePage({ params }: PageProps) {
   ));
 
   const publicPlayer = profile.player;
+  // Resolved against the signatures this page shows, so the pattern and "my signatures" match the slots.
+  const background = storedBackground === undefined ? null : resolveBackground(storedBackground, signatureSpeciesIds(profile.signatures));
   const isLoggedIn = viewer != null;
   // Display only: which buttons and empty-state hints to show. Nothing is authorized from the session copy.
   const isOwnProfile = viewer?.playerId === profile.player.id;
@@ -104,6 +111,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
           rating={profile.rating ? { rating: profile.rating.rating, rd: profile.rating.rd, ratedGames: profile.rating.wins + profile.rating.losses + profile.rating.draws } : null}
           streaks={isLoggedIn ? profile.streaks : null}
           signatures={profile.signatures}
+          background={background}
           action={
             isOwnProfile ? (
               <PlateLink href="/dashboard/settings">

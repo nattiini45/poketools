@@ -5,10 +5,13 @@ import PlayerAvatar from '@/components/shared/PlayerAvatar';
 import RatingBadge from '@/components/gamification/RatingBadge';
 import SignatureTeam from '@/components/gamification/SignatureTeam';
 import StreakChips from '@/components/gamification/StreakChips';
+import BackgroundArt from '@/components/backgrounds/BackgroundArt';
 import ItemIcon from '@/components/ui/ItemIcon';
 import SkewChip from '@/components/ui/SkewChip';
 import { useFormatter, useT } from '@/i18n/client';
 import { profileMessages } from '@/i18n/messages/profile';
+import { drawsFigures } from '@/lib/backgrounds/canvas';
+import type { ResolvedBackground } from '@/lib/backgrounds/preference';
 import type { PublicPlayer } from '@/types/player';
 import type { ProfileHeadlineStats } from '@/types/profile';
 import type { SignaturePokemon } from '@/types/signature';
@@ -27,6 +30,11 @@ interface ProfileHeaderProps {
   signatures?: SignaturePokemon[];
   /** The card's own action, e.g. "Edit profile" on the viewer's own profile. */
   action?: ReactNode;
+  /**
+   * The player's background (docs/backgrounds.md): between the identity and the signatures from `xl`, a 168 px band
+   * above the name below it. Null or a background without figures keeps the plain card.
+   */
+  background?: ResolvedBackground | null;
 }
 
 function StatPlate({ label, value }: { label: string; value: ReactNode }) {
@@ -45,20 +53,24 @@ function StatPlate({ label, value }: { label: string; value: ReactNode }) {
  * The trainer card (Direction B, character select): the avatar and name on the arena sand, the rating plate and
  * streak chips, the record as scoreboard plates, and the signature team as six sprite slots behind the amber slash.
  */
-export default function ProfileHeader({ player, headline, recentForm, rating, streaks, signatures, action }: ProfileHeaderProps) {
+export default function ProfileHeader({ player, headline, recentForm, rating, streaks, signatures, action, background = null }: ProfileHeaderProps) {
   const t = useT(profileMessages);
   const formatter = useFormatter();
   const joinedDate = player.joined_date ? formatter.instant(player.joined_date, 'monthYear') : null;
+  const art = drawsFigures(background) ? background : null;
 
   return (
     <section
       className={
         signatures
-          ? 'grid overflow-hidden rounded-poke-xl border border-hairline bg-sunken lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]'
+          ? art
+            ? 'grid overflow-hidden rounded-poke-xl border border-hairline bg-sunken lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)_minmax(0,27rem)]'
+            : 'grid overflow-hidden rounded-poke-xl border border-hairline bg-sunken lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]'
           : 'overflow-hidden rounded-poke-xl border border-hairline bg-sunken'
       }
     >
-      <div className={signatures ? 'flex flex-col gap-5 p-5 sm:p-6 lg:pr-16' : 'flex flex-col gap-5 p-5 sm:p-6'}>
+      {art && <BackgroundArt background={art} className={signatures ? 'col-span-full h-[168px] xl:hidden' : 'h-[168px]'} />}
+      <div className={signatures ? (art ? 'flex flex-col gap-5 p-5 sm:p-6 lg:pr-16 xl:pr-6' : 'flex flex-col gap-5 p-5 sm:p-6 lg:pr-16') : 'flex flex-col gap-5 p-5 sm:p-6'}>
         {/* Identity */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <PlayerAvatar avatarUrl={player.avatar_url} name={player.name} size={96} className="ring-4" />
@@ -121,6 +133,8 @@ export default function ProfileHeader({ player, headline, recentForm, rating, st
           </div>
         )}
       </div>
+
+      {art && signatures && <BackgroundArt background={art} className="hidden xl:block" />}
 
       {/* Signature team */}
       {signatures && (

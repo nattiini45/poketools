@@ -8,6 +8,7 @@ import WorldExperienceSection from '@/components/player/WorldExperienceSection';
 import { SettingsSaveProvider } from '@/components/player/settings-save';
 import { LanguageSettingsSection } from '@/components/shared/LanguagePicker';
 import SpriteStyleSettingsSection from './SpriteStyleSettingsSection';
+import BackgroundSettingsSection from './BackgroundSettingsSection';
 import { getT } from '@/i18n/server';
 import { discordOAuthEnabled } from '@/lib/env';
 import { commonMessages } from '@/i18n/messages/common';
@@ -34,6 +35,7 @@ export default async function SettingsPage() {
           {ExtensionSettingsSection && <ExtensionSettingsSection />}
           <LanguageSettingsSection />
           <SpriteStyleSettingsSection />
+          <BackgroundSettingsSection />
           <PushDevicesCard />
           <AgentSettingsForm />
         </div>

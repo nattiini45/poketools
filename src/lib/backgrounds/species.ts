@@ -15,6 +15,16 @@ export function backgroundSpeciesId(name: string): string | null {
   return s.id;
 }
 
+/** The Dex name of each species id, for the chooser's chips; ids the Dex does not know are left out. */
+export function backgroundSpeciesNames(ids: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const s = Dex.species.get(id);
+    if (s.exists) out[s.id] = s.name;
+  }
+  return out;
+}
+
 /** A player's signature species as ids, in slot order; names the Dex does not know are dropped. */
 export function signatureSpeciesIds(signatures: readonly SignaturePokemon[]): string[] {
   const out: string[] = [];

@@ -4,8 +4,9 @@ Halftone and signature-pattern backgrounds built from a player's Pokémon, for t
 the PokéTools profile header. No generative AI: every image is our own render of a 3D figure,
 turned into a halftone print.
 
-Status: the engine, the offline plate bake and the preference API exist. The settings chooser, the profile header
-and the Showdown client come in later changes; nothing shows to users yet.
+Status: the engine, the offline plate bake, the preference API, the settings chooser and the profile header exist.
+The Showdown client comes in a later change. Plates are not published, so a deployment without
+`NEXT_PUBLIC_BACKGROUND_PLATES_URL` draws no background anywhere; players can still save a choice.
 
 ## File Structure
 
@@ -14,6 +15,7 @@ src/lib/backgrounds/
 ├── preference.ts        # kinds, the request schema, the D5 default, resolveBackground (client-safe)
 ├── species.ts           # species ids checked against the Dex; signature species (server)
 ├── load.server.ts       # a player's stored background and what it resolves to (server)
+├── canvas.ts            # browser host: plate base URL, decode, type inks, paint on a canvas
 ├── engine/              # self-contained: imports only its own files
 │   ├── index.ts         # public surface
 │   ├── types.ts         # Plate, Surface, BackgroundSpec, ARRANGEMENTS, EFFECTS, INKS, MAX_FIGURES, defaults
@@ -31,7 +33,9 @@ src/lib/backgrounds/
 scripts/backgrounds/     # offline plate bake (README.md there)
 ```
 
-Also: `supabase/migrations/20261216120000_player_backgrounds.sql`, `src/lib/supabase/queries/player-backgrounds.ts`,
+Also: `src/components/backgrounds/BackgroundArt.tsx` (the canvas), `src/components/profile/ProfileHeader.tsx`,
+`src/app/(player)/dashboard/settings/BackgroundSettings{Section,Form}.tsx` (the chooser), the `backgrounds` i18n
+namespace, `supabase/migrations/20261216120000_player_backgrounds.sql`, `src/lib/supabase/queries/player-backgrounds.ts`,
 `src/app/api/players/me/background/route.ts`, `src/app/api/showdown/background/route.ts` and the cached read
 `publicReads.playerBackground`.
 
@@ -101,6 +105,36 @@ no signature yet resolves to `off`.
   shows the change on the next view.
 - `publicReads.playerBackground(playerId)`: the stored row for public pages, tagged `player:<id>` (30 s TTL).
 
+## PokéTools surfaces
+
+**Plates.** `NEXT_PUBLIC_BACKGROUND_PLATES_URL` is the base of the baked plates (`plates.v1.json` and the hashed
+files), root-relative or https; `backgroundPlatesUrl()` (`canvas.ts`) reads it and returns null for anything else.
+Unset means no surface draws a background: the profile page does not even read the preference. Dev servers started
+with `.claude/local-assets.cjs` set `/models/backgrounds` once a local bake has written `plates.v1.json`.
+
+**Drawing.** `BackgroundArt` (client) measures its element, loads the manifest once per page, decodes the figures'
+plates (a species without a plate, or a failed decode, is skipped), composes for the element's size at up to 2×
+device pixels, and puts the pixels on a canvas. Ink follows the viewer's resolved theme; the paper is the element's
+computed background (`bg-sunken`), so palettes and dark mode print on their own ground. Each figure's colour is its
+first type's site token. The canvas is decorative (`aria-hidden`) and fades in only when something was drawn.
+Showdown's own art (`native`) is the client's alone: PokéTools surfaces draw nothing for it.
+
+**Profile header.** `/players/[id]` reads `publicReads.playerBackground` (only where plates are served) and resolves
+it against the signatures the page shows, so the pattern and "my signatures" match the visible slots. With figures:
+
+- from `xl` the card gets three columns: identity (26rem), the art, the signatures; the signature panel's amber
+  slash cuts the art's right edge;
+- below `xl` a 168 px band spans the card above the avatar and name, so phone visitors see it too.
+
+Without figures the card keeps its two-column layout.
+
+**Settings chooser.** `/dashboard/settings` has a "Background" card built on UI SDK (radio groups, a checkbox group
+for effects, a multiple combobox for picked Pokémon backed by `/api/pkmn/search`, at most six). It shows a live
+preview and reports unsaved changes to the page's save bar; a save sends the whole preference to
+`PUT /api/players/me/background`. A player who never saved sees the default (the signature pattern with
+signatures, off without) marked as such; a halftone without signatures switches to picking, and an empty pick is
+refused before any request.
+
 ## Showdown client
 
 `GET /api/showdown/background` is how the self-hosted client learns the signed-in player's background. It mirrors
@@ -133,6 +167,12 @@ species without a 3D figure (`PlateKind` `'2d'`, `chainPlateSources`), are open 
 - `src/lib/supabase/queries/__tests__/player-backgrounds.test.ts` (CI) and `player-backgrounds.local.test.ts` (local
   stack, `npm run test:db`): round trip, CHECK constraints, the cascade, and that the anon key reads and writes nothing.
 - Route tests: `src/app/api/players/me/background/__tests__/route.test.ts`, `src/app/api/showdown/background/__tests__/route.test.ts`.
+- `canvas.test.ts` (CI): the plate base URL check, which backgrounds draw, type inks, computed colours, figure loading
+  (order, skips, at most six) and the engine spec.
+- `ProfileHeader-background.test.tsx` and the profile page test (CI): the band and the three-column card, nothing for
+  off or Showdown art, no read without plates, resolution against the shown signatures.
+- `BackgroundSettingsForm.test.tsx` (CI, jsdom): defaults, the halftone options, the PUT body, the empty pick,
+  chips, Showdown art and a German API error.
 - `baked-plates.test.ts` (opt-in, `BACKGROUND_PLATES=1` after a local bake): every baked plate in every
   slot of every arrangement on every surface.
 - `scripts/backgrounds/__tests__/lib.test.mjs` (CI): inputs, plan checks, hashed names, focus estimate.
