@@ -59,8 +59,8 @@ describe('ProfileHeader background', () => {
 
   it('puts the UI on see-through plates by default, and drops the solid signature side and the slash', () => {
     const html = header(HALFTONE);
-    expect(html).toContain('bg-surface/55 backdrop-blur-[3px]');
-    expect(html).toContain('[&amp;_.skew-plate-bg.bg-surface]:bg-surface/55');
+    expect(html).toContain('bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] backdrop-blur-[3px]');
+    expect(html).toContain('[&amp;_.skew-plate-bg.bg-surface]:bg-[color-mix(in_oklab,var(--surface)_55%,transparent)]');
     expect(html).not.toContain('bg-accent-fill');
     expect(html).not.toContain('bg-elevated');
     expect(html).not.toContain('bg-[linear-gradient');

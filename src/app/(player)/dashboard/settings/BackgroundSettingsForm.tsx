@@ -97,7 +97,7 @@ function HeaderPreview({ background, frame, label }: { background: ResolvedBackg
             key={i}
             data-bg-cover=""
             aria-hidden="true"
-            className="absolute rounded-[3px] border border-hairline bg-surface/55"
+            className="absolute rounded-[3px] border border-hairline bg-[color-mix(in_oklab,var(--surface)_55%,transparent)]"
             style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}
           />
         ))}

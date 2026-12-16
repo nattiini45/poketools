@@ -48,10 +48,10 @@ function withArt(art: boolean, base: string, extra: string): string {
 }
 
 /** A see-through plate (sand, dark in moonlit) with a light blur, as on the Showdown panels: text reads, figures stay recognisable. */
-const GLASS = 'border border-hairline bg-surface/55 backdrop-blur-[3px]';
+const GLASS = 'border border-hairline bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] backdrop-blur-[3px]';
 /** Every plate inside the card (stats, rating, signature tiles) turns see-through over the art. */
 const GLASS_PLATES =
-  '[&_.skew-plate-bg.bg-surface]:bg-surface/55 [&_.skew-plate-bg.bg-surface]:backdrop-blur-[3px] [&_.skew-plate-bg.border-dashed]:bg-surface/35 [&_.skew-plate-bg.border-dashed]:backdrop-blur-[3px]';
+  '[&_.skew-plate-bg.bg-surface]:bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] [&_.skew-plate-bg.bg-surface]:backdrop-blur-[3px] [&_.skew-plate-bg.border-dashed]:bg-[color-mix(in_oklab,var(--surface)_35%,transparent)] [&_.skew-plate-bg.border-dashed]:backdrop-blur-[3px]';
 const SCRIM =
   'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--sunken)_55%,transparent)_0%,color-mix(in_srgb,var(--sunken)_90%,transparent)_100%)] lg:bg-[linear-gradient(90deg,var(--sunken)_0%,color-mix(in_srgb,var(--sunken)_88%,transparent)_22rem,transparent_32rem,transparent_calc(100%-34rem),color-mix(in_srgb,var(--sunken)_88%,transparent)_calc(100%-26rem),var(--sunken)_100%)]';
 
