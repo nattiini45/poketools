@@ -26,4 +26,5 @@ export default defineDe<typeof en>()({
   showdown_replay_log_failed: 'Das Showdown-Kampflog konnte nicht geladen werden.',
   showdown_background_origin_forbidden: 'Diese Herkunft darf den Showdown-Hintergrund nicht laden.',
   showdown_background_failed: 'Der Showdown-Hintergrund konnte nicht geladen werden.',
+  showdown_background_save_failed: 'Der Showdown-Hintergrund konnte nicht gespeichert werden.',
 });

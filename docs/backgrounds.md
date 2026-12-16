@@ -148,15 +148,22 @@ so it fills in once that art exists.
 
 ## Showdown client
 
-`GET /api/showdown/background` is how the self-hosted client learns the signed-in player's background. It mirrors
-`POST /api/showdown/assertion`: the client calls it cross-origin with the PokéTools session cookie, so CORS allows
-exactly `SHOWDOWN_CLIENT_ORIGIN` with credentials (`Vary: Origin`, never cached), the live `requirePlayer()` guard
-decides, and reads are limited to 60 per 10 minutes per player. Any other origin gets 403 before the guard runs; with
-the integration off it answers 503. The response is the resolved background:
+`/api/showdown/background` is how the self-hosted client reads and changes the signed-in player's background. It
+mirrors `POST /api/showdown/assertion`: the client calls it cross-origin with the PokéTools session cookie, so CORS
+allows exactly `SHOWDOWN_CLIENT_ORIGIN` with credentials (`Vary: Origin`, never cached), the live `requirePlayer()`
+guard decides, and any other origin (or none) gets 403 before the guard runs; with the integration off it answers 503.
+
+- `GET` (60 per 10 minutes per player) returns the same view as `GET /api/players/me/background`: the stored
+  preference (null until the player chooses), what it resolves to, and the signature species in slot order.
+- `PUT` takes the same body as `PUT /api/players/me/background`, with the same checks (`parseBackgroundBody` in
+  `src/lib/backgrounds/save.server.ts`), the same write limit (the `player-background` bucket, 30 a minute, shared
+  by both routes) and the same tag expiry, so a change made in Showdown shows on the profile on the next view.
 
 ```json
-{ "success": true, "data": { "kind": "halftone", "isDefault": false, "species": ["litten", "froakie"], "arrangement": "peek", "effects": ["rings"] } }
+{ "success": true, "data": { "stored": null, "resolved": { "kind": "pattern", "isDefault": true, "species": ["gible", "litten"] }, "signatures": ["gible", "litten"] } }
 ```
+
+Deploying the client change needs the Vercel firewall bypass for this path widened to `GET`, `PUT` and `OPTIONS`.
 
 ## Plates
 
