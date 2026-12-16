@@ -95,7 +95,7 @@ describe('politeGet', () => {
     expect(got.status).toBe(200);
     expect(got.body.toString()).toBe('png');
     expect(calls[0]['User-Agent']).toBe(USER_AGENT);
-    expect(USER_AGENT).toMatch(/github\.com\/nattiini45\/poketools/);
+    expect(USER_AGENT).toContain('https://github.com/nattiini45/poketools');
   });
   it('does not retry a 404', async () => {
     let n = 0;
