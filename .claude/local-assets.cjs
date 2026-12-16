@@ -7,6 +7,14 @@ process.env.NEXT_PUBLIC_WORLD_ASSETS_URL = '/models/world';
 // `sprites` bucket. Without a local mirror the renders 404 and every sprite falls
 // back to HOME, which costs no quota.
 process.env.NEXT_PUBLIC_SPRITES_URL = '/sprites';
+// Background plates (docs/backgrounds.md): served only once a local bake exists
+// (scripts/backgrounds/bake-plates.mjs writes public/models/backgrounds/plates.v1.json).
+// Without one the profile header and the chooser preview draw no background.
+/* eslint-disable @typescript-eslint/no-require-imports -- a CommonJS preload (node --require) */
+if (require('node:fs').existsSync(require('node:path').join(process.cwd(), 'public', 'models', 'backgrounds', 'plates.v1.json'))) {
+  process.env.NEXT_PUBLIC_BACKGROUND_PLATES_URL = '/models/backgrounds';
+}
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 // `next start` (prod-local) serves a finished build, and Next inlines NEXT_PUBLIC_*
 // into it at build time, so the lines above cannot change that build's asset bases.

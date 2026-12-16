@@ -83,7 +83,7 @@ This is the central documentation index for all major PokéTools modules.
 - **PKMN** — Pokémon data access, legality, parsing, speed/stat helpers. See [PKMN](./pkmn.md).
 - **PKMN i18n** — `src/lib/pkmn/i18n`: official German (and English) names of species, moves, items, abilities, types, natures and stats from vendored PokeAPI data, `toID`, bilingual search keys, German game descriptions and `<PkmnName>`; display only, stored values stay English. See [PKMN](./pkmn.md).
 - **Avatar** — Avatar rendering, generation, gallery support. See [Avatar](./avatar.md).
-- **Backgrounds** — Halftone and signature-pattern backgrounds from a player's Pokémon: the portable engine (`src/lib/backgrounds/engine`) and the offline plate bake (`scripts/backgrounds`). See [Backgrounds](./backgrounds.md).
+- **Backgrounds** — Halftone and signature-pattern backgrounds from a player's Pokémon: the portable engine (`src/lib/backgrounds/engine`), the offline plate bake (`scripts/backgrounds`), the player preference API, the settings chooser and the profile header background. See [Backgrounds](./backgrounds.md).
 - **Design** — Shared design tokens (`poke-*` Tailwind tokens), `src/components/ui/*` primitives and site palettes (`src/lib/design/site-palettes.ts`, picker in NavBar). See [Design](./design.md). The vendored Fluid Functionalism support code (`src/lib/fluid/`): [Fluid](./fluid.md).
 - **Smogon** — Stats/set import pipelines. See [Smogon](./smogon.md).
 - **Team** — Team visibility/redaction logic. See [Team](./team.md).

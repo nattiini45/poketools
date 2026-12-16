@@ -6,7 +6,7 @@ import type { HistoricalProfileContribution } from '@/lib/pack-extensions/histor
 
 const h = vi.hoisted(() => {
   const extensions: PackExtensions = {};
-  return { extensions, readProfile: vi.fn(), loadSupplement: vi.fn(), signaturesIncludeSupplement: vi.fn() };
+  return { extensions, readProfile: vi.fn(), loadSupplement: vi.fn(), signaturesIncludeSupplement: vi.fn(), playerBackground: vi.fn() };
 });
 
 vi.mock('@/lib/pack-extensions', () => ({
@@ -15,7 +15,7 @@ vi.mock('@/lib/pack-extensions', () => ({
 vi.mock('@/lib/seo/page-reads', () => ({ readPlayerProfile: h.readProfile }));
 vi.mock('@/lib/seo/page-metadata', () => ({ playerMetadata: vi.fn() }));
 vi.mock('@/lib/cache/public-reads', () => ({ publicReads: {
-  playerRatingHistory: async () => [], achievementDefinitions: async () => [],
+  playerRatingHistory: async () => [], achievementDefinitions: async () => [], playerBackground: h.playerBackground,
 } }));
 vi.mock('@/lib/auth/helpers', () => ({ getSessionPlayer: async () => null }));
 vi.mock('@/lib/auth/redirect-to-sign-in', () => ({ currentSignInPath: async () => '/auth/signin' }));
@@ -31,6 +31,7 @@ function CareerSection() { return null; }
 interface ElementProps {
   children?: ReactNode;
   signatures?: unknown;
+  background?: unknown;
   headline?: unknown;
   mostUsed?: unknown;
   playerId?: string;
@@ -113,5 +114,36 @@ describe('profile signature set (supplementary records switch)', () => {
   it('switch off: the header shows the live set', async () => {
     h.signaturesIncludeSupplement.mockResolvedValue(false);
     await expect(headerSignatures()).resolves.toEqual(live);
+  });
+});
+
+describe('profile header background', () => {
+  const signatures = [
+    { pokemon_name: 'Litten', games_played: 12, win_rate: 0.5, total_kos: 4, slot_number: 2, unlocked_at: '2026-11-01T00:00:00.000Z' },
+    { pokemon_name: 'Gible', games_played: 9, win_rate: 0.5, total_kos: 2, slot_number: 1, unlocked_at: '2026-11-01T00:00:00.000Z' },
+  ];
+
+  async function headerBackground(): Promise<unknown> {
+    h.readProfile.mockResolvedValue({ ...profile(), signatures });
+    const tree = descendants(await PlayerProfilePage({ params: Promise.resolve({ id: 'trainer-orbit' }) }));
+    return tree.find((element) => element.type === ProfileHeader)?.props.background;
+  }
+
+  it('reads nothing and draws nothing where no plates are served', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BACKGROUND_PLATES_URL', '');
+    await expect(headerBackground()).resolves.toBeNull();
+    expect(h.playerBackground).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it('resolves the stored row (or the default) against the signatures the page shows, in slot order', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BACKGROUND_PLATES_URL', '/models/backgrounds');
+    h.playerBackground.mockResolvedValue(null);
+    await expect(headerBackground()).resolves.toEqual({ kind: 'pattern', isDefault: true, species: ['gible', 'litten'] });
+    expect(h.playerBackground).toHaveBeenCalledWith('trainer-orbit');
+
+    h.playerBackground.mockResolvedValue({ kind: 'halftone', nativeArt: null, source: 'signatures', species: [], figureCount: 1, arrangement: 'poster', effects: ['rays'] });
+    await expect(headerBackground()).resolves.toEqual({ kind: 'halftone', isDefault: false, species: ['gible'], arrangement: 'poster', effects: ['rays'] });
+    vi.unstubAllEnvs();
   });
 });
