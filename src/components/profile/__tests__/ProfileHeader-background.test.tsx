@@ -42,18 +42,41 @@ describe('ProfileHeader background', () => {
     expect(artCount(header({ kind: 'pattern', isDefault: true, species: [] }))).toBe(0);
   });
 
-  it('puts the art between identity and signatures from xl, and in a 168 px band above the name below it', () => {
+  it('covers the whole card on every width, behind the UI', () => {
     const html = header(HALFTONE);
-    expect(artCount(html)).toBe(2);
-    expect(html).toContain('xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)_minmax(0,27rem)]');
-    expect(html).toMatch(/aria-hidden="true" data-slot="background-art" class="[^"]*col-span-full h-\[168px\] xl:hidden/);
-    expect(html).toMatch(/data-slot="background-art" class="[^"]*hidden xl:block/);
+    expect(artCount(html)).toBe(1);
+    expect(html).toMatch(/data-slot="background-art" class="[^"]*absolute inset-0 -z-10/);
+    expect(html).not.toContain('h-[168px]');
+    expect(html).not.toContain('xl:grid-cols-');
+    expect(html).toMatch(/<section class="[^"]*relative isolate/);
     expect(html.indexOf('data-slot="background-art"')).toBeLessThan(html.indexOf('Pebble Sample'));
   });
 
-  it('shows only the band on a card without the signature panel', () => {
+  it('marks the blocks that carry text, so heads stay off them', () => {
+    expect(header(HALFTONE).split('data-bg-cover=""').length - 1).toBe(4);
+    expect(header(null)).not.toContain('data-bg-cover');
+  });
+
+  it('puts the UI on see-through plates by default, and drops the solid signature side and the slash', () => {
+    const html = header(HALFTONE);
+    expect(html).toContain('bg-surface/55 backdrop-blur-[3px]');
+    expect(html).toContain('[&amp;_.skew-plate-bg.bg-surface]:bg-surface/55');
+    expect(html).not.toContain('bg-accent-fill');
+    expect(html).not.toContain('bg-elevated');
+    expect(html).not.toContain('bg-[linear-gradient');
+  });
+
+  it('lays a theme-coloured scrim over the art instead of plates when asked', () => {
+    const html = renderWithI18n(
+      <ProfileHeader player={PLAYER} headline={HEADLINE} recentForm={[]} signatures={[]} background={HALFTONE} readability="scrim" />,
+    );
+    expect(html).toMatch(/aria-hidden="true" class="pointer-events-none absolute inset-0 -z-\[5\] bg-\[linear-gradient/);
+    expect(html).not.toContain('backdrop-blur');
+  });
+
+  it('covers a card without the signature panel too', () => {
     const html = header({ kind: 'pattern', isDefault: true, species: ['gible'] }, false);
     expect(artCount(html)).toBe(1);
-    expect(html).toMatch(/data-slot="background-art" class="[^"]*h-\[168px\]/);
+    expect(html).toMatch(/data-slot="background-art" class="[^"]*absolute inset-0/);
   });
 });

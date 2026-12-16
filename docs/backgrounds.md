@@ -124,15 +124,22 @@ Showdown's own art (`native`) is the client's alone: PokéTools surfaces draw no
 **Profile header.** `/players/[id]` reads `publicReads.playerBackground` (only where plates are served) and resolves
 it against the signatures the page shows, so the pattern and "my signatures" match the visible slots. With figures:
 
-- from `xl` the card gets three columns: identity (26rem), the art, the signatures; the signature panel's amber
-  slash cuts the art's right edge;
-- below `xl` a 168 px band spans the card above the avatar and name, so phone visitors see it too.
+- the art covers the whole card, edge to edge, on every width: behind the identity block, the stats and the
+  signature tiles. The arrangement composes for the full card (about 1368×326 on a desktop, 354×741 on a phone);
+- the blocks that carry text are marked `data-bg-cover`, and `BackgroundArt` (`coverSelector`) hands their rects
+  to the layout as `covered`, so heads settle off them where the card leaves room;
+- text stays readable through `readability`: `plates` (the default) puts the identity block, the form row and the
+  signature heading on see-through plates (`bg-surface/55`, a 3 px blur, as on the Showdown panels) and turns the
+  stat and signature plates see-through; `scrim` instead lays a `--sunken` gradient over the art where text sits
+  and keeps the plates solid;
+- the signature side loses its solid panel and the amber slash, so the card reads as one surface.
 
-Without figures the card keeps its two-column layout.
+Without figures the card renders exactly as before.
 
 **Settings chooser.** `/dashboard/settings` has a "Background" card built on UI SDK (radio groups, a checkbox group
 for effects, a multiple combobox for picked Pokémon backed by `/api/pkmn/search`, at most six). It shows a live
-preview and reports unsaved changes to the page's save bar; a save sends the whole preference to
+preview at the header's real proportions, desktop and phone (`composeSize`), with the header's text blocks as ghost
+plates, so heads settle where they do on the profile. It reports unsaved changes to the page's save bar; a save sends the whole preference to
 `PUT /api/players/me/background`. A player who never saved sees the default (the signature pattern with
 signatures, off without) marked as such; a halftone without signatures switches to picking, and an empty pick is
 refused before any request. Every Pokémon can be picked; one without a plate (2D comes later) keeps its chip with an
@@ -173,8 +180,8 @@ species without a 3D figure (`PlateKind` `'2d'`, `chainPlateSources`), are open 
 - Route tests: `src/app/api/players/me/background/__tests__/route.test.ts`, `src/app/api/showdown/background/__tests__/route.test.ts`.
 - `canvas.test.ts` (CI): the plate base URL check, which backgrounds draw, type inks, computed colours, figure loading
   (order, skips, at most six) and the engine spec.
-- `ProfileHeader-background.test.tsx` and the profile page test (CI): the band and the three-column card, nothing for
-  off or Showdown art, no read without plates, resolution against the shown signatures.
+- `ProfileHeader-background.test.tsx` and the profile page test (CI): the full-card art, the cover marks, both
+  readability treatments, nothing for off or Showdown art, no read without plates, resolution against the shown signatures.
 - `BackgroundSettingsForm.test.tsx` (CI, jsdom): defaults, the halftone options, the PUT body, the empty pick,
   chips, the "Art coming soon" mark, Showdown art and a German API error. `BackgroundSettingsSection.test.tsx`: the
   card is hidden and reads nothing without plates.

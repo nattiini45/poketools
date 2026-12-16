@@ -66,6 +66,15 @@ describe('BackgroundSettingsForm', () => {
     expect(disabled(screen.getByRole('button', { name: 'Save background' }))).toBe(true);
   });
 
+  it('previews the profile header at its real desktop and phone proportions', () => {
+    const { container } = show();
+    const arts = [...container.querySelectorAll<HTMLElement>('[data-slot="background-art"]')];
+    expect(arts.map((el) => el.style.aspectRatio)).toEqual(['1368 / 326', '354 / 741']);
+    expect(screen.getByText('Your profile on a computer')).toBeTruthy();
+    expect(screen.getByText('On a phone')).toBeTruthy();
+    expect(container.querySelectorAll('[data-bg-cover]').length).toBe(10);
+  });
+
   it('starts a player without signatures on the plain ground', () => {
     show({ signatureSpecies: [], speciesNames: {} });
     expect(checked(screen.getByRole('radio', { name: /^Off/ }))).toBe(true);

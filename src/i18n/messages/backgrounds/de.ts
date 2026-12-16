@@ -74,6 +74,8 @@ export default defineDe<typeof en>()({
   },
   preview: {
     label: 'Vorschau',
+    desktop: 'Dein Profil am Computer',
+    phone: 'Am Handy',
     off: 'Kein Hintergrund',
     native: 'Showdowns Art erscheint nur in Showdown.',
     missingArt: 'Bild folgt bald für {names}. Sie erscheinen, sobald es da ist; die übrigen siehst du schon jetzt.',

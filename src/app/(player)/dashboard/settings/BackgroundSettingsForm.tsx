@@ -41,6 +41,7 @@ import {
   type BackgroundPreference,
   type HalftoneSource,
   type NativeArt,
+  type ResolvedBackground,
 } from '@/lib/backgrounds/preference';
 import { localizeSpecies } from '@/lib/pkmn/i18n/names/species';
 import { cn } from '@/lib/utils/cn';
@@ -67,6 +68,44 @@ const CHIP =
 const RADIO = 'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-hairline-strong bg-surface outline-none data-[checked]:border-accent-fill';
 const RADIO_DOT = 'h-2 w-2 rounded-full bg-accent-fill';
 const BOX = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border border-hairline-strong bg-surface outline-none data-[checked]:border-accent-fill data-[checked]:bg-accent-fill';
+
+type Box = readonly [left: number, top: number, width: number, height: number];
+
+/**
+ * The profile header at its real size on a computer and on a phone (CSS pixels), with the blocks that carry its text
+ * in percent of the card. The preview composes at that size and keeps heads off the same blocks as the header does.
+ */
+const HEADER_FRAMES: Record<'desktop' | 'phone', { size: { width: number; height: number }; plates: readonly Box[] }> = {
+  desktop: {
+    size: { width: 1368, height: 326 },
+    plates: [[1.2, 4.9, 34.2, 35.2], [2.2, 44, 5.2, 8], [2.2, 58, 25.6, 17], [1.5, 80, 6.5, 9], [69, 5.2, 29.4, 12.2], [69.6, 20.4, 28.4, 72]],
+  },
+  phone: {
+    size: { width: 354, height: 741 },
+    plates: [[3.3, 1.5, 87.6, 23.3], [4.1, 26.1, 72.8, 29.6], [3.5, 59.4, 92.9, 5.5], [6.1, 66.1, 87.8, 32]],
+  },
+};
+
+function HeaderPreview({ background, frame, label }: { background: ResolvedBackground; frame: keyof typeof HEADER_FRAMES; label: string }) {
+  const { size, plates } = HEADER_FRAMES[frame];
+  return (
+    <figure className="flex flex-col gap-1.5">
+      <div className="relative isolate overflow-hidden rounded-poke-md border border-hairline">
+        <BackgroundArt background={background} className="w-full" composeSize={size} coverSelector="[data-bg-cover]" />
+        {plates.map(([left, top, width, height], i) => (
+          <span
+            key={i}
+            data-bg-cover=""
+            aria-hidden="true"
+            className="absolute rounded-[3px] border border-hairline bg-surface/55"
+            style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}
+          />
+        ))}
+      </div>
+      <figcaption className="text-caption text-fg-muted">{label}</figcaption>
+    </figure>
+  );
+}
 
 function sameSettings(a: BackgroundPreference, b: BackgroundPreference): boolean {
   const norm = (p: BackgroundPreference) => JSON.stringify({ ...p, effects: [...p.effects].sort() });
@@ -214,7 +253,12 @@ export default function BackgroundSettingsForm({ stored, readFailed, signatureSp
         <div className="flex flex-col gap-2">
           <p className="text-caption font-medium text-fg">{t('preview.label')}</p>
           {drawsFigures(resolved) ? (
-            <BackgroundArt background={resolved} className="h-44 rounded-poke-md border border-hairline sm:h-52" />
+            <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
+              <HeaderPreview background={resolved} frame="desktop" label={t('preview.desktop')} />
+              <div className="w-32 sm:w-auto">
+                <HeaderPreview background={resolved} frame="phone" label={t('preview.phone')} />
+              </div>
+            </div>
           ) : (
             <div className="flex h-44 items-center justify-center rounded-poke-md border border-hairline bg-sunken px-4 text-center text-body text-fg-muted sm:h-52">
               {resolved.kind === 'native'

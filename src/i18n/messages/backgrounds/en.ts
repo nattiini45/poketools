@@ -72,6 +72,8 @@ export default {
   },
   preview: {
     label: 'Preview',
+    desktop: 'Your profile on a computer',
+    phone: 'On a phone',
     off: 'No background',
     native: 'Showdown’s art shows in Showdown only.',
     missingArt: 'Art coming soon for {names}. They show once it lands; the rest show now.',

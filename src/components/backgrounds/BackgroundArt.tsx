@@ -14,6 +14,17 @@ interface BackgroundArtProps {
   background: ResolvedBackground;
   /** Sizes and places the art; the element also carries the ground colour the art is printed on. */
   className?: string;
+  /**
+   * Compose for this size (CSS pixels) instead of the element's, and scale the result into the element, which takes
+   * its aspect ratio: the settings preview shows a surface at its real proportions.
+   */
+  composeSize?: { width: number; height: number };
+  /**
+   * Elements of the surrounding card that carry text (matched inside the element's parent). The layout keeps every
+   * Pokémon's head off them where it can, so figures stay recognisable under the card's UI. A scaled preview's
+   * elements are measured in its own pixels and scaled to `composeSize`.
+   */
+  coverSelector?: string;
 }
 
 /**
@@ -21,7 +32,7 @@ interface BackgroundArtProps {
  * viewer's theme (docs/backgrounds.md, "PokéTools surfaces"). Decorative: hidden from assistive tech. Draws nothing
  * while the plates load, when this deployment has none, or when no chosen Pokémon has a plate.
  */
-export default function BackgroundArt({ background, className }: BackgroundArtProps) {
+export default function BackgroundArt({ background, className, composeSize, coverSelector }: BackgroundArtProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { resolvedTheme } = useTheme();
@@ -33,7 +44,9 @@ export default function BackgroundArt({ background, className }: BackgroundArtPr
   const speciesKey = drawn ? drawn.species.join(',') : '';
   const arrangement = drawn?.kind === 'halftone' ? drawn.arrangement : null;
   const effectsKey = drawn?.kind === 'halftone' ? drawn.effects.join(',') : '';
-  const drawKey = [kind, speciesKey, arrangement, effectsKey, ink, size?.width, size?.height].join('|');
+  const composeWidth = composeSize?.width ?? null;
+  const composeHeight = composeSize?.height ?? null;
+  const drawKey = [kind, speciesKey, arrangement, effectsKey, ink, size?.width, size?.height, composeWidth, composeHeight].join('|');
   // The key of the last composition that drew; the canvas shows only while it matches what is asked for now.
   const [drewKey, setDrewKey] = useState<string | null>(null);
   const ready = drewKey === drawKey;
@@ -69,17 +82,34 @@ export default function BackgroundArt({ background, className }: BackgroundArtPr
       const paper = parseCssRgb(getComputedStyle(host).backgroundColor) ?? CREAM;
       const spec = backgroundSpec(target, figures, ink, paper);
       if (!spec) return;
-      const dpr = Math.min(MAX_DPR, Math.max(1, window.devicePixelRatio || 1));
-      paintBackground(canvas, spec, { width: size.width, height: size.height, dpr, zone: { x: 0, y: 0, w: size.width, h: size.height } });
+      const width = composeWidth ?? size.width;
+      const height = composeHeight ?? size.height;
+      const origin = host.getBoundingClientRect();
+      const scale = width / size.width;
+      const covered = coverSelector && host.parentElement
+        ? [...host.parentElement.querySelectorAll(coverSelector)].map((el) => {
+            const r = el.getBoundingClientRect();
+            return { x: (r.left - origin.left) * scale, y: (r.top - origin.top) * scale, w: r.width * scale, h: r.height * scale };
+          })
+        : [];
+      // A scaled preview never shows more pixels than its element holds, so it composes at 1×.
+      const dpr = composeWidth === null ? Math.min(MAX_DPR, Math.max(1, window.devicePixelRatio || 1)) : 1;
+      paintBackground(canvas, spec, { width, height, dpr, zone: { x: 0, y: 0, w: width, h: height }, covered });
       setDrewKey(drawKey);
     })();
     return () => {
       cancelled = true;
     };
-  }, [kind, speciesKey, arrangement, effectsKey, ink, size, drawKey]);
+  }, [kind, speciesKey, arrangement, effectsKey, ink, size, composeWidth, composeHeight, coverSelector, drawKey]);
 
   return (
-    <div ref={hostRef} aria-hidden="true" data-slot="background-art" className={cn('pointer-events-none relative overflow-hidden bg-sunken', className)}>
+    <div
+      ref={hostRef}
+      aria-hidden="true"
+      data-slot="background-art"
+      className={cn('pointer-events-none relative overflow-hidden bg-sunken', className)}
+      style={composeSize ? { aspectRatio: `${composeSize.width} / ${composeSize.height}` } : undefined}
+    >
       <canvas
         ref={canvasRef}
         data-ready={ready ? '' : undefined}
