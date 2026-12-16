@@ -33,7 +33,7 @@ The [MIT licence](LICENSE) covers this project's source code only: the applicati
 
 The app fetches some material from third-party hosts at runtime. None of it is stored in this repository; it stays under its owners' terms, and a deployment that uses these features relies on those hosts.
 
-- Pokémon HOME renders from [pokemondb.net](https://pokemondb.net) (`img.pokemondb.net`): the `home` sprite style and the fallback of every other style.
+- Pokémon HOME renders from [pokemondb.net](https://pokemondb.net) (`img.pokemondb.net`): the `home` sprite style and the fallback of every other style. The offline background bake (`scripts/backgrounds/bake-home.mjs`) also fetches them once into a git-ignored cache and turns them into halftone background plates for the species without a 3D figure; neither the renders nor the plates are in this repository.
 - Animated and pixel Pokémon sprites from [Pokémon Showdown](https://pokemonshowdown.com) (`play.pokemonshowdown.com`): the `animated` and `pixel` sprite styles.
 - Trainer sprites and the item-icon sheet from [Pokémon Showdown](https://pokemonshowdown.com) (`play.pokemonshowdown.com`).
 - Usage statistics from Smogon, through the [pkmn](https://github.com/pkmn) data mirror (`data.pkmn.cc`).

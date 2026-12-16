@@ -179,7 +179,7 @@ export function estimateFocus(data, width, height) {
 
 /** Reuses a baked entry when its source and renderer are unchanged and the file is still there. */
 export function reusableEntry(previous, input, outDir) {
-  const e = previous?.plates?.find((p) => p.id === input.id);
+  const e = previous?.plates?.find((p) => p.id === input.id && p.source !== '2d');
   if (!e || e.srcSha256 !== input.srcSha256 || e.renderer !== RENDERER_VERSION) return null;
   return existsSync(join(outDir, e.file)) ? e : null;
 }

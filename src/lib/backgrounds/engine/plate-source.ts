@@ -1,9 +1,9 @@
 import type { Plate, Point } from './types';
 
 /**
- * Where plates come from. `3d` plates are baked offline from the 3D figures
- * (scripts/backgrounds/bake-plates.mjs). `2d` is reserved for the 2D fallback of the species
- * without a 3D figure; its source is not chosen yet, so nothing implements it.
+ * Where a plate comes from. `3d` plates are baked offline from the 3D figures
+ * (scripts/backgrounds/bake-plates.mjs); `2d` plates are baked from Pokémon HOME renders for the
+ * species without a 3D figure (scripts/backgrounds/bake-home.mjs). Both land in one manifest.
  */
 export type PlateKind = '3d' | '2d';
 
@@ -19,10 +19,13 @@ export interface PlateEntry {
   width: number;
   height: number;
   focus: Point;
+  /** Where this plate was baked from; absent in manifests written before 2D plates existed (read as the manifest's `kind`). */
+  source?: PlateKind;
 }
 
 export interface PlateManifest {
   version: 1;
+  /** The primary source ('3d'); each entry's `source` says where that plate came from. */
   kind: PlateKind;
   generatedAt: string;
   plates: PlateEntry[];
@@ -75,7 +78,7 @@ export function createManifestPlateSource(options: { manifest: PlateManifest; ba
   };
 }
 
-/** Tries each source in order: 3D first, then (once chosen) the 2D fallback. */
+/** Tries each source in order (the first that has the species wins). */
 export function chainPlateSources(...sources: PlateSource[]): Pick<PlateSource, 'entry' | 'load'> {
   return {
     entry: (species) => {
