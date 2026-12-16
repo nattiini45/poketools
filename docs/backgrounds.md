@@ -15,6 +15,7 @@ src/lib/backgrounds/
 ├── preference.ts        # kinds, the request schema, the D5 default, resolveBackground (client-safe)
 ├── species.ts           # species ids checked against the Dex; signature species (server)
 ├── load.server.ts       # a player's stored background and what it resolves to (server)
+├── save.server.ts       # body parse and the write shared by the settings and Showdown PUTs (server)
 ├── canvas.ts            # browser host: plate base URL, decode, type inks, paint on a canvas
 ├── engine/              # self-contained: imports only its own files
 │   ├── index.ts         # public surface
