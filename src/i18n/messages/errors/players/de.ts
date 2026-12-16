@@ -82,4 +82,9 @@ export default defineDe<typeof en>()({
   push_list_failed: 'Die Push-Geräte konnten nicht geladen werden.',
   push_subscribe_failed: 'Das Push-Abo konnte nicht gespeichert werden.',
   push_unsubscribe_failed: 'Das Push-Gerät konnte nicht entfernt werden.',
+  background_load_failed: 'Der Hintergrund konnte nicht geladen werden.',
+  background_save_failed: 'Der Hintergrund konnte nicht gespeichert werden.',
+  background_too_large: 'Die Hintergrund-Einstellungen sind zu groß.',
+  background_invalid: 'Die Hintergrund-Einstellungen sind ungültig.',
+  background_species_unknown: 'Unbekanntes Pokémon: {species}.',
 });

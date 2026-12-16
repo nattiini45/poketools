@@ -18,6 +18,7 @@ import {
   getMatchesByTournament,
 } from '@/lib/supabase/queries/matches';
 import { getUsageByFormat } from '@/lib/supabase/queries/meta-usage';
+import { getPlayerBackground } from '@/lib/supabase/queries/player-backgrounds';
 import { getHiddenPlayerIds, getPlayersByIds, getPublicPlayers } from '@/lib/supabase/queries/players';
 import { getListEntries } from '@/lib/supabase/queries/point-buy-lists';
 import { getLeaderboardEntries, getRatingHistory } from '@/lib/supabase/queries/ratings';
@@ -622,6 +623,22 @@ const playerRatingHistory = cache((playerId: string, limit: number) =>
 );
 
 /**
+ * A player's stored background preference (the profile header; docs/backgrounds.md). Null until the player chooses
+ * one; the page resolves it against the signatures it already reads. PUT /api/players/me/background expires it.
+ */
+const playerBackground = cache((playerId: string) =>
+  cachedRead(
+    {
+      name: 'player-background',
+      key: [playerId],
+      tags: [publicTags.player(playerId)],
+      ttl: PUBLIC_DETAIL_TTL_S,
+    },
+    () => getPlayerBackground(playerId),
+  ),
+);
+
+/**
  * The cached public reads. Pages import this object; the tests walk it to
  * prove every read is tagged and expired by the write paths.
  */
@@ -667,4 +684,5 @@ export const publicReads = {
   tournamentGroups,
   playerProfile,
   playerRatingHistory,
+  playerBackground,
 } as const;

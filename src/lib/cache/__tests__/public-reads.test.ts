@@ -105,6 +105,9 @@ vi.mock('@/lib/supabase/queries/matches', () => ({
 vi.mock('@/lib/supabase/queries/meta-usage', () => ({
   getUsageByFormat: vi.fn(async () => ({ data: [], total: 0 })),
 }));
+vi.mock('@/lib/supabase/queries/player-backgrounds', () => ({
+  getPlayerBackground: vi.fn(async () => ({ kind: 'pattern', nativeArt: null, source: 'signatures', species: [], figureCount: 6, arrangement: 'peek', effects: ['rings'] })),
+}));
 vi.mock('@/lib/supabase/queries/players', () => ({
   getPublicPlayers: vi.fn(async () => ({ data: [{ id: P, name: 'Mara' }], total: 1 })),
   getHiddenPlayerIds: vi.fn(async () => ['banned-player']),
@@ -184,6 +187,7 @@ import {
   expireDraftReads,
   expirePublicTags,
   expireSeasonReads,
+  expirePlayerBackgroundReads,
   expireTournamentReads,
   publicTags,
   revalidateMatchPages,
@@ -250,6 +254,7 @@ const CALLS = {
   tournamentGroups: () => publicReads.tournamentGroups(T),
   playerProfile: () => publicReads.playerProfile(P),
   playerRatingHistory: () => publicReads.playerRatingHistory(P, 60),
+  playerBackground: () => publicReads.playerBackground(P),
 } satisfies Record<ReaderName, () => Promise<unknown>>;
 
 /** Reads served for 60 s (lists, leaderboards, catalogues, all-time data). */
@@ -278,6 +283,7 @@ const TTL_ONLY_READS: Partial<Record<ReaderName, string>> = {
   achievementDefinitions: 'achievement catalogue; the admin achievement routes expire it',
   teamRoles: 'team-role catalogue; the team-role import routes expire it',
   pointBuyEntries: 'point-buy list entries; the entry import routes expire their version',
+  playerBackground: "a player's background preference; PUT /api/players/me/background expires it (expirePlayerBackgroundReads)",
 };
 
 const READER_NAMES = Object.keys(CALLS) as ReaderName[];
@@ -601,8 +607,17 @@ describe('public read cache — the catalogue and player write routes expire exa
         'tournamentParticipants',
         'playerProfile',
         'playerRatingHistory',
+        'playerBackground',
       ].sort(),
     );
+  });
+
+  it(`a background change (PUT /api/players/me/background) expires ${P}'s own reads, the background among them`, async () => {
+    for (const name of READER_NAMES) await CALLS[name]();
+    expirePlayerBackgroundReads(P);
+    const missed: ReaderName[] = [];
+    for (const name of READER_NAMES) if (!(await readOnce(name)).record.hit) missed.push(name);
+    expect(missed.sort()).toEqual(['playerBackground', 'playerProfile', 'playerRatingHistory']);
   });
 });
 

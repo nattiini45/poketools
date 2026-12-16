@@ -427,6 +427,7 @@ Every table in schema `public`, grouped by domain. All have RLS enabled and are 
 | `admin_export_limits` | Daily budget of the admin data export |
 | `player_claim_disposable_refs` | Tables whose rows about a player are disposable per-viewer state: a guest claim deletes them with the source account instead of refusing (`claim_guest_player`) |
 | `rate_limit_buckets` | Durable request rate limiter: one fixed window per hashed key (`rate_limit_hit`) |
+| `player_backgrounds` | A player's background for the Showdown client and the profile header: kind, Showdown art, halftone Pokémon, arrangement and effects; no row means the default (cascade on player delete; `docs/backgrounds.md`) |
 | `push_subscriptions` | Web Push endpoints and keys of a player's devices (draft turn alerts; service-role only, cascade on player delete, at most 10 per player; `docs/push.md`) |
 | `audit_log` | Append-only audit trail of privileged operations |
 
@@ -1190,6 +1191,9 @@ GET  /api/players (admin)                    Player directory page: `limit`, `of
                                             ps_username | status), `dir` (asc | desc); default name ascending; exact total
 POST /api/players (admin)                   Create registered or guest (`is_guest: true`) players
 POST /api/players/[id]/claim (admin)      Link Discord onto guest row (409 SOURCE_HAS_ACTIVITY if source has data; 409 SOURCE_NOT_ACTIVE if the source is banned or suspended)
+GET  /api/players/me/background             Player: own stored background (null until chosen) and what it resolves to (docs/backgrounds.md)
+PUT  /api/players/me/background             Player: replace own background; zod body, species checked against the Dex, 30 per minute,
+                                            expires the player's public reads
 POST /api/tournaments                       Rejects `season_id` — use phases API instead
 
 POST /api/validate-team         Validate a team against a ruleset; returns issues with
@@ -1305,6 +1309,7 @@ The admin navigation gets one item in the Competitions group, not `siteAdminOnly
 
 ```text
 POST /api/showdown/assertion                        (player)  Sign RSA-SHA256 PS login assertion (strict Origin CORS)
+GET  /api/showdown/background                       (player)  The player's resolved background for the PS client (strict Origin CORS, credentials)
 GET  /api/showdown/staff                            (service) Bearer SHOWDOWN_SYNC_SECRET: active staff ranks (~ / @ / %)
 GET  /api/showdown/formats                          (service) Bearer SHOWDOWN_SYNC_SECRET: [PLC] season + pool formats per live league, ruleset formats per live tournament
 POST /api/showdown/battle-result                    (webhook) HMAC-SHA256 (SHOWDOWN_WEBHOOK_SECRET, ±10m, 1 MiB cap): battle ingest
@@ -2093,7 +2098,7 @@ The cost caps, rate limits, per-turn limits and proposal lifetimes of §18.6 and
 |---|---|---|
 | `NEXT_PUBLIC_ENABLE_SHOWDOWN` | `false` | Shows the Showdown nav link and `/showdown` iframe when set to `true` with `NEXT_PUBLIC_SHOWDOWN_URL` |
 | `NEXT_PUBLIC_SHOWDOWN_URL` | unset | Origin of the self-hosted PS client (also added to CSP `frame-src`) |
-| `SHOWDOWN_CLIENT_ORIGIN` | unset | Exact allowed `Origin` for `POST /api/showdown/assertion` CORS |
+| `SHOWDOWN_CLIENT_ORIGIN` | unset | Exact allowed `Origin` for `POST /api/showdown/assertion` and `GET /api/showdown/background` CORS |
 | `SHOWDOWN_ASSERTION_KEY_ID` | unset | Numeric PS loginserver key id (e.g. `101`) |
 | `SHOWDOWN_ASSERTION_PRIVATE_KEY` | unset | Base64-encoded RSA-2048 private key PEM for signing PS login assertions |
 | `SHOWDOWN_SYNC_SECRET` | unset | Shared Bearer secret for `GET /api/showdown/staff` and `GET /api/showdown/formats` |

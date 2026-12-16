@@ -24,4 +24,6 @@ export default defineDe<typeof en>()({
   showdown_battle_id_invalid: 'Ungültige Showdown-Kampf-ID.',
   showdown_replay_not_found: 'Für diesen Showdown-Kampf gibt es kein Replay.',
   showdown_replay_log_failed: 'Das Showdown-Kampflog konnte nicht geladen werden.',
+  showdown_background_origin_forbidden: 'Diese Herkunft darf den Showdown-Hintergrund nicht laden.',
+  showdown_background_failed: 'Der Showdown-Hintergrund konnte nicht geladen werden.',
 });
