@@ -6,9 +6,11 @@ import {
   DEFAULT_ARRANGEMENT,
   DEFAULT_EFFECTS,
   EFFECTS,
+  headCentres,
   INKS,
   layoutFigures,
   MAX_FIGURES,
+  measureSpread,
   measureVisibility,
   surfaceFamily,
   type BackgroundSpec,
@@ -18,7 +20,7 @@ import {
   type Surface,
 } from '../engine';
 import { settleHeads } from '../engine/settle';
-import { CREAM, NIGHT, SURFACES, team } from './fixtures';
+import { CREAM, NIGHT, spreadProblems, SURFACES, team } from './fixtures';
 
 /** A head counts as visible when at least this share of it is on screen, uncovered and in front. */
 const VISIBLE = 0.6;
@@ -58,11 +60,12 @@ describe('every figure stays visible', () => {
 describe('measureVisibility', () => {
   const surface: Surface = { width: 400, height: 300, dpr: 1, zone: { x: 0, y: 0, w: 400, h: 300 } };
 
-  it('reports a head under a covered rect as hidden', () => {
+  it('counts a head under a covered rect as seen through the plate, not in the open', () => {
     const covered: Surface = { ...surface, covered: [{ x: 0, y: 0, w: 400, h: 300 }] };
     const [v] = measureVisibility(composeBackground(halftone(1, 'single', 'light'), covered, { trackOwner: true }), covered);
     expect(v.onCanvas).toBeGreaterThan(0.99);
-    expect(v.head).toBe(0);
+    expect(v.head).toBeGreaterThan(0.99);
+    expect(v.open).toBe(0);
   });
 
   it('reports a head another figure owns as hidden', () => {
@@ -83,31 +86,74 @@ describe('measureVisibility', () => {
 describe('settleHeads', () => {
   const surface: Surface = { width: 400, height: 300, dpr: 1, zone: { x: 0, y: 0, w: 400, h: 300 }, covered: [{ x: 0, y: 0, w: 200, h: 300 }] };
   const [figure] = team(1);
-  const base: Placement = { figure: 0, anchor: 'head', x: -80, y: -60, height: 200, maxWidth: 400, rotation: 0, fade: 0, layer: 0, ring: true };
+  const plates = [figure.plate, figure.plate];
+  const base: Placement = { figure: 1, anchor: 'head', x: -80, y: -60, height: 200, maxWidth: 400, rotation: 0, fade: 0, layer: 0, ring: true };
 
-  it('moves an off-screen head onto the free part of the surface', () => {
-    const [p] = settleHeads([base], [figure.plate], surface);
+  it('moves an off-screen head the least distance onto the surface, a see-through plate included', () => {
+    const [p] = settleHeads([base], plates, surface);
     const r = 200 * 0.16;
-    expect(p.x).toBeGreaterThanOrEqual(200 + r - 0.5);
+    expect(p.x).toBeGreaterThanOrEqual(r - 0.5);
+    expect(p.x).toBeLessThan(200);
     expect(p.y).toBeGreaterThanOrEqual(r - 0.5);
+  });
+
+  it('leaves a head under a covered rect where the layout put it, so plates do not herd heads into the gaps', () => {
+    const under = { ...base, x: 100, y: 150 };
+    expect(settleHeads([under], plates, surface)[0]).toBe(under);
+  });
+
+  it('moves the lead off a plate into the nearest open span that holds its head', () => {
+    const [p] = settleHeads([{ ...base, figure: 0, layer: 10, x: 150, y: 150 }], plates, surface);
+    expect(p.x).toBeCloseTo(200 + 200 * 0.16, 1);
+    expect(p.y).toBe(150);
+  });
+
+  it('leaves the lead under a plate when no open span is wide enough', () => {
+    const narrow: Surface = { ...surface, covered: [{ x: 0, y: 0, w: 380, h: 300 }] };
+    const lead = { ...base, figure: 0, layer: 10, x: 150, y: 150 };
+    expect(settleHeads([lead], plates, narrow)[0]).toBe(lead);
   });
 
   it('leaves a head that is already visible where the layout put it', () => {
     const ok = { ...base, x: 300, y: 150 };
-    expect(settleHeads([ok], [figure.plate], surface)[0]).toBe(ok);
+    expect(settleHeads([ok], plates, surface)[0]).toBe(ok);
   });
 
   it('moves a card with its figure', () => {
     const card = [{ x: -100, y: -100 }, { x: 0, y: -100 }, { x: 0, y: 0 }, { x: -100, y: 0 }] as const;
-    const [p] = settleHeads([{ ...base, card }], [figure.plate], surface);
+    const [p] = settleHeads([{ ...base, card }], plates, surface);
     expect(p.card![0].x - card[0].x).toBeCloseTo(p.x - base.x, 6);
     expect(p.card![2].y - card[2].y).toBeCloseTo(p.y - base.y, 6);
   });
 
-  it('holds a head wider than a phone margin against the screen edge', () => {
+  it('keeps a head wider than a phone margin on screen at the edge it came from', () => {
     const phone: Surface = { width: 390, height: 800, dpr: 1, zone: { x: 0, y: 0, w: 390, h: 800 }, covered: [{ x: 60, y: 0, w: 270, h: 800 }], fit: 'edges' };
-    const [p] = settleHeads([{ ...base, x: 100, y: 400, height: 500 }], [figure.plate], phone);
+    const [p] = settleHeads([{ ...base, x: -60, y: 400, height: 500 }], plates, phone);
     expect(p.x).toBeCloseTo(500 * 0.16, 1);
+  });
+});
+
+describe('figures spread over the whole surface', () => {
+  for (const [name, surface] of Object.entries(SURFACES)) {
+    for (const arrangement of ARRANGEMENTS.filter((a) => a !== 'single')) {
+      it(`${name} · ${arrangement}, 3 to 6 Pokémon`, () => {
+        const family = surfaceFamily(surface);
+        for (let n = 3; n <= MAX_FIGURES; n++) {
+          const spread = measureSpread(headCentres(composeBackground(halftone(n, arrangement, 'light'), surface), surface), surface.zone);
+          expect({ n, problems: spreadProblems(spread, family) }).toEqual({ n, problems: [] });
+        }
+      });
+    }
+  }
+
+  it('flags heads piled into one spot', () => {
+    const zone = SURFACES.profileHeader.zone;
+    const cluster = [0.48, 0.52, 0.56, 0.6].map((u, i) => ({ x: zone.w * u, y: zone.h * (0.3 + i * 0.1) }));
+    const spread = measureSpread(cluster, zone);
+    expect(spread.columns).toBe(1);
+    expect(spreadProblems(spread, 'landscape')).toHaveLength(2);
+    expect(spreadProblems(measureSpread([{ x: 40, y: 100 }, { x: 40, y: 600 }], SURFACES.showdownPhone.zone), 'edges')).toEqual(['heads on one side only']);
+    expect(spreadProblems(measureSpread([{ x: 400, y: 100 }, { x: 500, y: 200 }], SURFACES.showdownDesktop.zone), 'portrait')).toEqual(['heads in one half only']);
   });
 });
 

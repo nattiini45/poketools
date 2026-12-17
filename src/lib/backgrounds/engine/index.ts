@@ -1,7 +1,7 @@
 export * from './types';
 export { composeBackground, BackgroundSpecError, type ComposeOptions, type ComposeResult } from './compose';
 export { layoutFigures, surfaceFamily, SKEW } from './layout';
-export { measureVisibility, type FigureVisibility } from './visibility';
+export { headCentres, measureSpread, measureVisibility, type FigureSpread, type FigureVisibility } from './visibility';
 export { cellFor, resolveFrame } from './figure';
 export { Raster } from './raster';
 export {
