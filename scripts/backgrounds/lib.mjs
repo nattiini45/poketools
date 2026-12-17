@@ -47,6 +47,9 @@ function rel(root, path) {
  */
 export const TWO_D_ONLY = {
   ekans: 'bind pose without an idle clip: a straight vertical stick',
+  arbok: 'bind pose without an idle clip: a straight vertical stick',
+  dratini: 'bind pose without an idle clip: a straight vertical stick',
+  dragonair: 'bind pose without an idle clip: a straight vertical stick',
   serperior: 'bind pose without an idle clip: a straight vertical stick',
   eelektrik: 'bind pose without an idle clip: a straight vertical stick',
   quaquaval: 'bind pose: a tiny head on a long line',

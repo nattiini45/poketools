@@ -75,7 +75,7 @@ describe('collectInputs', () => {
       { id: 'geodudealola', reason: 'the file is the regular model, not the alolan form' },
       { id: 'ekans', reason: TWO_D_ONLY.ekans },
     ]);
-    const folder = figureFolder({ 'regular/1.glb': 'one', 'regular/133.glb': 'eevee' });
+    const folder = figureFolder({ 'regular/1.glb': 'one', 'regular/24.glb': 'arbok', 'regular/133.glb': 'eevee', 'regular/147.glb': 'dratini', 'regular/148.glb': 'dragonair' });
     expect(collectInputs(folder.root, folder.src).map((i) => i.id)).toEqual(['bulbasaur']);
   });
 
