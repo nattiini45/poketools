@@ -26,9 +26,8 @@ node scripts/backgrounds/bake-plates.mjs --render --expect-plan public/models/ba
   with its species, types, size and **focus** (the estimated head centre, which layouts keep on
   screen). A plate whose source hash and renderer version are unchanged is reused, not re-rendered.
   Bump `RENDERER_VERSION` in `lib.mjs` when the render or the focus estimate changes.
-- **Never committed, never published.** `public/models/backgrounds/` is git-ignored, like the
-  figures it is baked from. Nothing here uploads: publishing plates to Storage is a separate,
-  owner-approved step that does not exist yet (AGENTS.md, "Automation never spends the Supabase quota").
+- **Never committed.** `public/models/backgrounds/` is git-ignored, like the figures it is baked from. The bake
+  scripts upload nothing; `publish-plates.mjs` (below) is the one step that writes to Storage.
 
 ## 2D plates from Pokémon HOME renders
 
@@ -64,3 +63,22 @@ checks every baked plate in every slot of every arrangement:
 ```bash
 BACKGROUND_PLATES=1 npx vitest run src/lib/backgrounds/__tests__/baked-plates.test.ts
 ```
+
+## Publishing
+
+```bash
+# 1. DRY RUN (default): checks the bake, lists the objects, writes <from>/publish-plan.json; reads no env
+node scripts/backgrounds/publish-plates.mjs [--from public/models/backgrounds]
+# 2. LIVE, with a maintainer's approval only: refuses unless the bake still equals the dry run's plan
+node scripts/backgrounds/publish-plates.mjs --live --expect-plan public/models/backgrounds/publish-plan.json
+```
+
+- **Where.** The public bucket `world-assets`, prefix `backgrounds/`: `backgrounds/<form>/<dexId>.<hash>.webp`,
+  `backgrounds/2d/<id>.<hash>.webp` and `backgrounds/plates.v1.json`. `NEXT_PUBLIC_BACKGROUND_PLATES_URL` (and the
+  Showdown client's `Config.plcBackgroundPlatesUrl`) is `<supabase url>/storage/v1/object/public/world-assets/backgrounds`;
+  the live run prints it.
+- **Checks.** Every plate the manifest lists must exist and its name must carry the sha256 of its bytes.
+- **Order and caching.** Plates first, content-hashed, `max-age=31536000`, uploaded with `upsert: false`: a hashed
+  name that already exists holds the same bytes and is counted, never overwritten. `plates.v1.json` goes last with
+  `max-age=0`, and only when every plate is there. `--live` reads `NEXT_PUBLIC_SUPABASE_URL` and
+  `SUPABASE_SERVICE_ROLE_KEY` from the environment or `.env.local`.

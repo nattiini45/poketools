@@ -190,8 +190,9 @@ engine) keep working unchanged. Details and commands: [scripts/backgrounds/READM
   suite measures 2D heads like 3D ones.
 
 Every plate gets a content-hashed name and `plates.v1.json` comes last. Surfaces need no change for 2D plates: the
-manifest source finds them by species id like any other. Plates are local only for now; publishing them is a
-separate, owner-approved step.
+manifest source finds them by species id like any other. Publishing them is a separate, owner-approved step:
+`scripts/backgrounds/publish-plates.mjs` puts them in the public `world-assets` bucket under `backgrounds/`, plates
+first with a one-year cache and never overwritten, `plates.v1.json` last with `max-age=0` (scripts/backgrounds/README.md).
 
 ## Testing
 

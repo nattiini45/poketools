@@ -9,7 +9,7 @@
  * Dry run (default) lists the inputs with their sha256 and writes `bake-plan.json`; it renders
  * nothing. `--render` refuses unless the inputs still equal that plan, renders in headless Chrome,
  * writes content-hashed plates and writes `plates.v1.json` last. Nothing is uploaded: publishing
- * plates is a separate, owner-approved step that does not exist yet.
+ * plates is a separate, owner-approved step (publish-plates.mjs).
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
