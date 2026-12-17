@@ -4,7 +4,7 @@
  * viewer in embed mode for that game only. Nothing is framed before the click, one player is open at a
  * time, and a replay that can't play shows a calm fallback with the ↗ link instead of a broken frame.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withI18n } from '@/test/i18n';
@@ -36,6 +36,12 @@ function card(g: GameSummary) {
 function showdownHost(url: string | null) {
   vi.stubEnv('NEXT_PUBLIC_ENABLE_SHOWDOWN', url ? 'true' : 'false');
   vi.stubEnv('NEXT_PUBLIC_SHOWDOWN_URL', url ?? '');
+}
+
+const RESULTS = 'No detailed stats available for this game.';
+
+function gameHeader() {
+  return document.querySelector('[aria-expanded][role="button"]') as HTMLElement;
 }
 
 function frames() {
@@ -76,18 +82,66 @@ describe('GameDetailCard replay player', () => {
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
-  it('opens without folding the card body, and closes again', async () => {
+  it('unfolds a folded card when Watch is pressed, and closes only the replay again', async () => {
     const user = userEvent.setup();
     render(withI18n(card(game('g1', 1, VIEWER_URL))));
-    const header = document.querySelector('[aria-expanded][role="button"]') as HTMLElement;
+    const header = gameHeader();
     expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(RESULTS)).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Watch replay' }));
-    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(header.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByTitle('Replay of game 1').getAttribute('src')).toBe(`${VIEWER_URL}?embed=1&theme=light`);
+    expect(screen.getByText(RESULTS)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Close replay' }));
     expect(frames()).toHaveLength(0);
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(RESULTS)).toBeTruthy();
+  });
+
+  it('folds the open replay away with the results, and shows both again on unfold', async () => {
+    const user = userEvent.setup();
+    render(withI18n(card(game('g1', 1, PS_URL))));
+    const header = gameHeader();
+    await user.click(screen.getByRole('button', { name: 'Watch replay' }));
+    expect(frames()).toHaveLength(1);
+
+    await user.click(header);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    await waitFor(() => expect(frames()).toHaveLength(0));
+    expect(screen.queryByText(RESULTS)).toBeNull();
+    expect(screen.queryByText('Starts at turn 0. The result shows only when you play it.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Watch replay' })).toBeTruthy();
+
+    await user.click(header);
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTitle('Replay of game 1')).toBeTruthy();
+    expect(screen.getByText(RESULTS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close replay' })).toBeTruthy();
+  });
+
+  it('unfolds a card folded with its replay open when Watch is pressed, and plays it', async () => {
+    const user = userEvent.setup();
+    render(withI18n(card(game('g1', 1, PS_URL))));
+    const header = gameHeader();
+    await user.click(screen.getByRole('button', { name: 'Watch replay' }));
+    await user.click(header);
+    await waitFor(() => expect(frames()).toHaveLength(0));
+
+    await user.click(screen.getByRole('button', { name: 'Watch replay' }));
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(frames()).toHaveLength(1);
+    expect(screen.getByText(RESULTS)).toBeTruthy();
+  });
+
+  it('unfolds with Watch from the keyboard', async () => {
+    const user = userEvent.setup();
+    render(withI18n(card(game('g1', 1, PS_URL))));
+    screen.getByRole('button', { name: 'Watch replay' }).focus();
+    await user.keyboard('{Enter}');
+    expect(gameHeader().getAttribute('aria-expanded')).toBe('true');
+    expect(frames()).toHaveLength(1);
   });
 
   it('closes the open player when another game is watched', async () => {

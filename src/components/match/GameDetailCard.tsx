@@ -163,6 +163,7 @@ export default function GameDetailCard({
   const t = useT(matchMessages);
   const tEnum = useT(enumMessages);
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const [bodyLeaving, setBodyLeaving] = useState(false);
   const [editing, setEditing] = useState(false);
 
   const p1Stats = stats.filter((s) => s.player_id === player1Id);
@@ -181,7 +182,6 @@ export default function GameDetailCard({
   const showdownOrigin = getShowdownPublicUrl();
   const embedSource = replayEmbedSource(game.replay_url, showdownOrigin);
   const replay = useReplayDisclosure(game.id);
-  const revealRef = useRevealWhenOpened<HTMLDivElement>(replay.open);
 
   function handleEditClick() {
     setCollapsed(false);
@@ -198,26 +198,35 @@ export default function GameDetailCard({
 
   // Body is forced expanded while editing so the admin always sees their form.
   const bodyExpanded = !collapsed || editing;
+  const replayShown = replay.open && (bodyExpanded || bodyLeaving);
+  const revealRef = useRevealWhenOpened<HTMLDivElement>(replayShown);
+
+  function toggleBody() {
+    if (editing) return;
+    if (bodyExpanded) setBodyLeaving(true);
+    setCollapsed(bodyExpanded);
+  }
+
+  function handleReplayOpenChange(next: boolean) {
+    if (next) setCollapsed(false);
+    replay.setOpen(next);
+  }
 
   const linkClass =
     'inline-flex min-h-6 items-center rounded-[3px] text-body font-[550] text-accent-ink hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus';
 
   return (
     <Card ref={revealRef} variant="outlined" padding="md" className={REPLAY_REVEAL_CLASS}>
-      <ReplayRoot enabled={Boolean(embedSource && showdownOrigin)} open={replay.open} onOpenChange={replay.setOpen}>
+      <ReplayRoot enabled={Boolean(embedSource && showdownOrigin)} open={replayShown} onOpenChange={handleReplayOpenChange}>
         {/* Header — clickable region toggles collapse; action buttons stop propagation */}
         <div
           role="button"
           tabIndex={0}
-          onClick={() => {
-            if (editing) return;
-            setCollapsed((prev) => !prev);
-          }}
+          onClick={toggleBody}
           onKeyDown={(e) => {
-            if (editing) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              setCollapsed((prev) => !prev);
+              toggleBody();
             }
           }}
           className="flex min-h-11 w-full cursor-pointer select-none items-center justify-between gap-3 rounded-[3px] text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-poke-focus"
@@ -299,19 +308,8 @@ export default function GameDetailCard({
           </div>
         </div>
 
-        {embedSource && showdownOrigin && (
-          <CollapsiblePanel className="mt-3" data-export-hide>
-            <ReplayPlayer
-              source={embedSource}
-              showdownOrigin={showdownOrigin}
-              title={t('replayPlayer.frameTitle', { n: game.game_number })}
-              linkHref={replayHref}
-            />
-          </CollapsiblePanel>
-        )}
-
-        {/* Body — collapsible */}
-        <AnimatePresence initial={false}>
+        {/* Body — collapsible, the replay player included */}
+        <AnimatePresence initial={false} onExitComplete={() => setBodyLeaving(false)}>
           {bodyExpanded && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
@@ -320,6 +318,16 @@ export default function GameDetailCard({
               transition={{ duration: DURATION.state, ease: EASE.standard }}
               style={{ overflow: 'hidden' }}
             >
+              {embedSource && showdownOrigin && (
+                <CollapsiblePanel className="mt-3" data-export-hide>
+                  <ReplayPlayer
+                    source={embedSource}
+                    showdownOrigin={showdownOrigin}
+                    title={t('replayPlayer.frameTitle', { n: game.game_number })}
+                    linkHref={replayHref}
+                  />
+                </CollapsiblePanel>
+              )}
               {editing ? (
                 <GameDetailEditForm
                   gameId={game.id}
