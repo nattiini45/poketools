@@ -6,6 +6,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Dex } from '@pkmn/dex';
+import homeNames from '../../src/lib/pkmn/home-names.json' with { type: 'json' };
 import { sha256, toID } from './lib.mjs';
 
 /** The HOME renders the site's `home` sprite style shows (`SPRITE_SOURCES.home` in src/lib/pkmn/sprite-styles.ts). */
@@ -22,22 +23,33 @@ export const CACHE_INDEX = 'index.json';
 const NON_STANDARD = new Set(['CAP', 'Custom', 'LGPE', 'Pokestar']);
 
 /**
- * The URL `homeSpriteUrl(name)` builds (src/lib/pkmn/sprite-styles.ts, `normalizeName` in src/lib/pkmn/sprites.ts),
- * restated here because a plain Node script cannot import TypeScript; __tests__/home.test.mjs checks that the two agree
- * for every species.
+ * The URL `homeSpriteUrl(name)` builds (src/lib/pkmn/sprite-styles.ts: `homeRenderName` and `normalizeName` in
+ * src/lib/pkmn/sprites.ts, with the same `home-names.json`), restated here because a plain Node script cannot import
+ * TypeScript; __tests__/home.test.mjs checks that the two agree for every species.
  */
 export function homeRenderUrl(name) {
+  return `${HOME_BASE}/normal/${homeRenderName(name)}.png`;
+}
+
+function normalizeName(name) {
   let n = String(name).toLowerCase();
   n = n.replace(/nidoran\s*[♀f]/i, 'nidoran-f').replace(/nidoran\s*[♂m]/i, 'nidoran-m');
   n = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  n = n.replace(/[.']+/g, '').replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '');
+  n = n.replace(/[.'\u2018\u2019]+/g, '').replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '');
   for (const [abbrev, expanded] of [['-galar', '-galarian'], ['-alola', '-alolan'], ['-hisui', '-hisuian'], ['-paldea', '-paldean']]) {
     if (n.endsWith(abbrev)) {
       n = n.slice(0, -abbrev.length) + expanded;
       break;
     }
   }
-  return `${HOME_BASE}/normal/${n}.png`;
+  return n;
+}
+
+function homeRenderName(name) {
+  let n = normalizeName(name);
+  if (n.endsWith('-totem')) n = normalizeName(n.slice(0, -'-totem'.length));
+  if (homeNames[n]) return homeNames[n];
+  return n.endsWith('-gmax') ? `${n.slice(0, -'-gmax'.length)}-gigantamax` : n;
 }
 
 /** Every species a player may put in a background (`backgroundSpeciesId` in src/lib/backgrounds/species.ts). */
@@ -87,16 +99,32 @@ export function homePlanMismatch(expected, actual) {
   return null;
 }
 
-/** Counts for the dry run and the report. `index` is the cache index: id -> { status: 200 | 404, ... }. */
+/**
+ * The cache entry for a target: its own, or another id's entry for the same URL (two species that share one render,
+ * such as a totem and its form, fetch it once). Returns { id, entry } or null.
+ */
+export function cachedFor(index, target) {
+  const own = index[target.id];
+  if (own?.url === target.url) return { id: target.id, entry: own };
+  for (const [id, entry] of Object.entries(index)) if (entry?.url === target.url && entry.status === 200) return { id, entry };
+  for (const [id, entry] of Object.entries(index)) if (entry?.url === target.url) return { id, entry };
+  return null;
+}
+
+/** Counts for the dry run and the report. `index` is the cache index: id -> { url, status: 200 | 404, ... }. */
 export function planSummary(plan, index) {
   const s = { targets: plan.targets.length, base: 0, forms: 0, cached: 0, knownMissing: 0, toFetch: 0 };
+  const planned = new Set();
   for (const t of plan.targets) {
     if (t.isForm) s.forms++;
     else s.base++;
-    const c = index[t.id];
-    if (c?.url === t.url && c.status === 200) s.cached++;
-    else if (c?.url === t.url && c.status === 404) s.knownMissing++;
-    else s.toFetch++;
+    const c = cachedFor(index, t)?.entry;
+    if (c?.status === 200) s.cached++;
+    else if (c?.status === 404) s.knownMissing++;
+    else if (!planned.has(t.url)) {
+      planned.add(t.url);
+      s.toFetch++;
+    } else s.cached++;
   }
   return s;
 }

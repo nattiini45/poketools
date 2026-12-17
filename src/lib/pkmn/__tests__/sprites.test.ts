@@ -5,6 +5,7 @@ import {
   getItemSpriteUrl,
   getCategorySpriteUrl,
   getBaseFormName,
+  homeRenderName,
 } from '../sprites';
 import { homeSpriteUrl } from '../sprite-styles';
 
@@ -82,6 +83,46 @@ describe('normalizeName', () => {
 
   it('does not expand if suffix does not match', () => {
     expect(normalizeName('Rotom-Wash')).toBe('rotom-wash');
+  });
+});
+
+// ─── homeRenderName ───────────────────────────────────────────────
+
+describe('homeRenderName', () => {
+  it('strips the typographic apostrophe @pkmn/dex uses (Farfetch’d)', () => {
+    expect(homeRenderName('Farfetch’d')).toBe('farfetchd');
+    expect(homeRenderName('Farfetch’d-Galar')).toBe('farfetchd-galarian');
+    expect(homeRenderName('Sirfetch’d')).toBe('sirfetchd');
+    expect(getBaseFormName('Farfetch’d-Galar')).toBe('farfetchd');
+  });
+
+  it('names G-Max forms -gigantamax', () => {
+    expect(homeRenderName('Charizard-Gmax')).toBe('charizard-gigantamax');
+    expect(homeRenderName('Urshifu-Gmax')).toBe('urshifu-single-strike-gigantamax');
+    expect(homeRenderName('Toxtricity-Low-Key-Gmax')).toBe('toxtricity-gigantamax');
+  });
+
+  it('draws a totem like its non-totem form', () => {
+    expect(homeRenderName('Raticate-Alola-Totem')).toBe('raticate-alolan');
+    expect(homeRenderName('Mimikyu-Busted-Totem')).toBe('mimikyu-busted');
+    expect(homeRenderName('Kommo-o-Totem')).toBe('kommo-o');
+  });
+
+  it('uses PokemonDB names for caps, breeds, female forms, Minior cores and riders', () => {
+    expect(homeRenderName('Pikachu-Original')).toBe('pikachu-original-cap');
+    expect(homeRenderName('Pikachu-Alola')).toBe('pikachu-alola-cap');
+    expect(homeRenderName('Tauros-Paldea-Combat')).toBe('tauros-paldean-combat-breed');
+    expect(homeRenderName('Meowstic-F')).toBe('meowstic-female');
+    expect(homeRenderName('Minior')).toBe('minior-red-core');
+    expect(homeRenderName('Minior-Meteor')).toBe('minior-meteor');
+    expect(homeRenderName('Calyrex-Shadow')).toBe('calyrex-shadow-rider');
+    expect(homeRenderName('Darmanitan-Galar-Zen')).toBe('darmanitan-galarian-zen');
+  });
+
+  it('leaves names PokemonDB already matches alone', () => {
+    expect(homeRenderName('Rattata-Alola')).toBe('rattata-alolan');
+    expect(homeRenderName('Charizard-Mega-X')).toBe('charizard-mega-x');
+    expect(homeRenderName('Tauros-Paldea')).toBe('tauros-paldean');
   });
 });
 

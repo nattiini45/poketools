@@ -13,12 +13,13 @@
  * `home-missing.json` (the species HOME has no render for) and writes `plates.v1.json` last. Nothing is uploaded.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import {
   buildHomePlan,
+  cachedFor,
   estimateHomeFocus,
   CACHE_INDEX,
   HOME_BAKE_VERSION,
@@ -69,8 +70,20 @@ function writeAtomic(file, bytes) {
   renameSync(`${file}.part`, file);
 }
 
+/** Gives every target whose URL another id already fetched that id's cache entry (and PNG), so a URL is fetched once. */
+function shareCached(plan, cacheDir, index) {
+  for (const t of plan.targets) {
+    const hit = cachedFor(index, t);
+    if (!hit || hit.id === t.id) continue;
+    if (hit.entry.status === 200) copyFileSync(join(cacheDir, `${hit.id}.png`), join(cacheDir, `${t.id}.png`));
+    index[t.id] = { ...hit.entry };
+  }
+}
+
 async function fetchMissing(plan, cacheDir, index) {
-  const todo = plan.targets.filter((t) => index[t.id]?.url !== t.url);
+  shareCached(plan, cacheDir, index);
+  const seen = new Set();
+  const todo = plan.targets.filter((t) => index[t.id]?.url !== t.url && !seen.has(t.url) && seen.add(t.url));
   const failed = [];
   let done = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,6 +102,8 @@ async function fetchMissing(plan, cacheDir, index) {
     process.stdout.write(`\rfetched ${done}/${todo.length} ${t.id}            `);
   });
   if (todo.length) process.stdout.write('\n');
+  shareCached(plan, cacheDir, index);
+  writeAtomic(join(cacheDir, CACHE_INDEX), JSON.stringify(index, null, 1) + '\n');
   return { fetched: todo.length - failed.length, failed };
 }
 

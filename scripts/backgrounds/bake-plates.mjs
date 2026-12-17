@@ -98,11 +98,13 @@ async function main() {
   const srcRoot = insideRoot(args.src);
   const outDir = insideRoot(args.out);
   const source = { dir: args.src.replace(/\\/g, '/').replace(/\/+$/, '') };
-  const plan = buildPlan(collectInputs(ROOT, srcRoot), source);
+  const excluded = [];
+  const plan = buildPlan(collectInputs(ROOT, srcRoot, excluded), source);
   if (!args.render) {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, PLAN_NAME), JSON.stringify(plan, null, 2) + '\n');
     console.log(`DRY RUN: ${plan.inputs.length} figures from ${source.dir} -> ${args.out} (renderer v${RENDERER_VERSION}, max ${PLATE_MAX} px).`);
+    if (excluded.length) console.log(`Left to the HOME bake (no 3D plate): ${excluded.map((e) => e.id).join(', ')}.`);
     console.log(`Plan written to ${join(args.out, PLAN_NAME)}. Render with: --render --expect-plan ${join(args.out, PLAN_NAME)}`);
     return;
   }

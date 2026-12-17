@@ -181,7 +181,9 @@ engine) keep working unchanged. Details and commands: [scripts/backgrounds/READM
 - **3D** (`bake-plates.mjs`, primary): a toon render of each 3D figure. A dry run writes a plan, `--render
   --expect-plan` refuses unless the inputs still match it.
 - **2D** (`bake-home.mjs`, the fallback): for every species a player may pick (`backgroundSpeciesId`) without a 3D
-  plate, the Pokémon HOME render at the URL the site's `home` sprite style builds (`homeSpriteUrl`). Each render is
+  plate, the Pokémon HOME render at the URL the site's `home` sprite style builds (`homeSpriteUrl`, under PokemonDB's
+  name for the form: `homeRenderName`). Figures whose GLB makes no usable plate (`TWO_D_ONLY`, or a world figure that
+  is another form's model) get no 3D plate and land here. Each render is
   fetched once into a git-ignored cache (a 404 is cached too), with an identifying User-Agent, at most 2 requests in
   flight and backoff on 429 and 5xx; a re-run fetches nothing. The head point comes from `estimateHomeFocus`, built
   for posed renders (coils, wings, tails). Species HOME has no render for are listed in `home-missing.json` and keep

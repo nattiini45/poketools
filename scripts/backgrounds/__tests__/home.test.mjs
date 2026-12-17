@@ -7,6 +7,7 @@ import { backgroundSpeciesId } from '../../../src/lib/backgrounds/species';
 import {
   backgroundSpecies,
   buildHomePlan,
+  cachedFor,
   estimateHomeFocus,
   HOME_BAKE_VERSION,
   homePlanMismatch,
@@ -40,6 +41,24 @@ describe('homeRenderUrl', () => {
     const differ = species.filter((s) => homeRenderUrl(s.species) !== homeSpriteUrl(s.species));
     expect(differ.map((s) => s.species)).toEqual([]);
     expect(homeRenderUrl('Zoroark-Hisui')).toBe('https://img.pokemondb.net/sprites/home/normal/zoroark-hisuian.png');
+  });
+});
+
+describe('cachedFor and planSummary', () => {
+  it('fetches a URL once: a target reuses another id\'s render of the same URL, and two new targets share one fetch', () => {
+    const plan = buildHomePlan(new Set(), ['Raticate-Alola', 'Raticate-Alola-Totem', 'Toxtricity-Gmax', 'Toxtricity-Low-Key-Gmax', 'Clefable-Mega']);
+    const url = (id) => plan.targets.find((t) => t.id === id).url;
+    expect(url('raticatealolatotem')).toBe(url('raticatealola'));
+    expect(url('toxtricitylowkeygmax')).toBe(url('toxtricitygmax'));
+    const index = { raticatealola: { url: url('raticatealola'), status: 200 }, clefablemega: { url: url('clefablemega'), status: 404 } };
+    expect(cachedFor(index, plan.targets.find((t) => t.id === 'raticatealolatotem'))).toEqual({ id: 'raticatealola', entry: index.raticatealola });
+    expect(cachedFor(index, plan.targets.find((t) => t.id === 'toxtricitygmax'))).toBeNull();
+    expect(planSummary(plan, index)).toMatchObject({ targets: 5, knownMissing: 1, toFetch: 1, cached: 3 });
+  });
+
+  it('refetches a target whose URL changed', () => {
+    const plan = buildHomePlan(new Set(), ['Meowstic-F']);
+    expect(planSummary(plan, { meowsticf: { url: 'https://img.pokemondb.net/sprites/home/normal/meowstic-f.png', status: 404 } })).toMatchObject({ toFetch: 1, knownMissing: 0 });
   });
 });
 

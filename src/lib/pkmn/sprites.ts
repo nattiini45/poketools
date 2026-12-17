@@ -4,6 +4,8 @@
  * base URL (docs/pkmn.md, "Sprite styles"); item and move-category icons stay here.
  */
 
+import homeNames from './home-names.json';
+
 /**
  * Normalizes a Pokémon name for PokemonDB HOME sprite URLs.
  * Lowercase, strip non-alphanumeric (keep hyphens), handle Nidoran gender forms.
@@ -24,7 +26,7 @@ export function normalizeName(name: string): string {
 
   // Replace spaces/dots/special chars with hyphens, then collapse & trim hyphens
   normalized = normalized
-    .replace(/[.']+/g, '')           // strip apostrophes and dots (Farfetch'd → farfetchd, Mr. Mime → mr mime)
+    .replace(/[.'\u2018\u2019]+/g, '') // strip apostrophes (ASCII and typographic) and dots (Farfetch’d → farfetchd, Mr. Mime → mr mime)
     .replace(/[^a-z0-9-]/g, '-')     // non-alphanumeric → hyphen
     .replace(/-{2,}/g, '-')          // collapse consecutive hyphens
     .replace(/^-|-$/g, '');          // trim leading/trailing hyphens
@@ -44,6 +46,21 @@ export function normalizeName(name: string): string {
   }
 
   return normalized;
+}
+
+/**
+ * The name of a Pokémon's render on PokemonDB's HOME sprite set. `normalizeName`, then:
+ *  - a totem is drawn like its non-totem form (`raticate-alola-totem` → `raticate-alolan`);
+ *  - the forms PokemonDB names differently (`home-names.json`: caps, breeds, `-female`, Minior cores, riders), and
+ *    forms that share their art with another (`greninja-bond` → `greninja`);
+ *  - `-gmax` → `-gigantamax`.
+ */
+export function homeRenderName(name: string): string {
+  let n = normalizeName(name);
+  if (n.endsWith('-totem')) n = normalizeName(n.slice(0, -'-totem'.length));
+  const renamed = (homeNames as Record<string, string>)[n];
+  if (renamed) return renamed;
+  return n.endsWith('-gmax') ? `${n.slice(0, -'-gmax'.length)}-gigantamax` : n;
 }
 
 /**

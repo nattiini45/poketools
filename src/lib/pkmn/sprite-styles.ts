@@ -28,7 +28,7 @@
 
 import broadcastMapJson from './sprite-maps/broadcast.json';
 import showdownIdsJson from './sprite-maps/showdown-ids.json';
-import { getBaseFormName, normalizeName } from './sprites';
+import { getBaseFormName, homeRenderName, normalizeName } from './sprites';
 
 // ─── Styles and preferences ────────────────────────────────────────
 
@@ -220,9 +220,13 @@ export function spriteFallbackChain(style: SpriteStyle): SpriteStyle[] {
   return style === 'home' ? ['home'] : [style, 'home'];
 }
 
-/** HOME render URL (always available for a non-empty name). */
+/** HOME render URL (always available for a non-empty name), under PokemonDB's name for it (`homeRenderName`). */
 export function homeSpriteUrl(name: string, options: { shiny?: boolean } = {}): string {
-  return `${SPRITE_SOURCES.home}/${options.shiny ? 'shiny' : 'normal'}/${normalizeName(name)}.png`;
+  return homeUrl(homeRenderName(name), options);
+}
+
+function homeUrl(file: string, options: { shiny?: boolean }): string {
+  return `${SPRITE_SOURCES.home}/${options.shiny ? 'shiny' : 'normal'}/${file}.png`;
 }
 
 export function createSpriteResolver(deps: { broadcastMap: BroadcastMap; spritesBase: string | null }): SpriteResolver {
@@ -258,6 +262,7 @@ export function createSpriteResolver(deps: { broadcastMap: BroadcastMap; sprites
     };
     if (name) {
       for (const s of spriteFallbackChain(style)) push(urlFor(s, name, options));
+      push(homeUrl(normalizeName(name), options));
       const base = getBaseFormName(name);
       if (base) push(homeSpriteUrl(base, options));
     }

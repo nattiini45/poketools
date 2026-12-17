@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { alphaBounds, buildPlan, collectInputs, estimateFocus, PLATE_MAX, plateFileName, planMismatch, RENDERER_VERSION, reusableEntry, sha256, speciesFor } from '../lib.mjs';
+import { alphaBounds, buildPlan, collectInputs, estimateFocus, PLATE_MAX, plateFileName, planMismatch, RENDERER_VERSION, reusableEntry, sha256, speciesFor, TWO_D_ONLY } from '../lib.mjs';
 
 const roots = [];
 function tempRoot() {
@@ -60,6 +60,23 @@ describe('collectInputs', () => {
     const { root, src } = figureFolder({ 'f/1.abc.glb': 'one' });
     writeFileSync(join(src, 'manifest.v3.json'), JSON.stringify({ figures: [{ species: 'Bulbasaur', dexId: 1, form: 'regular', file: 'f/1.abc.glb' }] }));
     expect(collectInputs(root, src)).toEqual([{ id: 'bulbasaur', species: 'Bulbasaur', dexId: 1, form: 'regular', types: ['Grass', 'Poison'], src: 'figures/f/1.abc.glb', srcSha256: sha256(Buffer.from('one')) }]);
+  });
+
+  it('leaves a figure whose file is another form\'s model, and every TWO_D_ONLY species, to the HOME bake', () => {
+    const { root, src } = figureFolder({ 'f/1.glb': 'one', 'f/74.glb': 'rock', 'f/23.glb': 'snake', 'regular/133.glb': 'x' });
+    writeFileSync(join(src, 'manifest.v3.json'), JSON.stringify({ figures: [
+      { species: 'Bulbasaur', dexId: 1, form: 'regular', sourceForm: 'regular', file: 'f/1.glb' },
+      { species: 'Geodude-Alola', dexId: 74, form: 'alolan', sourceForm: 'regular', file: 'f/74.glb' },
+      { species: 'Ekans', dexId: 23, form: 'regular', sourceForm: 'regular', file: 'f/23.glb' },
+    ] }));
+    const excluded = [];
+    expect(collectInputs(root, src, excluded).map((i) => i.id)).toEqual(['bulbasaur']);
+    expect(excluded).toEqual([
+      { id: 'geodudealola', reason: 'the file is the regular model, not the alolan form' },
+      { id: 'ekans', reason: TWO_D_ONLY.ekans },
+    ]);
+    const folder = figureFolder({ 'regular/1.glb': 'one', 'regular/133.glb': 'eevee' });
+    expect(collectInputs(folder.root, folder.src).map((i) => i.id)).toEqual(['bulbasaur']);
   });
 
   it('refuses a manifest that names a missing figure, an unknown dex number and an empty folder', () => {

@@ -21,6 +21,9 @@ node scripts/backgrounds/bake-plates.mjs --render --expect-plan public/models/ba
   camera and its idle pose when the file has one (the draft-room figures have none, so they stand in
   bind pose). `--chrome` (or `CHROME_PATH`) points at a local Chrome when Playwright's own browser
   is not installed.
+- **Left to 2D.** A figure whose file is another form's model (`sourceForm` differs from `form` in the world
+  manifest) and every species in `TWO_D_ONLY` (`lib.mjs`: GLBs that render as sticks, untextured or faceless) get
+  no 3D plate; the dry run lists them, and the HOME bake gives them a 2D one.
 - **Output.** `<form>/<dexId>.<sha256[:12]>.webp`: the name changes whenever the bytes do, so a
   published plate can carry a one-year cache. `plates.v1.json` is written last and lists each plate
   with its species, types, size and **focus** (the estimated head centre, which layouts keep on
@@ -42,11 +45,15 @@ node scripts/backgrounds/bake-home.mjs --bake --expect-plan public/models/backgr
 ```
 
 - **Source.** `https://img.pokemondb.net/sprites/home/normal/<name>.png`, the URL the site's `home` sprite style
-  builds (`homeSpriteUrl`; `home.test.mjs` checks the two agree for every species). The renders are third-party
-  material (NOTICE.md) and never enter the repository.
+  builds (`homeSpriteUrl`; `home.test.mjs` checks the two agree for every species). The name is PokemonDB's
+  (`homeRenderName` in `src/lib/pkmn/sprites.ts`): G-Max forms are `-gigantamax`, a totem uses its form's render,
+  and the forms PokemonDB names differently are listed in `src/lib/pkmn/home-names.json`. The renders are
+  third-party material (NOTICE.md) and never enter the repository.
 - **Fetching.** Only `--bake` fetches, and only renders that are not cached yet: one request per species, an
   identifying User-Agent naming this repository, at most 2 requests in flight, exponential backoff (honouring
-  `Retry-After`) on 429, 5xx and network errors. A 404 is cached too, so a re-run fetches nothing. A fetch that
+  `Retry-After`) on 429, 5xx and network errors. A 404 is cached too, so a re-run fetches nothing. A URL is
+  fetched once: species that share a render (a totem and its form) reuse the cached one, and a species whose URL
+  changed is fetched again. A fetch that
   still fails after retries is not cached; the bake exits 1 and the next run tries it again.
 - **Cache.** `scripts/backgrounds/.cache/home/` (git-ignored): `<id>.png` and `index.json` (URL, status, sha256).
 - **Output.** `2d/<id>.<sha256[:12]>.webp` (trimmed, at most 512 px, never enlarged) with a head point from
