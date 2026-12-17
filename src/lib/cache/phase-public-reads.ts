@@ -8,6 +8,7 @@ import { getNativeLeagueStandingsPreview } from '@/lib/stats/standings-preview';
 import { toPublicPhaseMatch } from '@/lib/match/public-match';
 import { toPublicTournamentParticipant } from '@/lib/players/public-player';
 import { publicTags } from '@/lib/revalidation';
+import { singleFlight } from '@/lib/cache/single-flight';
 import { getPhaseParticipants, getPhaseWithDetails, getPhasesBySeasonIds } from '@/lib/supabase/queries/league-phases';
 import { getTotalGamesInMixedScope } from '@/lib/supabase/queries/aggregates';
 import { getCompletedPhaseMatchRecordsBatch } from '@/lib/supabase/queries/phase-format-runtime';
@@ -23,7 +24,8 @@ const DETAIL_TTL_S = 30;
 const SEASON_BATCH_SIZE = 50;
 
 function cachedRead<T>(name: string, ids: string[], tags: string[], read: () => Promise<T>): Promise<T> {
-  return unstable_cache(read, ['phase-public-read:v1', name, JSON.stringify(ids)], {
+  const keyParts = ['phase-public-read:v1', name, JSON.stringify(ids)];
+  return unstable_cache(() => singleFlight(keyParts.join('\n'), read), keyParts, {
     tags,
     revalidate: DETAIL_TTL_S,
   })();

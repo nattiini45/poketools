@@ -18,6 +18,13 @@ let baseUrl: string;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
+    if (req.url?.startsWith('/rest/v1/answer_then_suspend')) {
+      // Answer at once, then block the whole process for 400 ms, as a suspended instance would be.
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('[{"id":1}]');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+      return;
+    }
     if (req.url?.startsWith('/rest/v1/stall_body')) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.write('[{"id":');
@@ -78,6 +85,20 @@ describe('Supabase deadline against a hung server', () => {
     expect(error?.message).toMatch(
       /^SupabaseTimeoutError: Supabase rest request timed out after 50 ms: GET \/rest\/v1\/stall_body/
     );
+  });
+
+  it('a process suspension after PostgREST answered does not turn the answer into a timeout', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const suspendable = createClient(baseUrl, 'test-key', {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: createTimeoutFetch(undefined, { timeoutMs: 100, stallTickMs: 20, stallThresholdMs: 100 }) },
+    });
+
+    const { data, error } = await suspendable.from('answer_then_suspend').select('id');
+
+    expect(error).toBeNull();
+    expect(data).toEqual([{ id: 1 }]);
+    vi.restoreAllMocks();
   });
 
   it('a rethrown PostgREST deadline answers 504 upstream_timeout through safeErrorResponse', async () => {

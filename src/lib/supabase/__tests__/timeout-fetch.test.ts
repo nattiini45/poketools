@@ -238,6 +238,86 @@ describe('createTimeoutFetch', () => {
   });
 });
 
+// A suspended function instance (Vercel freezes idle instances; their timers do
+// not run) or a blocked event loop must not count against the deadline: once
+// the process runs again, every overdue timer fires before the socket data that
+// arrived meanwhile is read, so a wall-clock deadline aborts requests that
+// PostgREST had already answered.
+describe('process stalls', () => {
+  /** Block this thread for ms: no timer or I/O callback runs meanwhile, as in a suspended instance. */
+  function stallProcess(ms: number) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  }
+
+  /**
+   * An inner fetch whose answer arrives latencyMs after the call the way I/O does:
+   * after the timers phase of the loop turn in which it became due.
+   */
+  function answeringFetch(latencyMs: number) {
+    return vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+          setTimeout(() => setImmediate(() => resolve(new Response('[]'))), latencyMs);
+        })
+    );
+  }
+
+  it('does not count a stall while the request is in flight against the budget', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const timed = createTimeoutFetch(answeringFetch(10), { timeoutMs: 100, stallTickMs: 20, stallThresholdMs: 100 });
+
+    const pending = timed(BASE + '/rest/v1/players?select=id');
+    stallProcess(400);
+    const res = await pending;
+
+    expect(await res.text()).toBe('[]');
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    expect(lines.some((l) => l.includes('"tag":"supabase/deadline"') && l.includes('GET /rest/v1/players'))).toBe(true);
+  });
+
+  it('still times out once the active budget is spent after a stall', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const timed = createTimeoutFetch(hangingFetch(), { timeoutMs: 100, stallTickMs: 20, stallThresholdMs: 100 });
+    const started = Date.now();
+
+    const pending = timed(BASE + '/rest/v1/players').catch((e: unknown) => e);
+    stallProcess(400);
+    const err = await pending;
+
+    expect(Date.now() - started).toBeGreaterThanOrEqual(480);
+    expect(err).toBeInstanceOf(SupabaseTimeoutError);
+    expect((err as SupabaseTimeoutError).message).toBe('Supabase rest request timed out after 100 ms: GET /rest/v1/players');
+    expect((err as SupabaseTimeoutError).stalledMs).toBeGreaterThanOrEqual(300);
+  });
+
+  it('a deadline that passes after the request finished logs nothing and records no stall', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const timed = createTimeoutFetch(vi.fn(async () => new Response('[]')), {
+      timeoutMs: 200,
+      stallTickMs: 20,
+      stallThresholdMs: 100,
+    });
+
+    const res = await timed(BASE + '/rest/v1/players');
+    expect(await res.text()).toBe('[]');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('times out without a stall exactly as before', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const timed = createTimeoutFetch(hangingFetch(), { timeoutMs: 50, stallTickMs: 20, stallThresholdMs: 100 });
+
+    const err = await timed(BASE + '/rest/v1/players').catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(SupabaseTimeoutError);
+    expect((err as SupabaseTimeoutError).stalledMs).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
 describe('isSupabaseTimeoutError', () => {
   const timeout = new SupabaseTimeoutError('auth', 'POST', '/auth/v1/token', 50, new Error('aborted'));
 

@@ -357,6 +357,26 @@ describe('public read cache — hits', () => {
     expect(second).toEqual(first);
   });
 
+  it('concurrent reads of one entry share one query (stampede guard)', async () => {
+    const [first, second, third] = await Promise.all([
+      publicReads.seasonList(),
+      publicReads.seasonList(),
+      publicReads.seasonList(),
+    ]);
+
+    expect(listSeasons).toHaveBeenCalledTimes(1);
+    expect(second).toEqual(first);
+    expect(third).toEqual(first);
+  });
+
+  it('a read after the shared query settled runs its own query once the entry expired', async () => {
+    await Promise.all([publicReads.seasonList(), publicReads.seasonList()]);
+    fakeNextCache.entries.clear();
+    await publicReads.seasonList();
+
+    expect(listSeasons).toHaveBeenCalledTimes(2);
+  });
+
   it('the public season list includes test leagues (the default list)', async () => {
     await publicReads.seasonList();
 

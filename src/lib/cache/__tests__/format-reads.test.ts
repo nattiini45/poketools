@@ -53,6 +53,15 @@ beforeEach(() => {
   queries.getSeasonFormatSummary.mockReset().mockResolvedValue(SEASON_SUMMARY);
 });
 
+describe('stampede guard', () => {
+  it('concurrent reads of one entry share one query', async () => {
+    const results = await Promise.all([formatReads.seasonFormat('season-1'), formatReads.seasonFormat('season-1')]);
+
+    expect(results).toEqual([SEASON_SUMMARY, SEASON_SUMMARY]);
+    expect(queries.getSeasonFormatSummary).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('tags and TTLs', () => {
   it('the gallery read is tagged format-library and revalidates every 60 s', async () => {
     await formatReads.gallery();
