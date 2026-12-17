@@ -25,7 +25,7 @@ const FALLBACK_INK: RGB = [150, 150, 150];
 /**
  * Base URL of the baked plates, or null when this deployment has none: then no surface draws a background and the
  * profile header keeps its plain layout. Root-relative (the local mirror, set by `.claude/local-assets.cjs` once a
- * bake exists) or https. Plates are not published yet, so production leaves it unset.
+ * bake exists) or https: production points it at the published plates (scripts/backgrounds/publish-plates.mjs).
  */
 export function backgroundPlatesUrl(): string | null {
   const raw = process.env.NEXT_PUBLIC_BACKGROUND_PLATES_URL?.trim();
