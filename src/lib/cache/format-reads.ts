@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { publicTags } from '@/lib/revalidation';
+import { singleFlight } from '@/lib/cache/single-flight';
 import { listGalleryDefinitions } from '@/lib/supabase/queries/format-definitions';
 import { getSeasonFormatSummary } from '@/lib/supabase/queries/season-formats';
 import type { FormatGalleryItem, SeasonFormatSummary } from '@/lib/format-studio/library-types';
@@ -45,7 +46,8 @@ function cachedRead<T>(spec: ReadSpec, read: () => Promise<T>): Promise<T> {
   if (spec.tags.length === 0) {
     throw new Error(`[format-reads] ${spec.name}: a cached read needs at least one tag`);
   }
-  return unstable_cache(read, [KEY_PREFIX, spec.name, JSON.stringify(spec.key)], {
+  const keyParts = [KEY_PREFIX, spec.name, JSON.stringify(spec.key)];
+  return unstable_cache(() => singleFlight(keyParts.join('\n'), read), keyParts, {
     tags: [...spec.tags],
     revalidate: spec.ttl,
   })();

@@ -90,6 +90,13 @@ beforeEach(() => {
   queries.getPhaseReports.mockResolvedValue([REPORT, { ...REPORT, id: 'failed', status: 'failed' }]);
 });
 
+it('concurrent reads of one entry share one query (stampede guard)', async () => {
+  const results = await Promise.all([phasePublicReads.rounds('p1'), phasePublicReads.rounds('p1'), phasePublicReads.rounds('p1')]);
+
+  expect(results).toEqual([[ROUND], [ROUND], [ROUND]]);
+  expect(queries.getRoundsByPhase).toHaveBeenCalledTimes(1);
+});
+
 it('shares the pair cache entry across seat order and expires it on a phase write', async () => {
   const expected = [{ id: 'm1', phase_id: 'p1', winner_id: 'u1', games: [{ winner_id: 'u1' }] }];
   await expect(phasePublicReads.headToHead('p1', 'u1', 'u2')).resolves.toEqual(expected);

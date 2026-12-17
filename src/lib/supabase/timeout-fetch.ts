@@ -18,12 +18,30 @@
  * (PostgREST formats it as `SupabaseTimeoutError: …`), which the query layer
  * rethrows as usual.
  *
+ * The budget counts only time the process ran. A suspended function instance
+ * (Vercel suspends idle instances, and their timers stop meanwhile) or a
+ * blocked event loop does not count: once the process runs again, every
+ * overdue timer fires before the socket data that arrived meanwhile is read,
+ * so a wall-clock deadline aborted requests PostgREST had already answered and
+ * logged them as 10 s timeouts. While requests are in flight a ticker samples
+ * the clock; a tick that comes more than `stallThresholdMs` late is a stall,
+ * and a deadline that fires after one is re-armed with the active budget
+ * left. Each extension is logged (tag `supabase/deadline`, with the stalled
+ * time), and a timeout that still fires carries `stalledMs`, so a slow
+ * upstream and a stalled process stay distinguishable.
+ *
  * No retry here: a timed-out write may have committed, so retrying belongs to
  * a caller that knows the write is idempotent.
  */
 
+import { logger } from '@/lib/logger';
+
 export const SUPABASE_REQUEST_TIMEOUT_MS = 10_000;
 export const SUPABASE_STORAGE_TIMEOUT_MS = 30_000;
+/** How often the stall ticker samples the clock while requests are in flight. */
+export const SUPABASE_STALL_TICK_MS = 250;
+/** A tick this much later than scheduled is a stall: the process did not run (suspended instance or blocked event loop). */
+export const SUPABASE_STALL_THRESHOLD_MS = 1_000;
 
 export type SupabaseService = 'storage' | 'auth' | 'rest' | 'other';
 
@@ -32,12 +50,15 @@ type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Respo
 export class SupabaseTimeoutError extends Error {
   readonly service: SupabaseService;
   readonly timeoutMs: number;
+  /** Time the process was stalled while the request was pending; not counted against `timeoutMs`. */
+  readonly stalledMs: number;
 
-  constructor(service: SupabaseService, method: string, path: string, timeoutMs: number, cause: unknown) {
+  constructor(service: SupabaseService, method: string, path: string, timeoutMs: number, cause: unknown, stalledMs = 0) {
     super(`Supabase ${service} request timed out after ${timeoutMs} ms: ${method} ${path}`, { cause });
     this.name = 'SupabaseTimeoutError';
     this.service = service;
     this.timeoutMs = timeoutMs;
+    this.stalledMs = stalledMs;
   }
 }
 
@@ -103,6 +124,62 @@ export function supabaseTimeoutFor(url: string): number {
 export interface TimeoutFetchOptions {
   /** Overrides the per-service budget (tests). */
   timeoutMs?: number;
+  /** Overrides `SUPABASE_STALL_TICK_MS` (tests). */
+  stallTickMs?: number;
+  /** Overrides `SUPABASE_STALL_THRESHOLD_MS` (tests). */
+  stallThresholdMs?: number;
+}
+
+/**
+ * Samples the clock every `tickMs` while at least one request is in flight
+ * and records every stretch in which a tick came more than `thresholdMs`
+ * late. Idle (no request in flight) it runs no timer and keeps no history.
+ */
+class StallWatch {
+  private inFlight = 0;
+  private last = 0;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private stalls: { start: number; end: number }[] = [];
+
+  constructor(
+    private readonly tickMs: number,
+    private readonly thresholdMs: number
+  ) {}
+
+  /** Start tracking one request; the returned function ends it (idempotent). */
+  enter(): () => void {
+    this.inFlight += 1;
+    if (this.timer === null) {
+      this.last = performance.now();
+      this.timer = setInterval(() => this.sample(), this.tickMs);
+      this.timer.unref?.();
+    }
+    let left = false;
+    return () => {
+      if (left) return;
+      left = true;
+      this.inFlight -= 1;
+      if (this.inFlight === 0 && this.timer !== null) {
+        clearInterval(this.timer);
+        this.timer = null;
+        this.stalls = [];
+      }
+    };
+  }
+
+  /** Record a stall that ended now, if the last tick is overdue by more than the threshold. */
+  sample(): void {
+    const now = performance.now();
+    if (now - this.last - this.tickMs > this.thresholdMs) this.stalls.push({ start: this.last + this.tickMs, end: now });
+    this.last = now;
+  }
+
+  /** Stalled time between `from` and now. */
+  stalledSince(from: number): number {
+    let total = 0;
+    for (const stall of this.stalls) total += Math.max(0, stall.end - Math.max(stall.start, from));
+    return total;
+  }
 }
 
 /** Statuses whose Response must not carry a body (`new Response(body, …)` throws for them). */
@@ -110,11 +187,15 @@ const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
 
 /**
  * Re-wraps `res` so an error raised while its body is read goes through
- * `mapError`. Status, status text, headers and `url` are kept; the body bytes
- * pass through unchanged.
+ * `mapError`, and `done` runs once the body ended, failed or was cancelled
+ * (at once for a response without a body). Status, status text, headers and
+ * `url` are kept; the body bytes pass through unchanged.
  */
-function withMappedBodyErrors(res: Response, mapError: (err: unknown) => unknown): Response {
-  if (res.body === null || NULL_BODY_STATUSES.has(res.status)) return res;
+function withMappedBodyErrors(res: Response, mapError: (err: unknown) => unknown, done: () => void): Response {
+  if (res.body === null || NULL_BODY_STATUSES.has(res.status)) {
+    done();
+    return res;
+  }
   const reader = res.body.getReader();
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -122,13 +203,17 @@ function withMappedBodyErrors(res: Response, mapError: (err: unknown) => unknown
       try {
         chunk = await reader.read();
       } catch (err) {
+        done();
         controller.error(mapError(err));
         return;
       }
-      if (chunk.done) controller.close();
-      else controller.enqueue(chunk.value);
+      if (chunk.done) {
+        done();
+        controller.close();
+      } else controller.enqueue(chunk.value);
     },
     cancel(reason) {
+      done();
       return reader.cancel(reason);
     },
   });
@@ -139,25 +224,69 @@ function withMappedBodyErrors(res: Response, mapError: (err: unknown) => unknown
 
 /**
  * Wrap `inner` (default: the global `fetch`, looked up at call time so test
- * stubs apply) so every request carries a deadline.
+ * stubs apply) so every request carries a deadline of active (unstalled) time.
  */
 export function createTimeoutFetch(
   inner: FetchLike = (input, init) => fetch(input, init),
   options: TimeoutFetchOptions = {}
 ): FetchLike {
+  const watch = new StallWatch(
+    options.stallTickMs ?? SUPABASE_STALL_TICK_MS,
+    options.stallThresholdMs ?? SUPABASE_STALL_THRESHOLD_MS
+  );
   return async (input, init) => {
     const url = requestUrl(input);
+    const service = supabaseService(url);
+    const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    const path = parsePath(url);
     const timeoutMs = options.timeoutMs ?? supabaseTimeoutFor(url);
-    const deadline = AbortSignal.timeout(timeoutMs);
+    const leaveWatch = watch.enter();
+    const started = performance.now();
+    const expired = new AbortController();
+    let stalledMs = 0;
+    let settled = false;
+    const leave = () => {
+      settled = true;
+      leaveWatch();
+    };
+
+    // A deadline that fires after a stall is re-armed with the active budget left.
+    const arm = (ms: number) => {
+      const deadline = AbortSignal.timeout(ms);
+      deadline.addEventListener(
+        'abort',
+        () => {
+          if (settled || expired.signal.aborted) return;
+          watch.sample();
+          const stalled = watch.stalledSince(started);
+          const left = timeoutMs - (performance.now() - started - stalled);
+          if (stalled > stalledMs && left > 0) {
+            logger.warn('supabase/deadline', `deadline extended: the process stalled while ${method} ${path} was pending`, {
+              service,
+              timeoutMs,
+              stalledMs: Math.round(stalled),
+              leftMs: Math.round(left),
+            });
+            stalledMs = stalled;
+            arm(Math.ceil(left));
+            return;
+          }
+          stalledMs = stalled;
+          expired.abort(deadline.reason);
+        },
+        { once: true }
+      );
+    };
+    arm(timeoutMs);
+
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
-    const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
+    const signal = callerSignal ? AbortSignal.any([callerSignal, expired.signal]) : expired.signal;
 
     // Only the deadline becomes a SupabaseTimeoutError; a caller's abort and
     // every network or stream error propagate unchanged.
     const mapError = (err: unknown): unknown => {
-      if (deadline.aborted && !callerSignal?.aborted) {
-        const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-        return new SupabaseTimeoutError(supabaseService(url), method, parsePath(url), timeoutMs, err);
+      if (expired.signal.aborted && !callerSignal?.aborted) {
+        return new SupabaseTimeoutError(service, method, path, timeoutMs, err, Math.round(stalledMs));
       }
       return err;
     };
@@ -166,8 +295,9 @@ export function createTimeoutFetch(
     try {
       res = await inner(input, { ...init, signal });
     } catch (err) {
+      leave();
       throw mapError(err);
     }
-    return withMappedBodyErrors(res, mapError);
+    return withMappedBodyErrors(res, mapError, leave);
   };
 }

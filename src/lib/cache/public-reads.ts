@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { publicTags } from '@/lib/revalidation';
+import { singleFlight } from '@/lib/cache/single-flight';
 import { groupStageIds } from '@/lib/tournament/league-placings';
 import { getAggregateForPokemon, getAggregatesSummary, getTotalGamesInScope } from '@/lib/supabase/queries/aggregates';
 import { listAchievementDefinitions } from '@/lib/supabase/queries/achievements';
@@ -135,7 +136,8 @@ function cachedRead<T>(spec: ReadSpec, read: () => Promise<T>): Promise<T> {
   if (spec.tags.length === 0) {
     throw new Error(`[public-reads] ${spec.name}: a cached read needs at least one tag`);
   }
-  return unstable_cache(read, [KEY_PREFIX, spec.name, JSON.stringify(spec.key)], {
+  const keyParts = [KEY_PREFIX, spec.name, JSON.stringify(spec.key)];
+  return unstable_cache(() => singleFlight(keyParts.join('\n'), read), keyParts, {
     tags: [...spec.tags],
     revalidate: spec.ttl,
   })();
