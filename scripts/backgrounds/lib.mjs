@@ -42,10 +42,49 @@ function rel(root, path) {
 }
 
 /**
- * The bake inputs. A figure folder laid out `<form>/<dexId>.glb` (the draft-room set), or a world
- * mirror with `manifest.v3.json` (`figures[].file`).
+ * Species whose 3D figure does not make a usable plate, by the GLB's own fault (reviewed bake of 2026-12-17). They
+ * get no 3D plate, so the HOME bake (bake-home.mjs) gives them a 2D one. Remove an id once its GLB is fixed.
  */
-export function collectInputs(root, src) {
+export const TWO_D_ONLY = {
+  ekans: 'bind pose without an idle clip: a straight vertical stick',
+  arbok: 'bind pose without an idle clip: a straight vertical stick',
+  dratini: 'bind pose without an idle clip: a straight vertical stick',
+  dragonair: 'bind pose without an idle clip: a straight vertical stick',
+  serperior: 'bind pose without an idle clip: a straight vertical stick',
+  eelektrik: 'bind pose without an idle clip: a straight vertical stick',
+  quaquaval: 'bind pose: a tiny head on a long line',
+  skeledirge: 'a detached stick below the body',
+  floragato: 'untextured: renders all white',
+  quaxwell: 'untextured: renders all white',
+  scatterbug: 'renders as a grey disc',
+  snivy: 'bind pose: tail straight up, figure in the bottom third of the plate',
+  servine: 'bind pose: tail straight up, figure in the bottom third of the plate',
+  florges: 'bind pose: stalks straight up, figure small in the plate',
+  wingull: 'bind pose: wings straight out, a 512x66 strip',
+  eevee: 'idle pose shows no face',
+  voltorbhisui: 'idle pose shows the back of the ball',
+  trapinch: 'idle pose shows no face',
+  luxio: 'idle pose shows no face',
+  beldum: 'idle pose shows no face',
+};
+
+/**
+ * Why a world-manifest figure gets no 3D plate, or null: a species in TWO_D_ONLY, or a figure whose file is another
+ * form's model (`sourceForm` differs from `form`: the world set lacks the form and falls back, so the plate would
+ * show the wrong form).
+ */
+export function threeDExclusion(id, figure) {
+  if (TWO_D_ONLY[id]) return TWO_D_ONLY[id];
+  if (figure?.sourceForm && figure.sourceForm !== figure.form) return `the file is the ${figure.sourceForm} model, not the ${figure.form} form`;
+  return null;
+}
+
+/**
+ * The bake inputs. A figure folder laid out `<form>/<dexId>.glb` (the draft-room set), or a world
+ * mirror with `manifest.v3.json` (`figures[].file`). Figures with a `threeDExclusion` are left out and pushed onto
+ * `excluded` ({ id, reason }) when given.
+ */
+export function collectInputs(root, src, excluded = []) {
   const inputs = [];
   const manifestPath = join(src, 'manifest.v3.json');
   if (existsSync(manifestPath)) {
@@ -54,6 +93,11 @@ export function collectInputs(root, src) {
       const file = join(src, f.file);
       if (!existsSync(file)) throw new Error(`manifest names a missing figure: ${f.file}`);
       const resolved = speciesFor(f.dexId, f.form);
+      const reason = threeDExclusion(toID(f.species), f);
+      if (reason) {
+        excluded.push({ id: toID(f.species), reason });
+        continue;
+      }
       inputs.push({ id: toID(f.species), species: f.species, dexId: f.dexId, form: f.form, types: resolved?.types ?? [], src: rel(root, file), srcSha256: sha256(readFileSync(file)) });
     }
   } else {
@@ -66,6 +110,11 @@ export function collectInputs(root, src) {
         const dexId = Number(m[1]);
         const resolved = speciesFor(dexId, form);
         if (!resolved) throw new Error(`no @pkmn species for ${form}/${name}`);
+        const reason = threeDExclusion(toID(resolved.species), null);
+        if (reason) {
+          excluded.push({ id: toID(resolved.species), reason });
+          continue;
+        }
         const file = join(dir, name);
         inputs.push({ id: toID(resolved.species), species: resolved.species, dexId, form, types: resolved.types, src: rel(root, file), srcSha256: sha256(readFileSync(file)) });
       }

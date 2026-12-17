@@ -117,6 +117,16 @@ describe('home, animated, pixel', () => {
     ]);
     expect(withBucket.candidates('', 'pixel')).toEqual([SPRITE_PLACEHOLDER_URL]);
   });
+
+  it('tries the PokemonDB name of a form first, then the plain name, then the base form', () => {
+    expect(withBucket.candidates('Pikachu-Original', 'home')).toEqual([
+      `${HOME}/normal/pikachu-original-cap.png`,
+      `${HOME}/normal/pikachu-original.png`,
+      `${HOME}/normal/pikachu.png`,
+      SPRITE_PLACEHOLDER_URL,
+    ]);
+    expect(withBucket.candidates('Minior', 'home')).toEqual([`${HOME}/normal/minior-red-core.png`, `${HOME}/normal/minior.png`, SPRITE_PLACEHOLDER_URL]);
+  });
 });
 
 describe('the committed maps and the app resolver', () => {
