@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { ARRANGEMENTS, composeBackground, isPlateManifest, measureVisibility, type BackgroundFigure } from '../engine';
-import { CREAM, SURFACES } from './fixtures';
+import { ARRANGEMENTS, composeBackground, headCentres, isPlateManifest, measureSpread, measureVisibility, surfaceFamily, type BackgroundFigure } from '../engine';
+import { CREAM, SHIPPED_SURFACES, SURFACES, spreadProblems } from './fixtures';
 
 /**
  * Opt-in: the engine against the plates baked from the draft-room figures. Those figures are
@@ -19,7 +19,7 @@ const DIR = join(process.cwd(), 'public', 'models', 'backgrounds');
 const enabled = process.env.BACKGROUND_PLATES === '1';
 
 describe.skipIf(!enabled)('baked plates (BACKGROUND_PLATES=1)', () => {
-  it('keeps every Pokémon visible on every surface, arrangement and team size', async () => {
+  it('keeps every Pokémon visible and the team spread on every surface, arrangement and team size', async () => {
     const manifestPath = join(DIR, 'plates.v1.json');
     expect(existsSync(manifestPath), 'bake the plates first (scripts/backgrounds/README.md)').toBe(true);
     const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -40,6 +40,11 @@ describe.skipIf(!enabled)('baked plates (BACKGROUND_PLATES=1)', () => {
             runs++;
             for (const v of measureVisibility(result, surface)) {
               if (v.head < 0.6 || v.onCanvas < 0.99) failures.push(`${name} ${arrangement} n${n} ${team[v.figure].id}: head ${v.head.toFixed(2)}, on canvas ${v.onCanvas.toFixed(2)}`);
+            }
+            if (arrangement !== 'single' && n >= 3 && (SHIPPED_SURFACES as readonly string[]).includes(name)) {
+              for (const problem of spreadProblems(measureSpread(headCentres(result, surface), surface.zone), surfaceFamily(surface))) {
+                failures.push(`${name} ${arrangement} n${n} ${team.map((f) => f.id).join(',')}: ${problem}`);
+              }
             }
           }
         }

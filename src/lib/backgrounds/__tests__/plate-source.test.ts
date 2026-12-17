@@ -59,6 +59,24 @@ describe('createManifestPlateSource', () => {
     expect(decode).toHaveBeenCalledTimes(2);
   });
 
+  it('serves the 2D plates of a mixed manifest like the 3D ones', async () => {
+    const mixed: PlateManifest = {
+      ...manifest,
+      plates: [
+        { ...manifest.plates[0], source: '3d' },
+        { id: 'pikachu', species: 'Pikachu', dexId: 25, form: 'regular', types: ['Electric'], file: '2d/pikachu.0123456789ab.webp', width: 196, height: 200, focus: { x: 60, y: 70 }, source: '2d' },
+      ],
+    };
+    expect(isPlateManifest(mixed)).toBe(true);
+    const decode = vi.fn(async () => image(392, 400));
+    const source = createManifestPlateSource({ manifest: mixed, baseUrl: 'https://plates.example/v1', decode });
+    expect(source.entry('Pikachu')?.source).toBe('2d');
+    expect(source.entry('Jangmo-o')?.source).toBe('3d');
+    const plate = await source.load('pikachu');
+    expect(decode).toHaveBeenCalledWith('https://plates.example/v1/2d/pikachu.0123456789ab.webp');
+    expect(plate?.focus).toEqual({ x: 120, y: 140 });
+  });
+
   it('returns null for a species without a plate', async () => {
     const source = createManifestPlateSource({ manifest, baseUrl: '/b', decode: async () => image(1, 1) });
     expect(source.entry('Pikachu')).toBeNull();

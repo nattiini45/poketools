@@ -64,7 +64,7 @@ async function render(plan, srcRoot, outDir, chromePath) {
     for (const input of plan.inputs) {
       const reuse = reusableEntry(previous, input, outDir);
       if (reuse) {
-        plates.push(reuse);
+        plates.push({ ...reuse, source: '3d' });
         continue;
       }
       const url = `${BAKE_ORIGIN}/src/${input.src.split('/').slice(plan.source.dir.split('/').length).join('/')}`;
@@ -76,7 +76,7 @@ async function render(plan, srcRoot, outDir, chromePath) {
       const file = plateFileName(input.form, input.dexId, webp);
       mkdirSync(dirname(join(outDir, file)), { recursive: true });
       writeFileSync(join(outDir, file), webp);
-      plates.push({ id: input.id, species: input.species, dexId: input.dexId, form: input.form, types: input.types, file, width: info.width, height: info.height, focus: estimateFocus(data, info.width, info.height), posed, srcSha256: input.srcSha256, renderer: RENDERER_VERSION, kb: Math.round(webp.length / 1024) });
+      plates.push({ id: input.id, species: input.species, dexId: input.dexId, form: input.form, types: input.types, file, width: info.width, height: info.height, focus: estimateFocus(data, info.width, info.height), posed, source: '3d', srcSha256: input.srcSha256, renderer: RENDERER_VERSION, kb: Math.round(webp.length / 1024) });
       rendered++;
       process.stdout.write(`\r${rendered + plates.length - rendered}/${plan.inputs.length} ${input.species}            `);
     }
@@ -84,7 +84,11 @@ async function render(plan, srcRoot, outDir, chromePath) {
     await browser.close();
   }
   process.stdout.write('\n');
-  const manifest = { version: 1, kind: '3d', generatedAt: new Date().toISOString(), renderer: RENDERER_VERSION, plates };
+  // 2D plates (bake-home.mjs) stay unless a 3D plate now covers the species: the 3D figure is the primary source.
+  const taken = new Set(plates.map((p) => p.id));
+  const kept2d = (previous?.plates ?? []).filter((p) => p.source === '2d' && !taken.has(p.id));
+  const all = [...plates, ...kept2d].sort((a, b) => a.dexId - b.dexId || a.id.localeCompare(b.id));
+  const manifest = { version: 1, kind: '3d', generatedAt: new Date().toISOString(), renderer: RENDERER_VERSION, plates: all };
   writeFileSync(join(outDir, MANIFEST_NAME), JSON.stringify(manifest, null, 2) + '\n');
   return { rendered, reused: plates.length - rendered };
 }

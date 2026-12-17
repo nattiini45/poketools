@@ -2,7 +2,8 @@
 
 Bakes the plates the background engine (`src/lib/backgrounds/engine`, [docs/backgrounds.md](../../docs/backgrounds.md))
 draws: one toon-shaded render per 3D figure, trimmed to its silhouette, at most 512 px on the
-long side, saved as WebP with alpha, plus a manifest.
+long side, saved as WebP with alpha, plus a manifest. Species without a 3D figure get a 2D plate from their Pokémon
+HOME render (below).
 
 ```bash
 # 1. DRY RUN (default): lists the figures with their sha256, writes <out>/bake-plan.json, renders nothing
@@ -28,6 +29,34 @@ node scripts/backgrounds/bake-plates.mjs --render --expect-plan public/models/ba
 - **Never committed, never published.** `public/models/backgrounds/` is git-ignored, like the
   figures it is baked from. Nothing here uploads: publishing plates to Storage is a separate,
   owner-approved step that does not exist yet (AGENTS.md, "Automation never spends the Supabase quota").
+
+## 2D plates from Pokémon HOME renders
+
+Every species a player may pick that has no 3D plate gets a 2D plate baked from its Pokémon HOME render. Run it after
+the 3D bake: it reads the 3D plates from `<out>/plates.v1.json` and merges into it.
+
+```bash
+# 1. DRY RUN (default): lists the targets, what is cached and what a bake would fetch; writes <out>/home-plan.json, fetches nothing
+node scripts/backgrounds/bake-home.mjs [--out public/models/backgrounds] [--cache scripts/backgrounds/.cache/home] [--only pikachu,onix]
+# 2. BAKE: refuses unless the targets still equal the dry run's plan (pass the same --only, if any)
+node scripts/backgrounds/bake-home.mjs --bake --expect-plan public/models/backgrounds/home-plan.json
+```
+
+- **Source.** `https://img.pokemondb.net/sprites/home/normal/<name>.png`, the URL the site's `home` sprite style
+  builds (`homeSpriteUrl`; `home.test.mjs` checks the two agree for every species). The renders are third-party
+  material (NOTICE.md) and never enter the repository.
+- **Fetching.** Only `--bake` fetches, and only renders that are not cached yet: one request per species, an
+  identifying User-Agent naming this repository, at most 2 requests in flight, exponential backoff (honouring
+  `Retry-After`) on 429, 5xx and network errors. A 404 is cached too, so a re-run fetches nothing. A fetch that
+  still fails after retries is not cached; the bake exits 1 and the next run tries it again.
+- **Cache.** `scripts/backgrounds/.cache/home/` (git-ignored): `<id>.png` and `index.json` (URL, status, sha256).
+- **Output.** `2d/<id>.<sha256[:12]>.webp` (trimmed, at most 512 px, never enlarged) with a head point from
+  `estimateHomeFocus`, entries with `source: '2d'` in `plates.v1.json` (written last; the 3D entries are kept and a 3D
+  plate wins over a 2D one), and `home-missing.json`, the species HOME has no render for (they keep "Art coming
+  soon"). A plate whose render and `HOME_BAKE_VERSION` are unchanged is reused. Bump `HOME_BAKE_VERSION` in
+  `home.mjs` when the trim, size or head estimate changes.
+- **`--only`** narrows the run to a few species (a trial); 2D plates of other species already in the manifest stay.
+- The full run fetches about a thousand renders: run it once, with the maintainers' go, the dry run first.
 
 The engine's tests use synthetic plates, so CI needs none of this. With a local bake, the opt-in suite
 checks every baked plate in every slot of every arrangement:

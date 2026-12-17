@@ -1,11 +1,11 @@
 # Backgrounds
 
 Halftone and signature-pattern backgrounds built from a player's Pokémon, for the Showdown client and
-the PokéTools profile header. No generative AI: every image is our own render of a 3D figure,
-turned into a halftone print.
+the PokéTools profile header. No generative AI: every image is our own halftone print of a 3D figure render, or of
+the Pokémon HOME render for a species without a 3D figure.
 
-Status: the engine, the offline plate bake, the preference API, the settings chooser and the profile header exist.
-The Showdown client comes in a later change. Plates are not published, so a deployment without
+Status: the engine, the offline plate bakes (3D figures and HOME renders), the preference API, the settings chooser,
+the profile header and the Showdown client exist. Plates are not published, so a deployment without
 `NEXT_PUBLIC_BACKGROUND_PLATES_URL` draws no background anywhere and shows no chooser.
 
 ## File Structure
@@ -28,7 +28,7 @@ src/lib/backgrounds/
 │   ├── pattern.ts       # the signature pattern
 │   ├── raster.ts        # RGBA raster with clipping and optional per-pixel owner
 │   ├── visibility.ts    # measureVisibility: how much of each head shows
-│   ├── plate-source.ts  # plate manifests and sources (3D now, 2D later)
+│   ├── plate-source.ts  # plate manifests and sources (3D and 2D plates)
 │   └── color.ts         # colour helpers
 └── __tests__/           # engine, plate source, preference, species, opt-in baked plates; synthetic plates in fixtures.ts
 scripts/backgrounds/     # offline plate bake (README.md there)
@@ -65,17 +65,22 @@ namespace, `supabase/migrations/20261216120000_player_backgrounds.sql`, `src/lib
 
 ### Keeping every Pokémon readable
 
-Layouts place figures by the zone alone, but plates differ in where the head sits (wide arms, a tail,
-leaves above the head). `settleHeads` runs after the layout:
+Layouts spread the figures over the whole zone: on a landscape surface a head in each third of the width, on a
+portrait one in the top and the bottom half, at the phone edges on both sides. Plates differ in where the head sits
+(wide arms, a tail, leaves above the head), so `settleHeads` runs after the layout:
 
 1. each head (a disc around the plate's **focus**, radius 0.16 × figure height) moves the least
-   distance that puts it inside the zone and the clip and off every covered rect; where the free strip
-   is narrower than the head (a phone margin), the head sits against the screen edge;
+   distance that puts it inside the zone and the clip. Covered rects are the host's see-through plates: a head may
+   sit under one, so they do not herd the heads into the gaps between them (they did, and on the profile header
+   four of six heads piled into the one free gap);
 2. from the front back, a figure whose head the figures (or cards) in front of it hide by more than
-   20% moves sideways or up to the nearest spot where it shows.
+   20% moves sideways or up to the nearest spot where it shows, preferring open ground to a plate.
 
 `measureVisibility` checks the result: with `trackOwner`, every figure and card records which figure
-owns each pixel, and a head counts as shown where it is on screen, uncovered and owned by its own figure.
+owns each pixel, and a head counts as shown (`head`) where it is on screen and owned by its own figure, under a
+plate or not; `open` is the share outside every covered rect. `measureSpread` reports how many of the zone's thirds
+and halves hold a head and the widest empty stretch; the engine tests hold 3–6 Pokémon to the spread above, with no
+empty stretch wider than 45% of a landscape zone. The signature pattern has its own grid and does not use either.
 
 ## Preference
 
@@ -111,7 +116,7 @@ no signature yet resolves to `off`.
 **Plates.** `NEXT_PUBLIC_BACKGROUND_PLATES_URL` is the base of the baked plates (`plates.v1.json` and the hashed
 files), root-relative or https; `backgroundPlatesUrl()` (`canvas.ts`) reads it and returns null for anything else.
 Unset means no surface draws a background: the profile page does not even read the preference, and the settings card
-is hidden (a choice would show nowhere: the Showdown client does not read it yet). Off, Showdown art and a
+is hidden (a choice would show nowhere). Off, Showdown art and a
 background without figures render the profile card exactly as before, gate or not. Dev servers started
 with `.claude/local-assets.cjs` set `/models/backgrounds` once a local bake has written `plates.v1.json`.
 
@@ -128,7 +133,7 @@ it against the signatures the page shows, so the pattern and "my signatures" mat
 - the art covers the whole card, edge to edge, on every width: behind the identity block, the stats and the
   signature tiles. The arrangement composes for the full card (about 1368×326 on a desktop, 354×741 on a phone);
 - the blocks that carry text are marked `data-bg-cover`, and `BackgroundArt` (`coverSelector`) hands their rects
-  to the layout as `covered`, so heads settle off them where the card leaves room;
+  to the layout as `covered`: see-through plates a head may sit under, so the team spreads over the whole card;
 - text stays readable through `readability`: `plates` (the default) puts the identity block, the form row and the
   signature heading on see-through plates (`bg-surface/55`, a 3 px blur, as on the Showdown panels) and turns the
   stat and signature plates see-through; `scrim` instead lays a `--sunken` gradient over the art where text sits
@@ -143,7 +148,7 @@ preview at the header's real proportions, desktop and phone (`composeSize`), wit
 plates, so heads settle where they do on the profile. It reports unsaved changes to the page's save bar; a save sends the whole preference to
 `PUT /api/players/me/background`. A player who never saved sees the default (the signature pattern with
 signatures, off without) marked as such; a halftone without signatures switches to picking, and an empty pick is
-refused before any request. Every Pokémon can be picked; one without a plate (2D comes later) keeps its chip with an
+refused before any request. Every Pokémon can be picked; one without a plate (HOME has no render for it) keeps its chip with an
 "Art coming soon" mark, the preview names it, and the preview and the profile draw the rest. The choice saves as is,
 so it fills in once that art exists.
 
@@ -168,11 +173,25 @@ Deploying the client change needs the Vercel firewall bypass for this path widen
 
 ## Plates
 
-A plate is straight-alpha RGBA pixels of one Pokémon, trimmed, with a focus point. The bake
-(`scripts/backgrounds/bake-plates.mjs`) renders them from the 3D figures: a dry run writes a plan,
-`--render --expect-plan` refuses unless the inputs still match it, plates get content-hashed names and
-`plates.v1.json` comes last. Plates are local only for now: publishing them, and a 2D source for the
-species without a 3D figure (`PlateKind` `'2d'`, `chainPlateSources`), are open decisions.
+A plate is straight-alpha RGBA pixels of one Pokémon, trimmed, with a focus point (the head, which layouts keep on
+screen). Two offline bakes write them into one manifest, `plates.v1.json`; each entry's `source` says which (`3d` or
+`2d`), and the manifest's `kind` stays `3d`, so readers that predate `source` (the Showdown client's copy of the
+engine) keep working unchanged. Details and commands: [scripts/backgrounds/README.md](../scripts/backgrounds/README.md).
+
+- **3D** (`bake-plates.mjs`, primary): a toon render of each 3D figure. A dry run writes a plan, `--render
+  --expect-plan` refuses unless the inputs still match it.
+- **2D** (`bake-home.mjs`, the fallback): for every species a player may pick (`backgroundSpeciesId`) without a 3D
+  plate, the Pokémon HOME render at the URL the site's `home` sprite style builds (`homeSpriteUrl`). Each render is
+  fetched once into a git-ignored cache (a 404 is cached too), with an identifying User-Agent, at most 2 requests in
+  flight and backoff on 429 and 5xx; a re-run fetches nothing. The head point comes from `estimateHomeFocus`, built
+  for posed renders (coils, wings, tails). Species HOME has no render for are listed in `home-missing.json` and keep
+  "Art coming soon". A 3D plate always wins: the 3D bake drops a 2D plate once a figure covers the species.
+  A head at the side of a posed render covers only part of the head disc that layouts keep on screen; the opt-in
+  suite measures 2D heads like 3D ones.
+
+Every plate gets a content-hashed name and `plates.v1.json` comes last. Surfaces need no change for 2D plates: the
+manifest source finds them by species id like any other. Plates are local only for now; publishing them is a
+separate, owner-approved step.
 
 ## Testing
 
@@ -180,7 +199,7 @@ species without a 3D figure (`PlateKind` `'2d'`, `chainPlateSources`), are open 
   surfaces measured in the look rounds (Showdown desktop and phone, profile header desktop and phone
   band). Every arrangement × 1–6 Pokémon × light and dark ink keeps every head on screen and at least
   60% visible; every effect toggles on its own in all 16 combinations; the pattern shows every signature.
-- `plate-source.test.ts` (CI): manifests, decode caching and retry, the 3D → 2D chain.
+- `plate-source.test.ts` (CI): manifests (3D and 2D entries), decode caching and retry, the source chain.
 - `preference.test.ts` (CI): the D5 default, resolution of every kind, the request schema.
 - `species.test.ts` (CI): Dex checks and signature species in slot order.
 - `src/lib/supabase/queries/__tests__/player-backgrounds.test.ts` (CI) and `player-backgrounds.local.test.ts` (local
@@ -196,3 +215,6 @@ species without a 3D figure (`PlateKind` `'2d'`, `chainPlateSources`), are open 
 - `baked-plates.test.ts` (opt-in, `BACKGROUND_PLATES=1` after a local bake): every baked plate in every
   slot of every arrangement on every surface.
 - `scripts/backgrounds/__tests__/lib.test.mjs` (CI): inputs, plan checks, hashed names, focus estimate.
+- `scripts/backgrounds/__tests__/home.test.mjs` (CI): the HOME URL equals `homeSpriteUrl` for every species, the
+  species set equals `backgroundSpeciesId`'s, plan checks, polite fetching (User-Agent, 404 not retried, backoff,
+  at most 2 in flight), manifest merge (3D wins), reuse and the head estimate.

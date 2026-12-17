@@ -168,6 +168,8 @@ public/models/world/env/*
 /public/models/draft-room/
 # background plates baked from those figures (scripts/backgrounds/bake-plates.mjs): a local mirror, never committed
 /public/models/backgrounds/
+# and the HOME renders the 2D plates are baked from (scripts/backgrounds/bake-home.mjs): a local cache, never committed
+scripts/backgrounds/.cache/
 # broadcast sprite renders: the deployment re-hosts them in its `sprites` bucket; the local mirror
 # (scripts/sprites/mirror-broadcast.mjs output) and its download cache are never committed
 /public/sprites/

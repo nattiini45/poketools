@@ -72,7 +72,7 @@ function poster(Z: Rect, n: number, family: Family): Placement[] {
   if (family === 'portrait') {
     hl = Math.min(Z.h * 0.56, Z.w * 1.3);
     lead = { x: Z.x + Z.w * 0.4, y: Z.y + Z.h - 2 };
-    path = m <= 2 ? [[0.9, 0.62], [0.3, 0.34]] : [[0.94, 0.68], [0.16, 0.18]];
+    path = m <= 2 ? [[0.9, 0.74], [0.3, 0.4]] : [[0.94, 0.68], [0.16, 0.18]];
     fr = m <= 2 ? [0.66, 0.54] : [0.5, 0.34];
     zig = m <= 2 ? 0 : 0.34;
   } else if (family === 'edges') {
@@ -82,8 +82,9 @@ function poster(Z: Rect, n: number, family: Family): Placement[] {
     fr = m <= 2 ? [0.62, 0.55] : [0.56, 0.42];
   } else if (isWide(Z)) {
     hl = Z.h * 0.96;
-    lead = { x: Z.x + Z.w * 0.8, y: Z.y + Z.h + hl * 0.04 };
-    path = m <= 2 ? [[0.48, 0.98], [0.16, 0.8]] : [[0.56, 1.0], [0.06, 0.62]];
+    lead = { x: Z.x + Z.w * (m <= 2 ? 0.62 : 0.8), y: Z.y + Z.h + hl * 0.04 };
+    // The climb starts behind the lead at the right edge, so the right third keeps a Pokémon when the lead moves.
+    path = m <= 2 ? [[0.95, 0.9], [0.26, 0.8]] : [[0.96, 1.0], [0.14, 0.62]];
     fr = m <= 2 ? [0.66, 0.54] : [0.6, 0.44];
   } else {
     hl = Z.h * 1.02;
@@ -117,10 +118,12 @@ function cards(Z: Rect, n: number, family: Family): Placement[] {
       const w = Z.w * 0.4;
       const h = Z.h * 0.22;
       const xs = [0.03, 0.484];
+      // The rows share the whole height, so four cards reach the bottom as six do.
+      const pitch = 0.56 / (Math.ceil(n / 2) - 1);
       for (let i = 0; i < n; i++) {
         const c = i % 2;
         const r = Math.floor(i / 2);
-        out.push(onCard(i, Z.x + Z.w * xs[c], Z.y + Z.h * (0.114 + r * 0.28 + c * 0.078), w, h, 1.14));
+        out.push(onCard(i, Z.x + Z.w * xs[c], Z.y + Z.h * (0.114 + r * pitch + c * 0.078), w, h, 1.14));
       }
     }
     return out;
@@ -136,7 +139,8 @@ function cards(Z: Rect, n: number, family: Family): Placement[] {
     return out;
   }
   const wide = isWide(Z);
-  const rows = n <= 3 ? 1 : 2;
+  // Two rows of two would leave the middle third of a wide surface empty.
+  const rows = n <= (wide ? 4 : 3) ? 1 : 2;
   const per = Math.ceil(n / rows);
   const gap = Math.max(6, Z.h * 0.043);
   const h = ((Z.h - gap * 1.9 - (rows - 1) * gap * 1.15) / rows) * (wide ? 0.94 : 0.78);
@@ -181,7 +185,7 @@ function peek(Z: Rect, n: number, family: Family): Placement[] {
   const H = Z.h;
   const base = wide ? 1.25 : 1.35;
   if (n <= 3) {
-    const pos: [number, number, number, number][] = [[1, 0.3, base * 0.72, 0.06], [2, 0.9, base * 0.7, -0.06], [0, 0.62, base, 0]];
+    const pos: [number, number, number, number][] = [[1, 0.26, base * 0.72, 0.06], [2, 0.88, base * 0.7, -0.06], [0, 0.57, base, 0]];
     for (const [k, x, hr, rot] of pos) {
       if (k >= n) continue;
       const h = H * hr;
@@ -193,7 +197,7 @@ function peek(Z: Rect, n: number, family: Family): Placement[] {
   const fh = wide ? 1.05 : 1.0;
   const bh = wide ? 0.62 : 0.56;
   const back = n - 3;
-  const backX = back === 1 ? [0.52] : back === 2 ? [0.3, 0.74] : [0.21, 0.52, 0.82];
+  const backX = back === 1 ? [0.34] : back === 2 ? [0.3, 0.74] : [0.21, 0.52, 0.82];
   const backY = back === 3 ? [0.56, 0.5, 0.56] : back === 2 ? [0.54, 0.54] : [0.5];
   for (let b = 0; b < back; b++) {
     const h = H * bh;
