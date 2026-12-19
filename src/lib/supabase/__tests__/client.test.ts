@@ -119,6 +119,33 @@ describe('supabase server client', () => {
     }
   });
 
+  it('the production fetch sends a read that hit a dead socket once more, and never a write', async () => {
+    vi.stubEnv('SUPABASE_METER', '');
+    vi.stubEnv('NODE_ENV', 'production');
+    await loadClient();
+    const deadSocket = () => new TypeError('fetch failed', { cause: Object.assign(new Error('write ETIMEDOUT'), { code: 'ETIMEDOUT' }) });
+    const stub = vi.fn().mockRejectedValueOnce(deadSocket()).mockResolvedValueOnce(new Response('[]'));
+    vi.stubGlobal('fetch', stub);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const res = await options().global.fetch('http://127.0.0.1:54321/rest/v1/players?select=id', { method: 'GET' });
+      expect(await res.text()).toBe('[]');
+      expect(stub).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('"tag":"supabase/retry"'));
+
+      stub.mockReset();
+      stub.mockRejectedValue(deadSocket());
+      await expect(
+        options().global.fetch('http://127.0.0.1:54321/rest/v1/rpc/apply_aggregate_job', { method: 'POST', body: '{}' })
+      ).rejects.toThrow('fetch failed');
+      expect(stub).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+      info.mockRestore();
+    }
+  });
+
   it('the metered fetch carries the deadline and logs the request', async () => {
     vi.stubEnv('SUPABASE_METER', '1');
     vi.stubEnv('NODE_ENV', 'development');

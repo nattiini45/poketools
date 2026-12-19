@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { readEnv, supabaseAuthEnvSchema } from '@/lib/env';
+import { createReadRetryFetch } from '@/lib/supabase/read-retry-fetch';
 import { createTimeoutFetch } from '@/lib/supabase/timeout-fetch';
 
 // Server-side GoTrue client using the anon key. Stateless: never persists
@@ -10,7 +11,8 @@ import { createTimeoutFetch } from '@/lib/supabase/timeout-fetch';
 // imported from client components.
 //
 // Factory (not singleton) so concurrent requests never share in-memory
-// auth state. Requests carry the same deadline as the service-role client.
+// auth state. Requests carry the same deadline and read retry as the
+// service-role client.
 export function createAuthClient(): SupabaseClient {
   const env = readEnv(supabaseAuthEnvSchema);
   return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
@@ -19,6 +21,6 @@ export function createAuthClient(): SupabaseClient {
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
-    global: { fetch: createTimeoutFetch() },
+    global: { fetch: createReadRetryFetch(createTimeoutFetch()) },
   });
 }
