@@ -30,8 +30,9 @@
  * time), and a timeout that still fires carries `stalledMs`, so a slow
  * upstream and a stalled process stay distinguishable.
  *
- * No retry here: a timed-out write may have committed, so retrying belongs to
- * a caller that knows the write is idempotent.
+ * No retry here: a timed-out write may have committed. The one retry the
+ * clients make, for GET and HEAD only, wraps this fetch (`read-retry-fetch.ts`),
+ * so each attempt carries its own deadline.
  */
 
 import { logger } from '@/lib/logger';
@@ -93,13 +94,19 @@ export function isSupabaseTimeoutError(err: unknown): boolean {
   return false;
 }
 
-function requestUrl(input: RequestInfo | URL): string {
+export function requestUrl(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.href;
   return input.url;
 }
 
-function parsePath(url: string): string {
+/** The upper-case method of a request: `init` wins over a `Request` input; GET by default. */
+export function requestMethod(input: RequestInfo | URL, init?: RequestInit): string {
+  return (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+}
+
+/** The path of a request URL, never its query string. */
+export function requestPath(url: string): string {
   try {
     return new URL(url).pathname;
   } catch {
@@ -109,7 +116,7 @@ function parsePath(url: string): string {
 
 /** Which Supabase service a request URL targets, from its path prefix. */
 export function supabaseService(url: string): SupabaseService {
-  const path = parsePath(url);
+  const path = requestPath(url);
   if (path.startsWith('/storage/v1/')) return 'storage';
   if (path.startsWith('/auth/v1/')) return 'auth';
   if (path.startsWith('/rest/v1/')) return 'rest';
@@ -237,8 +244,8 @@ export function createTimeoutFetch(
   return async (input, init) => {
     const url = requestUrl(input);
     const service = supabaseService(url);
-    const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    const path = parsePath(url);
+    const method = requestMethod(input, init);
+    const path = requestPath(url);
     const timeoutMs = options.timeoutMs ?? supabaseTimeoutFor(url);
     const leaveWatch = watch.enter();
     const started = performance.now();

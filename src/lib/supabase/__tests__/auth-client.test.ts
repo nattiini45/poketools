@@ -35,6 +35,27 @@ describe('createAuthClient', () => {
     expect(stub).toHaveBeenCalledWith('http://127.0.0.1:54321/auth/v1/user', { signal: expect.any(AbortSignal) });
   });
 
+  it('sends a GoTrue read that hit a dead socket once more, and never a sign-in', async () => {
+    createAuthClient();
+    const options = createClient.mock.calls[0][2] as { global: { fetch: typeof fetch } };
+    const deadSocket = () => new TypeError('fetch failed', { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+    const stub = vi.fn().mockRejectedValueOnce(deadSocket()).mockResolvedValueOnce(new Response('{}'));
+    vi.stubGlobal('fetch', stub);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    await options.global.fetch('http://127.0.0.1:54321/auth/v1/user');
+    expect(stub).toHaveBeenCalledTimes(2);
+
+    stub.mockReset();
+    stub.mockRejectedValue(deadSocket());
+    await expect(
+      options.global.fetch('http://127.0.0.1:54321/auth/v1/token?grant_type=password', { method: 'POST', body: '{}' })
+    ).rejects.toThrow('fetch failed');
+    expect(stub).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
   it('builds a fresh client per call', () => {
     createAuthClient();
     createAuthClient();
