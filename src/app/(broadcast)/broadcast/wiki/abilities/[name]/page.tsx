@@ -5,6 +5,7 @@ import { resolveOverlayLocale } from '@/lib/broadcast/overlay-locale';
 import { localizeDesc } from '@/lib/pkmn/i18n/descriptions.server';
 import { localizeAbility } from '@/lib/pkmn/i18n/names/abilities';
 import { getAbilityNatDex } from '@/lib/pkmn/dex';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 interface PageProps {
   params: Promise<{ name: string }>;
@@ -14,7 +15,7 @@ interface PageProps {
 export default async function WikiAbilityOverlay({ params, searchParams }: PageProps) {
   const { name } = await params;
   const sp = await searchParams;
-  const decodedName = decodeURIComponent(name);
+  const decodedName = decodeRouteParam(name);
   const resolved = getAbilityNatDex(decodedName);
 
   if (!resolved) return notFound();

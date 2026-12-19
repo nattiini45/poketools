@@ -4,6 +4,7 @@ import type { MoveSearchResult } from '@/lib/pkmn/dex';
 import { isLocale, type Locale } from '@/i18n/config';
 import { safeErrorResponse } from '@/lib/api/error-response';
 import type { ApiResult } from '@/types/api';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 const SPECIES_REQUIRED = 'species parameter is required';
 
@@ -30,7 +31,7 @@ export async function GET(
     const lang: Locale = isLocale(rawLang) ? rawLang : 'en';
 
     const universe = searchParams.get('universe') === 'national' ? 'national' : 'standard';
-    const moves = await listMovesForSpecies(decodeURIComponent(species), gen, { lang, universe });
+    const moves = await listMovesForSpecies(decodeRouteParam(species), gen, { lang, universe });
 
     return NextResponse.json<ApiResult<WithDescLang<MoveSearchResult>[]>>({
       success: true,

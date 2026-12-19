@@ -327,17 +327,36 @@ describe('GET /api/pokemon/[name]/stats', () => {
     expect((await res.json()).error).toBe('Failed to fetch Pokemon stats');
   });
 
-  it('returns 400 stats_pokemon_name_invalid for malformed percent-encoding, without a query', async () => {
+  // Next hands a route handler the decoded segment, so a "%" that is not an escape is part of the name.
+  it('looks up a name that is not valid percent-encoding as it is: 404 for an unknown one, without a query', async () => {
     const url = new URL('http://localhost:3000/api/pokemon/x/stats');
     const req = { url: url.toString(), nextUrl: url } as unknown as NextRequest;
 
     const res = await GET(req, { params: Promise.resolve({ name: '%E0%A4%A' }) });
     const json = await res.json();
 
-    expect(res.status).toBe(400);
-    expect(json.code).toBe('stats_pokemon_name_invalid');
+    expect(res.status).toBe(404);
+    expect(json.code).toBe('pokemon_not_found');
+    expect(json.params).toEqual({ pokemon: '%E0%A4%A' });
     expect(mockGetTotalGames).not.toHaveBeenCalled();
     expect(mockGetItems).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['decoded, as Next hands it to a route handler', 'Zygarde-10%'],
+    ['still percent-encoded', 'Zygarde-10%25'],
+  ])('serves a species whose name holds a percent sign, segment %s', async (_label, name) => {
+    mockGetTotalGames.mockResolvedValue(0);
+    mockGetAggregate.mockResolvedValue(null);
+    mockGetPlayerAggs.mockResolvedValue([]);
+    mockGetItems.mockResolvedValue([]);
+    const url = new URL('http://localhost:3000/api/pokemon/Zygarde-10%25/stats');
+    const req = { url: url.toString(), nextUrl: url } as unknown as NextRequest;
+
+    const res = await GET(req, { params: Promise.resolve({ name }) });
+
+    expect(res.status).toBe(200);
+    expect(mockGetAggregate).toHaveBeenCalledWith('Zygarde-10%', 'all_time', null);
   });
 
   it('returns 500 on unexpected error', async () => {

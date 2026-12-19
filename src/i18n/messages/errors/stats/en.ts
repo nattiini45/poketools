@@ -21,7 +21,6 @@ export default {
   stats_scope_id_required: 'scope_id required for tournament and league scopes',
   stats_scope_id_invalid: 'scope_id must be a valid UUID',
   stats_player_id_invalid: 'player_id must be a valid UUID',
-  stats_pokemon_name_invalid: 'Pokemon name is not valid URL encoding',
 
   // Usage cache (`api/usage-stats/**`)
   usage_format_required: 'format query param is required',

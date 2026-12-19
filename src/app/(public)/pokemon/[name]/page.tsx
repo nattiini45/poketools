@@ -30,6 +30,7 @@ import { packExtensions } from '@/lib/pack-extensions';
 import { historicalCompetitionOptions, readHistoricalUsage } from '@/lib/stats/historical-statistics';
 import { pokemonDetailStats } from '@/lib/stats/pokemon-detail';
 import type { PokemonSpeciesInfo } from '@/types/game';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 // Dynamic: the page reads the session (community notes are login-only and
 // stay live). The all-time usage block comes from the tagged public read
@@ -42,12 +43,12 @@ interface PageProps {
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }): Promise<Metadata> {
   const { name } = await params;
-  return speciesMetadata(decodeURIComponent(name));
+  return speciesMetadata(decodeRouteParam(name));
 }
 
 export default async function PokemonDetailPage({ params }: PageProps) {
   const { name } = await params;
-  const decodedName = decodeURIComponent(name);
+  const decodedName = decodeRouteParam(name);
   // Locale-neutral species data from the bounded module memo (English names, numbers).
   const species = getWikiSpeciesDetail(decodedName) ?? getWikiSpeciesFormeDetail(decodedName);
 

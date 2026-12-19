@@ -5,6 +5,7 @@ import { getApprovedEntityNotes } from '@/lib/supabase/queries/wiki-entity-notes
 import { CACHE } from '@/lib/api/cache';
 import type { ApiResult } from '@/types/api';
 import type { WikiAbilityEntry } from '@/types/wiki';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 // Public: no auth required — wiki entries are public dex data
 export async function GET(
@@ -13,7 +14,7 @@ export async function GET(
 ) {
   const { name } = await params;
 
-  const resolved = getAbilityNatDex(decodeURIComponent(name));
+  const resolved = getAbilityNatDex(decodeRouteParam(name));
   if (!resolved) {
     return NextResponse.json<ApiResult<never>>(
       { success: false, error: 'Ability not found', code: 'wiki_ability_not_found' },

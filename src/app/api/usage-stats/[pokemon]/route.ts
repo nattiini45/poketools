@@ -8,6 +8,7 @@ import { localizeDesc } from '@/lib/pkmn/i18n/descriptions.server';
 import { isLocale, type Locale } from '@/i18n/config';
 import type { ApiResult } from '@/types/api';
 import type { HybridPokemonDetail, EnrichedMoveEntry } from '@/types/usage';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 // Public — full usage detail for a single Pokémon in a format.
 // Optional `lang` (en | de; absent or invalid = en): with `de`, each enriched move's `shortDesc` is the German
@@ -29,7 +30,7 @@ export async function GET(
     );
   }
 
-  const pokemonName = decodeURIComponent(pokemon);
+  const pokemonName = decodeRouteParam(pokemon);
   const seasonId = searchParams.get('season_id') ?? undefined;
   const tournamentId = searchParams.get('tournament_id') ?? undefined;
 
