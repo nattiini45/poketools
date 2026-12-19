@@ -7,6 +7,7 @@ import { localizeDesc } from '@/lib/pkmn/i18n/descriptions.server';
 import { localizeItem } from '@/lib/pkmn/i18n/names/items';
 import { getItemNatDex } from '@/lib/pkmn/dex';
 import { getItemSpriteUrl } from '@/lib/pkmn/sprites';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 interface PageProps {
   params: Promise<{ name: string }>;
@@ -16,7 +17,7 @@ interface PageProps {
 export default async function WikiItemOverlay({ params, searchParams }: PageProps) {
   const { name } = await params;
   const sp = await searchParams;
-  const decodedName = decodeURIComponent(name);
+  const decodedName = decodeRouteParam(name);
   const resolved = getItemNatDex(decodedName);
 
   if (!resolved) return notFound();

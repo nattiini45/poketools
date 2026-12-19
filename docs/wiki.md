@@ -69,6 +69,9 @@ supabase/migrations/20260608100000_baseline_professional_schema.sql   # creates 
 - `getAbility(name, gen)` → name, desc, shortDesc, generation, rating
 - `getSpecies(name, gen)` → name, types, baseStats, abilities
 
+### Name segments
+- A detail page, its `generateMetadata`, its overlay and its API route read the `[name]` / `[type]` / `[species]` / `[pokemon]` segment through `decodeRouteParam` (`src/lib/utils/route-param.ts`), never `decodeURIComponent`. Next 16 hands a page component the segment still percent-encoded ("Mr.%20Mime") but `generateMetadata` and route handlers the decoded value ("Zygarde-10%"), and decoding that value again threw `URIError` for Zygarde-10%. `decodeRouteParam` decodes once when the value is valid percent-encoding and otherwise keeps it; `src/lib/utils/__tests__/route-param.test.ts` checks every dex name in both forms and fails on a `decodeURIComponent(` call in any file under a dynamic segment of `src/app`.
+
 ### Community Notes (from wiki_notes table)
 - Scoped by `entity_type` + `entity_name`
 - Filterable by `scope_type` (global/tournament/league) + `scope_id`

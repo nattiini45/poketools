@@ -4,6 +4,7 @@ import { getApprovedEntityNotes } from '@/lib/supabase/queries/wiki-entity-notes
 import { buildWikiMoveEntry } from '@/lib/wiki/entries';
 import { CACHE } from '@/lib/api/cache';
 import type { ApiResult } from '@/types/api';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 // Public: no auth required — wiki entries are public dex data
 export async function GET(
@@ -12,7 +13,7 @@ export async function GET(
 ) {
   const { name } = await params;
 
-  const resolved = getMoveNatDex(decodeURIComponent(name));
+  const resolved = getMoveNatDex(decodeRouteParam(name));
   if (!resolved) {
     return NextResponse.json<ApiResult<never>>(
       { success: false, error: 'Move not found', code: 'wiki_move_not_found' },

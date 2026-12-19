@@ -21,6 +21,7 @@ import { combinePokemonUsage } from '@/lib/stats/combined-statistics';
 import { packExtensions } from '@/lib/pack-extensions';
 import type { ApiResult } from '@/types/api';
 import type { AggregateScope, PokemonDetailStats, PokemonPlayerRow } from '@/types/game';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 // Public: no auth required — competitive stats for a single Pokémon.
 // Usage, moves and per-player rows read the pre-computed aggregates.
@@ -33,14 +34,7 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
-  const decodedName = decodePathSegment(name);
-  // Malformed percent-encoding is a bad request, not a server error.
-  if (decodedName === null) {
-    return NextResponse.json<ApiResult<never>>(
-      { success: false, error: 'Pokemon name is not valid URL encoding', code: 'stats_pokemon_name_invalid' },
-      { status: 400 }
-    );
-  }
+  const decodedName = decodeRouteParam(name);
 
   // Only real species reach the database and the read cache: an unknown name
   // is a 404 before any read, and every read (and cache key) uses the
@@ -180,14 +174,4 @@ function readItemUsage(
   return bounded
     ? publicReads.itemUsage(pokemonName, scopeType, scopeId, playerId)
     : getItemUsageForPokemon(pokemonName, scopeType, scopeId, playerId ?? undefined);
-}
-
-/** `decodeURIComponent`, or null for malformed percent-encoding (URIError only). */
-function decodePathSegment(raw: string): string | null {
-  try {
-    return decodeURIComponent(raw);
-  } catch (err) {
-    if (err instanceof URIError) return null;
-    throw err;
-  }
 }

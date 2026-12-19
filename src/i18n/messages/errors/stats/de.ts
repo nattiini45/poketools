@@ -8,7 +8,6 @@ export default defineDe<typeof en>()({
   stats_scope_id_required: 'Für Turnier- und Liga-Statistiken ist scope_id erforderlich.',
   stats_scope_id_invalid: 'scope_id muss eine gültige UUID sein.',
   stats_player_id_invalid: 'player_id muss eine gültige UUID sein.',
-  stats_pokemon_name_invalid: 'Der Pokémon-Name ist nicht gültig kodiert.',
 
   usage_format_required: 'Der Abfrageparameter format ist erforderlich.',
   usage_no_data: 'Keine Nutzungsdaten für {pokemon}.',

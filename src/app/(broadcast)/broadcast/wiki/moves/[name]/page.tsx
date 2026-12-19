@@ -13,6 +13,7 @@ import { broadcastOverlaysMessages } from '@/i18n/messages/broadcast-overlays';
 import { getMoveNatDex } from '@/lib/pkmn/dex';
 import { getCategorySpriteUrl } from '@/lib/pkmn/sprites';
 import TypeBadge from '@/components/shared/TypeBadge';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 interface PageProps {
   params: Promise<{ name: string }>;
@@ -22,7 +23,7 @@ interface PageProps {
 export default async function WikiMoveOverlay({ params, searchParams }: PageProps) {
   const { name } = await params;
   const sp = await searchParams;
-  const decodedName = decodeURIComponent(name);
+  const decodedName = decodeRouteParam(name);
   const resolved = getMoveNatDex(decodedName);
 
   if (!resolved) return notFound();

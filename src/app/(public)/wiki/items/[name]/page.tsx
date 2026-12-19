@@ -10,10 +10,11 @@ import { wikiMessages } from '@/i18n/messages/wiki';
 import WikiItemContent from '@/components/wiki/WikiItemContent';
 import WikiNotesSection from '@/components/wiki/WikiNotesSection';
 import { WikiBackLink } from '@/components/wiki/WikiParts';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }): Promise<Metadata> {
   const { name } = await params;
-  return itemMetadata(decodeURIComponent(name));
+  return itemMetadata(decodeRouteParam(name));
 }
 
 export default async function WikiItemPage({
@@ -22,7 +23,7 @@ export default async function WikiItemPage({
   params: Promise<{ name: string }>;
 }) {
   const { name } = await params;
-  const decodedName = decodeURIComponent(name);
+  const decodedName = decodeRouteParam(name);
   // Locale-neutral entry from the bounded module memo; translated below, after the lookup.
   const item = getWikiItemDetail(decodedName);
 
