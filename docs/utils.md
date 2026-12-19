@@ -13,9 +13,10 @@ src/lib/utils/
 ├── rate-limit.ts  # fixed-window checkRateLimit (Postgres rate_limit_hit RPC or in-process, RATE_LIMIT_STORE), getClientIp, checkPublicRateLimit (per-IP limit of a public route; a local run without an address header is not throttled), 429 helper
 ├── hidden-text.ts  # Invisible-character matcher (bidi, zero-width, Unicode tag characters) shared by the Admin Assistant fences
 ├── node-image.ts  # Cross-origin image proxying shared by both exporters
+├── route-param.ts  # decodeRouteParam: a dynamic route segment decoded once, whether Next handed it encoded or decoded
 ├── uuid.ts  # UUID assertion helpers
 ├── lru-cache.ts  # Shared in-memory LRU cache with TTL expiry
-└── __tests__/  # crypto, csv, lru-cache, node-image, rate-limit and uuid tests
+└── __tests__/  # crypto, csv, lru-cache, node-image, rate-limit, route-param and uuid tests
 ```
 
 ## Core Functions/Classes
@@ -82,7 +83,7 @@ assertValidUuid(tournamentId, 'Tournament ID');
 ```
 
 ## Testing
-- **Test Files**: `src/lib/utils/__tests__/lru-cache.test.ts` (get/set/clear, TTL expiry, LRU eviction, and `getEntry()`'s cached-undefined-vs-miss distinction), `crypto.test.ts`, `csv.test.ts`, `node-image.test.ts`, `rate-limit.test.ts` and `uuid.test.ts` in the same directory
+- **Test Files**: `src/lib/utils/__tests__/lru-cache.test.ts` (get/set/clear, TTL expiry, LRU eviction, and `getEntry()`'s cached-undefined-vs-miss distinction), `crypto.test.ts`, `csv.test.ts`, `node-image.test.ts`, `rate-limit.test.ts`, `route-param.test.ts` (every dex name in both segment forms; no `decodeURIComponent(` under a dynamic segment of `src/app`) and `uuid.test.ts` in the same directory
 - **Testing Approach**: Unit tests for the cache, crypto, CSV, rate-limit, UUID and image-proxy helpers; `cn.ts`, `hidden-text.ts` (covered through the Admin Assistant fence tests) and the two exporters rely on feature integration testing
 
 ## Related Modules

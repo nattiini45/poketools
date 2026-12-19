@@ -12,6 +12,7 @@ import { CACHE } from '@/lib/api/cache';
 import { publicReads } from '@/lib/cache/public-reads';
 import type { ApiResult } from '@/types/api';
 import type { PokemonFilterOptions } from '@/types/game';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 // Public — returns available filter options for a Pokémon's stats page.
 // Reads pre-computed live and approved historical counters.
@@ -20,7 +21,7 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
-  const pokemonName = decodeURIComponent(name);
+  const pokemonName = decodeRouteParam(name);
 
   try {
     // Get all scopes where this Pokémon has aggregate data

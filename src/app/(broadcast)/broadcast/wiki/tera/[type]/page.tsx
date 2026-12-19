@@ -6,6 +6,7 @@ import { createTranslator } from '@/i18n/core';
 import { broadcastOverlaysMessages } from '@/i18n/messages/broadcast-overlays';
 import TypeBadge from '@/components/shared/TypeBadge';
 import { WIKI_OVERLAY_TERA_TYPES } from '@/lib/broadcast/wiki-overlay-lookup';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 
 interface PageProps {
@@ -16,7 +17,7 @@ interface PageProps {
 export default async function WikiTeraOverlay({ params, searchParams }: PageProps) {
   const { type } = await params;
   const sp = await searchParams;
-  const decodedType = decodeURIComponent(type);
+  const decodedType = decodeRouteParam(type);
 
   // Match case-insensitively against valid types
   const matched = WIKI_OVERLAY_TERA_TYPES.find((t) => t.toLowerCase() === decodedType.toLowerCase());

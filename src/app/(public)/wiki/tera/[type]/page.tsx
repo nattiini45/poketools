@@ -15,10 +15,11 @@ import { wikiMessages } from '@/i18n/messages/wiki';
 import TypeBadge from '@/components/shared/TypeBadge';
 import WikiNotesSection from '@/components/wiki/WikiNotesSection';
 import { WikiBackLink, WikiHero, WikiSection } from '@/components/wiki/WikiParts';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 export async function generateMetadata({ params }: { params: Promise<{ type: string }> }): Promise<Metadata> {
   const { type } = await params;
-  return teraMetadata(decodeURIComponent(type));
+  return teraMetadata(decodeRouteParam(type));
 }
 
 export default async function WikiTeraTypePage({
@@ -28,7 +29,7 @@ export default async function WikiTeraTypePage({
 }) {
   const { type: rawType } = await params;
   // The URL segment is the English type name in any case ("fire", "Fire"); it resolves to the @pkmn name.
-  const normalizedType = resolveWikiTeraType(decodeURIComponent(rawType));
+  const normalizedType = resolveWikiTeraType(decodeRouteParam(rawType));
 
   if (!normalizedType) {
     notFound();

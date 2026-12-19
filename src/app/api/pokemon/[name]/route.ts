@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSpecies, getSpeciesTypeInfo } from '@/lib/pkmn/dex';
 import type { ApiResult } from '@/types/api';
 import type { PokemonSpeciesInfo } from '@/types/game';
+import { decodeRouteParam } from '@/lib/utils/route-param';
 
 // Public: no auth required — returns species data from @pkmn/data (server-side only).
 export async function GET(
@@ -9,7 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
-  const decodedName = decodeURIComponent(name);
+  const decodedName = decodeRouteParam(name);
   const species = getSpecies(decodedName);
 
   if (!species) {
