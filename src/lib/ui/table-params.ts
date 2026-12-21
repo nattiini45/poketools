@@ -87,6 +87,7 @@ export function compareSortValues(a: unknown, b: unknown): number {
     if (!bFinite) return -1;
     return a - b;
   }
+  // i18n-ignore: client-side table sort in the reader's browser locale; pinning it would reorder rows for some readers
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }
 

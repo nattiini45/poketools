@@ -42,7 +42,11 @@ src/components/wiki/
 ├── WikiIndexTable.tsx                         # Index table on the @fluid table: URL state, facets (a bottom sheet on phones), row cards below 768 px
 ├── WikiParts.tsx                              # Shared layout pieces: hero panel, hairline section, stat strip, definition grid, empty state, usage bar
 ├── WikiLinkList.tsx                           # Entry links on one surface with the @fluid hover highlight
-└── WikiSearchBar.tsx                          # Search input with dropdown results
+├── WikiSearchBar.tsx                          # Search input with dropdown results
+├── WikiAttribution.tsx                        # Footer credit for the German Pokémon names and game texts
+├── WikiDescFallbackTag.tsx                    # "EN" tag next to a description without German game text
+├── WikiMoveUsageStats.tsx                     # Usage stats table of a move entry
+└── WikiUsageStats.tsx                         # Usage stats table of an item entry
 src/app/(public)/wiki/
 ├── layout.tsx                                 # WikiHeader above every wiki page, the PokeAPI credit below
 ├── page.tsx                                   # Wiki home: intro + the five section tiles

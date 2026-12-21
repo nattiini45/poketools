@@ -122,7 +122,8 @@ src/lib/format-engine/                       the engine (see Format engine and r
                                             adjust, checks, calendar, cron, hooks, team, team-audit, tracks, tunables, stage-end,
                                             views and api-schemas for the routes
 src/components/format-runtime/player/        the player page's components (namespace format-runtime/player)
-└── PoolsSection.tsx                        searchable pool cards from the server-filtered player view
+├── PoolsSection.tsx                        searchable pool cards from the server-filtered player view
+└── …
 src/components/format-runtime/admin/         the Live tab's components (namespace format-runtime/admin)
 src/app/(player)/dashboard/leagues/[id]/play/  the player page
 

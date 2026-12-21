@@ -275,6 +275,7 @@ src/components/world/
 ├── WorldShell.tsx          # data-world token namespace + provider + RouteSceneRecovery
 ├── WorldNav.tsx            # sticky anchor nav + WorldThemeSwitcher mounts
 ├── WorldThemeSwitcher.tsx  # viewer override pill (storage + ?world= param)
+├── WorldStations.tsx       # empty scroll stations the route world measures on a league page
 ├── SectionShell.tsx / ContextOverlay.tsx / Reveal.tsx / panel.ts
 ├── default/DefaultWorld.tsx   # DOM-only fallback world (anchored sections)
 ├── evoliga/                # plaza world root, sections, overlays; route/HideHtmlOnRoute.tsx
@@ -287,6 +288,9 @@ src/components/world/
 │                           #   warm/ (useStationWarmup's parts: programs-warm, load-warm, …)
 └── themes/
     ├── index.ts            # client theme registry: resolveRouteTheme(id), AnyRouteTheme
+    ├── paint-copy.ts       # words the isle themes paint on canvas, in the viewer's language
+    ├── section-copy.ts     # the isle themes' words for the shared league sections
+    ├── station-copy.ts     # station and loader copy of the route themes
     └── plaza|sakura|mountain|clouds/   # one package per theme (spec §6 layout)
 ```
 

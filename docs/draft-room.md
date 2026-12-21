@@ -75,6 +75,11 @@ src/components/draft-tool/            # The pick screen
 ├── data-source.ts                    # DraftDataSource port + createHttpDataSource (the only module with URLs)
 ├── DraftToolClient.tsx               # Container: poll, index, favourites, finder, clock, turn watch, dialog
 ├── DraftToolScreen.tsx               # Presentation; draft-tool.module.css holds the scoped tokens
+├── AdminSheetBoundary.tsx            # Error boundary around the lazy admin sheet
+├── admin-sheet-loader.ts             # Dynamic import of the admin sheet, so players never download it
+├── admin-focus.ts                    # Where focus goes when the admin sheet closes
+├── grid-nav.ts                       # Keyboard navigation of the roster wall (pure)
+├── redraft-slots.ts                  # The Redraft slots the confirm dialog offers for a pick
 ├── hooks/                            # use-draft-snapshot, use-turn-watch, use-clock, use-search-index, use-finder-state,
 │                                     #   use-sticky-offsets (measures the nav, the clock row and the DRAFT dock), …
 ├── layout/                           # ClockBar, TimerBar, UpcomingOrderStrip, PlayersSheet, PhoneSection

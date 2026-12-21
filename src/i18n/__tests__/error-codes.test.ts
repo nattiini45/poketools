@@ -48,6 +48,13 @@ const SCAN_ROOTS = [SRC];
 const NOT_SCANNED_DIRS = ['i18n/messages/', 'format-packs/private/'];
 const CODE_LITERAL = /\bcode\s*:\s*(['"])([^'"\r\n]+)\1/g;
 const KEY = /^[A-Za-z0-9_]+$/;
+/** Every JavaScript and TypeScript extension (issue #428: a .ts/.tsx filter skipped the .mjs sources under src/). */
+const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
+function isScannedName(name: string): boolean {
+  return SOURCE_FILE.test(name) && !TEST_FILE.test(name) && !/\.d\.[cm]?ts$/.test(name);
+}
 /**
  * Files whose `code: '<x>'` literals are not API error codes, relative to src/.
  * - `lib/league-trash/restore-warnings.ts`: the `warnings` of a league restore
@@ -173,7 +180,7 @@ function sourceFiles(dir: string): string[] {
     if (entry.isDirectory()) {
       if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
       out.push(...sourceFiles(full));
-    } else if (/\.tsx?$/.test(entry.name) && !/\.(test|spec)\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+    } else if (isScannedName(entry.name)) {
       out.push(full);
     }
   }
@@ -272,6 +279,16 @@ describe('error catalogs', { timeout: FILE_WALK_TIMEOUT_MS }, () => {
     }
     expect(seen).toBeGreaterThan(50); // the scan really ran over the tree
     expect(missing).toEqual([]);
+  });
+
+  it('reads every JavaScript and TypeScript source, not only .ts and .tsx (issue #428)', () => {
+    for (const name of ['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.js', 'a.jsx', 'a.mjs', 'a.cjs']) {
+      expect(isScannedName(name)).toBe(true);
+    }
+    for (const name of ['a.test.ts', 'a.spec.mjs', 'a.d.ts', 'a.d.mts', 'a.json', 'a.css']) {
+      expect(isScannedName(name)).toBe(false);
+    }
+    expect(sourceFiles(path.join(SRC, 'lib/security')).map(relToSrc)).toContain('lib/security/csp-policy.mjs');
   });
 
   it('skips only files that exist, so a stale exclusion cannot hide anything', () => {

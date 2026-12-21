@@ -15,9 +15,11 @@ src/components/broadcast/
 ├── caster/
 │   └── …                  (caster-side panels: CheatSheet, LowerThirdEditor, etc.)
 ├── shared/
-│   └── OverlayTeamStrip.tsx  one team's sprite row, embedded by other overlays
+│   ├── OverlayTeamStrip.tsx  one team's sprite row, embedded by other overlays
+│   └── …                  (the rest of this directory)
 └── tracker/
-    └── TrackerTeamColumn.tsx the battle tracker's per-player team column (brought/KO counts)
+    ├── TrackerTeamColumn.tsx the battle tracker's per-player team column (brought/KO counts)
+    └── …                   (the rest of this directory)
 ```
 
 ### Core Functions/Classes

@@ -29,6 +29,10 @@ src/components/creator/studio/
 └── solo/
     ├── SoloLayout.tsx       # Solo streamer layout
     ├── KOTracker.tsx        # Per-Pokémon KO/death tracker
+    ├── SoloFormatPicker.tsx # Format selector of the solo layout
+    ├── SoloGameControls.tsx # Win/loss submission and the running session record
+    ├── SoloMetaPanel.tsx    # Top usage Pokémon of the selected format
+    ├── SoloMyTeamPanel.tsx  # The streamer's own team: load, show, edit
     └── KOStatCard.tsx       # Single Pokémon KO stat card
 src/app/creator/studio/page.tsx                    # Session picker page
 src/app/creator/studio/[sessionId]/page.tsx        # Active cast session

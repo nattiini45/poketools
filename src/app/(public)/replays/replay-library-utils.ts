@@ -1,3 +1,4 @@
+import { INTL_TAG } from '@/i18n/config';
 import type {
   ReplayLibraryFacetRow,
   ReplayLibraryRow,
@@ -27,6 +28,8 @@ export interface ReplayLibraryParams {
 const VALID_SORT_COLUMNS: ReplayLibrarySortColumn[] = ['date', 'players', 'league', 'round'];
 
 const DEFAULT_SORT: ColumnSortState = { key: 'date', direction: 'desc' };
+
+const collator = new Intl.Collator(INTL_TAG.en, { sensitivity: 'base', numeric: true });
 
 function isValidDateParam(value: string | undefined): value is string {
   return /^\d{4}-\d{2}-\d{2}$/.test(value ?? '');
@@ -128,7 +131,6 @@ export function applyReplayLibraryParams(
     direction: DEFAULT_SORT.direction,
   });
 
-  const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
   return [...filtered].sort((a, b) => {
     let cmp = 0;
     if (sortState.key === 'date') {
@@ -137,22 +139,16 @@ export function applyReplayLibraryParams(
       cmp = collator.compare(getReplayLibraryCompetitionName(a), getReplayLibraryCompetitionName(b))
         || collator.compare(a.round, b.round);
     } else if (sortState.key === 'players') {
-      cmp = `${a.player1Name} ${a.player2Name}`.localeCompare(
-        `${b.player1Name} ${b.player2Name}`,
-        undefined,
-        { sensitivity: 'base', numeric: true },
-      );
+      cmp = collator.compare(`${a.player1Name} ${a.player2Name}`, `${b.player1Name} ${b.player2Name}`);
     } else if (sortState.key === 'round') {
-      cmp = a.round.localeCompare(b.round, undefined, { sensitivity: 'base', numeric: true });
+      cmp = collator.compare(a.round, b.round);
     }
     return sortState.direction === 'asc' ? cmp : -cmp;
   });
 }
 
 function getUniqueSortedValues(values: string[]): string[] {
-  return [...new Set(values.filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }),
-  );
+  return [...new Set(values.filter(Boolean))].sort(collator.compare);
 }
 
 export function getReplayLibraryLeagueOptions(rows: ReplayLibraryFacetRow[]): string[] {

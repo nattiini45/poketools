@@ -26,6 +26,7 @@ src/app/(public)/replays/
 ├── page.tsx                       # Server component — fetch + filter + render
 ├── ReplayLibraryRow.tsx           # Client row group: row click / Watch folds out the replay player
 ├── replay-library-utils.ts        # Param parsing + in-memory filter/sort/option derivation
+├── ReplayFilters.tsx              # Filter form layout: one row from 768 px, a bottom sheet on phones
 └── __tests__/
     └── replay-library-utils.test.ts
 

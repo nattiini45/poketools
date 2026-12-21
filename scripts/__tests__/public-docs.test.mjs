@@ -774,7 +774,7 @@ const SUMMARIZED_MODULES = { worlds: ['route-world'], 'format-kit': ['format-eng
 export function treeRoots(block) {
   return block
     .split('\n')
-    .map((l) => l.match(/^src\/lib\/([\w-]+)\/?(?:\s+.*)?$/)?.[1])
+    .map((l) => l.match(/^src\/lib\/([\w-]+)\/?(?:[\s#].*)?$/)?.[1])
     .filter(Boolean);
 }
 
@@ -796,7 +796,7 @@ const globToRegExp = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, '\\$&'
 
 /** Top-level files a tree names, directly or through a `*` pattern (`epb-*.ts`), as matchers. */
 export function treeMatchers(block) {
-  const tokens = block.match(/[\w.*-]*[\w*]\.(?:tsx?|mjs)\b/g) ?? [];
+  const tokens = block.match(/[\w.*-]*[\w*]\.(?:tsx?|mjs|json)\b/g) ?? [];
   return tokens.map(globToRegExp);
 }
 
@@ -810,8 +810,9 @@ const isTreeName = (word) => /^[\w.\-[\]()*{},@+/]+$/.test(word) && (word.endsWi
 /**
  * The paths a tree names, each resolved against the directory it sits under (issue #374): a line
  * at column 0 is a repo path, a `├── ` / `└── ` entry nests four columns per level. An entry may
- * name several files (`a.ts b.ts`, `a.ts / b.ts`); the names end at two spaces or at the first
- * word that is not a name, and a line without a branch (a continued description) names nothing.
+ * name several files (`a.ts b.ts`, `a.ts / b.ts`); the names end at two spaces, at a `#` comment
+ * (glued to the name or not) or at the first word that is not a name, and a line without a branch (a
+ * continued description) names nothing.
  * `dir` is the directory the entry sits in ('' for a root).
  */
 export function treeEntries(block) {
@@ -832,10 +833,12 @@ export function treeEntries(block) {
     const parent = depth === 0 ? '' : dirs[depth - 1];
     const names = [];
     for (const word of text.split(/\s{2,}/)[0].split(' ')) {
-      const name = word.replace(/[,;:]+$/, '');
+      const comment = word.indexOf('#');
+      const name = (comment === -1 ? word : word.slice(0, comment)).replace(/[,;:]+$/, '');
       if (name === '/') continue;
       if (!isTreeName(name)) break;
       names.push(name);
+      if (comment !== -1) break;
     }
     if (parent === undefined) return;
     dirs[depth] = names.length === 1 && names[0].endsWith('/') ? parent + names[0] : undefined;
@@ -886,17 +889,52 @@ export function treePathExists(path, known) {
   });
 }
 
+/** Directories a tree lists only in part, said by an `…` (or `...`) entry under them. */
+export function partialDirs(block) {
+  const marker = '__elided__.ts';
+  const marked = block.replace(/^((?:[│ ] {3})*[├└]── )(?:…|\.\.\.)(?=\s|$)/gm, `$1${marker}`);
+  return new Set(treeEntries(marked).filter(({ path }) => path.endsWith(marker)).map(({ dir }) => dir));
+}
+
+/**
+ * Files missing from the directories a tree opens outside `src/lib` (issue #419): a directory whose
+ * files the tree lists by name lists every one of them, unless an `…` entry says the list is partial.
+ * Root lines name single files and claim no directory, and `__tests__` belongs to the Testing check.
+ * `filesIn(dir)` returns the file names directly in `dir`.
+ */
+export function unlistedOutsideLib(block, filesIn) {
+  const listed = new Map();
+  for (const { dir, path } of treeEntries(block)) {
+    const name = path.slice(dir.length);
+    if (!dir || dir.startsWith('src/lib/') || dir.split('/').includes('__tests__') || name.includes('/')) continue;
+    listed.set(dir, [...(listed.get(dir) ?? []), ...expandTreePath(name)]);
+  }
+  const partial = partialDirs(block);
+  const missing = [];
+  for (const [dir, names] of listed) {
+    if (partial.has(dir)) continue;
+    const matchers = names.map(globToRegExp);
+    for (const real of expandTreePath(dir)) {
+      for (const file of filesIn(real)) if (!matchers.some((re) => re.test(file))) missing.push(`${real}${file}`);
+    }
+  }
+  return missing;
+}
+
 /** Docs whose tree is not a map of the repo. */
 export const TREE_EXEMPT_DOCS = [
   { match: (f) => f === 'docs/module-documentation-template.md', reason: 'the template tree is placeholders (src/lib/[module-name]/)' },
 ];
 
-// Top-level files of a module, in the extensions treeMatchers can cover (issue #363 — the .tsx?-only
-// enumeration used to hide a top-level .mjs file: src/lib/security/csp-policy.mjs was compared by
-// nobody). Other file kinds (.json data files) stay outside both sides of the comparison.
+// The file kinds both sides of the tree comparison cover: sources and data files (issue #363 — a
+// .tsx?-only enumeration hid src/lib/security/csp-policy.mjs; issue #434 — .json hid
+// src/lib/pkmn/home-names.json).
+const TREE_FILE = /\.(tsx?|mjs|json)$/;
+
+// Top-level files of a module, in the extensions treeMatchers can cover.
 const topLevelFiles = (name) =>
   publicFiles(`src/lib/${name}`)
-    .filter((f) => f.split('/').length === 4 && /\.(tsx?|mjs)$/.test(f))
+    .filter((f) => f.split('/').length === 4 && TREE_FILE.test(f))
     .map((f) => f.split('/').pop());
 
 // Every test file under the directory, recursively (issue #364 — direct children only used to hide a
@@ -907,7 +945,7 @@ const topLevelFiles = (name) =>
 // The source files directly in a sub-directory, in the extensions treeMatchers can cover.
 const filesDirectlyIn = (dir) =>
   publicFiles(dir)
-    .filter((f) => f.startsWith(dir) && !f.slice(dir.length).includes('/') && /\.(tsx?|mjs)$/.test(f))
+    .filter((f) => f.startsWith(dir) && !f.slice(dir.length).includes('/') && TREE_FILE.test(f))
     .map((f) => f.slice(dir.length));
 
 const testFilesIn = (dir) =>
@@ -1022,6 +1060,54 @@ describe('module docs: file structure trees', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('a directory a tree lists by filename outside src/lib lists every file in it (issue #419)', () => {
+    const missing = [];
+    for (const { f, block } of docsWithTrees) {
+      if (TREE_EXEMPT_DOCS.some((e) => e.match(f))) continue;
+      missing.push(...unlistedOutsideLib(block, filesDirectlyIn).map((file) => `${f}: ${file}`));
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('notices an unlisted file outside src/lib, and leaves an `…` listing alone (issue #419)', () => {
+    const files = {
+      'src/app/x/': ['a.tsx', 'b.tsx'],
+      'src/components/y/': ['c.tsx', 'd.tsx'],
+      'src/components/z/': ['e.tsx', 'f.tsx'],
+      'src/lib/q/': ['g.ts'],
+    };
+    const block = [
+      'src/app/x/',
+      '└── a.tsx  # listed',
+      '',
+      'src/components/',
+      '├── y/',
+      '│   ├── c.tsx',
+      '│   └── …   (the rest)',
+      '└── z/',
+      '    ├── e.tsx',
+      '    └── sub/deeper.tsx',
+      '',
+      'src/lib/q/',
+      '└── other.ts',
+      'src/app/root-line.tsx   a file on its own line',
+    ].join('\n');
+    expect(unlistedOutsideLib(block, (dir) => files[dir] ?? [])).toEqual(['src/app/x/b.tsx', 'src/components/z/f.tsx']);
+    expect([...partialDirs(block)]).toEqual(['src/components/y/']);
+  });
+
+  it('reads a name glued to its comment marker (issue #420)', () => {
+    const block = ['src/lib/x/# root', '├── a.ts# glued', '└── b.ts,# glued after a comma'].join('\n');
+    expect(treeEntries(block).map((e) => e.path)).toEqual(['src/lib/x/', 'src/lib/x/a.ts', 'src/lib/x/b.ts']);
+    expect(treeRoots(block)).toEqual(['x']);
+  });
+
+  it('counts .json data files on both sides of the comparison (issue #434)', () => {
+    expect(uncoveredFiles('src/lib/x/\n└── names.json  # data', ['names.json', 'other.json'])).toEqual(['other.json']);
+    expect(topLevelFiles('pkmn')).toContain('home-names.json');
+    expect(filesDirectlyIn('src/lib/pkmn/')).toContain('home-names.json');
   });
 
   it('checks the sub-directory listings the module docs make (issue #373)', () => {
