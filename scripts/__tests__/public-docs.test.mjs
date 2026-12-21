@@ -802,7 +802,11 @@ export function treeMatchers(block) {
 
 export function uncoveredFiles(block, files) {
   const matchers = treeMatchers(block);
-  return files.filter((f) => !matchers.some((re) => re.test(f)));
+  // A .json file counts only as an entry of its own: a comment naming the data a module reads lists nothing.
+  const entries = treeEntries(block)
+    .flatMap(({ path }) => expandTreePath(path.split('/').pop()))
+    .map(globToRegExp);
+  return files.filter((f) => !(f.endsWith('.json') ? entries : matchers).some((re) => re.test(f)));
 }
 
 const isTreeName = (word) => /^[\w.\-[\]()*{},@+/]+$/.test(word) && (word.endsWith('/') || /\.[A-Za-z0-9]+$/.test(word));
@@ -1106,6 +1110,8 @@ describe('module docs: file structure trees', () => {
 
   it('counts .json data files on both sides of the comparison (issue #434)', () => {
     expect(uncoveredFiles('src/lib/x/\n└── names.json  # data', ['names.json', 'other.json'])).toEqual(['other.json']);
+    expect(uncoveredFiles('src/lib/x/\n└── a.ts  # reads names.json', ['a.ts', 'names.json'])).toEqual(['names.json']);
+    expect(uncoveredFiles('src/lib/x/\n└── a.ts reads names.json', ['a.ts', 'names.json'])).toEqual(['names.json']);
     expect(topLevelFiles('pkmn')).toContain('home-names.json');
     expect(filesDirectlyIn('src/lib/pkmn/')).toContain('home-names.json');
   });

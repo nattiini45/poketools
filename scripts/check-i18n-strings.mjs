@@ -191,7 +191,31 @@ function localeArgIndex(node) {
   return callee.name.text === 'localeCompare' ? 1 : null;
 }
 
-function isAmbientLocale(arg) {
+/** Parentheses, `as`, `satisfies`, `x!` and `<T>x` leave the value as it is. */
+function isWrapper(node) {
+  return (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isTypeAssertionExpression(node)
+  );
+}
+
+function unwrap(node) {
+  let value = node;
+  while (isWrapper(value)) value = value.expression;
+  return value;
+}
+
+function outermost(node) {
+  let value = node;
+  while (isWrapper(value.parent)) value = value.parent;
+  return value;
+}
+
+function isAmbientLocale(expr) {
+  const arg = unwrap(expr);
   return (
     (ts.isIdentifier(arg) && arg.text === 'undefined') ||
     (ts.isArrayLiteralExpression(arg) && arg.elements.length === 0)
@@ -199,11 +223,12 @@ function isAmbientLocale(arg) {
 }
 
 function readsTimeZoneOnly(node) {
-  const read = node.parent;
-  if (!read || !ts.isPropertyAccessExpression(read) || read.name.text !== 'resolvedOptions') return false;
-  const call = read.parent;
-  const member = call && ts.isCallExpression(call) ? call.parent : undefined;
-  return Boolean(member && ts.isPropertyAccessExpression(member) && member.name.text === 'timeZone');
+  const read = outermost(node).parent;
+  if (!ts.isPropertyAccessExpression(read) || read.name.text !== 'resolvedOptions') return false;
+  const call = outermost(read).parent;
+  if (!ts.isCallExpression(call)) return false;
+  const member = outermost(call).parent;
+  return ts.isPropertyAccessExpression(member) && member.name.text === 'timeZone';
 }
 
 /** Rule 5b: describes a call that takes the runtime's locale, else null. */
@@ -220,14 +245,7 @@ function ambientLocaleCall(node) {
 
 /** True when the string is used as a locale: a locale argument, or a value named like one. */
 function namesLocale(node) {
-  let value = node;
-  while (
-    ts.isParenthesizedExpression(value.parent) ||
-    ts.isAsExpression(value.parent) ||
-    ts.isSatisfiesExpression(value.parent)
-  ) {
-    value = value.parent;
-  }
+  const value = outermost(node);
   const parent = value.parent;
   if ((ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) && parent.initializer === value) {
     return LOCALE_NAME.test(parent.name.getText());
