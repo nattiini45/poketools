@@ -56,4 +56,22 @@ describe('decodeRouteParam', () => {
     const offenders = dynamicRouteFiles(APP_DIR).filter((file) => readFileSync(file, 'utf8').includes('decodeURIComponent('));
     expect(offenders.map((file) => path.relative(APP_DIR, file))).toEqual([]);
   });
+
+  it('no page or layout under a dynamic segment encodes a segment it took from params', () => {
+    const offenders = dynamicRouteFiles(APP_DIR)
+      .filter((file) => path.basename(file) !== 'route.ts')
+      .filter((file) =>
+        // One block per top-level function: a name bound in generateMetadata says nothing about the page body.
+        readFileSync(file, 'utf8')
+          .split(/^(?=export |async function |function )/m)
+          .some((block) =>
+            [...block.matchAll(/const \{([^}]*)\} = await params/g)]
+              .flatMap((match) => match[1].split(','))
+              .map((entry) => entry.split(':').pop()!.trim())
+              .filter(Boolean)
+              .some((name) => new RegExp(`encodeURIComponent\\(\\s*${name}\\s*\\)`).test(block))
+          )
+      );
+    expect(offenders.map((file) => path.relative(APP_DIR, file))).toEqual([]);
+  });
 });
