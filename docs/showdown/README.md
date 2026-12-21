@@ -33,6 +33,8 @@ flowchart LR
     F[GET /api/showdown/formats<br/>bearer secret]
     S[GET /api/showdown/staff<br/>bearer secret]
     W[POST /api/showdown/battle-result<br/>HMAC webhook]
+    B[GET and PUT /api/showdown/background<br/>live guard, player background]
+    L["GET /api/showdown/battles/[battleId]/log<br/>public battle log"]
     DB[(Supabase)]
   end
   subgraph VPS[Own VPS]
@@ -43,11 +45,13 @@ flowchart LR
   C -- HTTPS static files --> RP
   C -- WebSocket / SockJS --> RP --> PS
   C -- getassertion with session cookie --> A
+  C -- background with session cookie --> B
+  C -- replay viewer, no credentials --> L
   C -- sprites, audio --> PSMain[play.pokemonshowdown.com]
   PS -- deploy-time pull --> F
   PS -- periodic pull --> S
   PS -- battle end --> W
-  A & F & S & W --> DB
+  A & F & S & W & B & L --> DB
 ```
 
 Why this shape (evidence in the doability study, summarised):
@@ -62,7 +66,7 @@ Why this shape (evidence in the doability study, summarised):
 |---|---|---|---|
 | Server fork of smogon/pokemon-showdown | private (allowed) | MIT | `config/config.js` (no secrets: the public key only), the **plc** formats section loader, the **plc** mod, the chat plugin **plc-bridge** (battle-end webhook, staff sync), deploy scripts. Secrets live in an env file on the VPS. |
 | Client fork of smogon/pokemon-showdown-client | **public** (required by AGPLv3) | AGPLv3 | `config/config.js` pointing at showdown.plc-toolkit.com, the `getassertion` patch, the auto-login patch, the "Source" link, CI that builds the static artifact. |
-| nattiini45/poketools (this repo) | public | the repo's own | The /showdown page, nav item, CSP change, the four endpoints, the format generator, the result ingest, migrations, i18n, tests, docs. Never AGPL code. |
+| nattiini45/poketools (this repo) | public | the repo's own | The /showdown page, nav item, CSP change, the six `/api/showdown/*` endpoints, the format generator, the result ingest, migrations, i18n, tests, docs. Never AGPL code. |
 | Private companion | private | — | Nothing Showdown-specific. Generated formats are never committed anywhere public (see [Export generator](#export-generator)). |
 
 Upstream baselines checked for this spec (2026-12-02): server `fa76963dc18f29769c412915476caec2864aff5a`, client `815e2eb90fc6b31e3993a6a4018ddcb0763c84a5`. Line numbers below refer to those commits; re-check them before patching.
@@ -102,6 +106,18 @@ Route `src/app/api/showdown/assertion/route.ts`, signing logic in `src/lib/showd
 - Auto-login: after `|challstr|` arrives, call the endpoint without `userid`; on success send `/trn <ps_username>,0,<assertion>`. On 401 show "Sign in to PokéTools" linking to `https://plc-toolkit.com/` with target `_top`.
 - `Config.plcAssertionUrl` = `https://plc-toolkit.com/api/showdown/assertion` lives in the client's `config/config.js`; nothing deployment-specific is hard-coded in source.
 
+### Endpoint contract: GET and PUT /api/showdown/background
+
+Route `src/app/api/showdown/background/route.ts`. The client's background picker (**play.pokemonshowdown.com/src/plc-backgrounds.ts**) reads and saves the signed-in player's PokéTools background here, so the client and the profile show the same one. It is called like the assertion endpoint: cross-origin from `<Config.plcApiOrigin>/api/showdown/background` with the PokéTools session cookie.
+
+- CORS allows exactly `SHOWDOWN_CLIENT_ORIGIN` with credentials, methods GET, PUT and OPTIONS. Any other origin, or none, gets 403 before the guard runs. With the integration off the route answers 503.
+- The live `requirePlayer()` guard decides. `GET` (60 per 10 minutes per player) returns the stored preference, what it resolves to and the signature species; `PUT` replaces the preference with the same checks and write limit as `PUT /api/players/me/background`. Answers are never cached.
+- The client treats any answer to `GET` other than a successful 200 as signed out: the choice then stays local (off or Showdown art).
+- Plates are not served by this route. The client loads them from its own `Config.plcBackgroundPlatesUrl`; without it only Off and Showdown art exist.
+- Deploying the client change needs the Vercel firewall bypass for this path to cover GET, PUT and OPTIONS.
+
+Body and response shapes: [Backgrounds](../backgrounds.md#showdown-client).
+
 ### Rank mapping
 
 PS ranks live in the server's `config/usergroups.csv` (userid to group symbol) and are applied per user on login. PokéTools is the source of truth:
@@ -125,18 +141,18 @@ Endpoint **GET /api/showdown/staff** (route `src/app/api/showdown/staff/route.ts
 
 ## Export generator
 
-Goal: every ruleset version that a live league or tournament pins appears as a PS format, generated, never hand-written.
+Goal: every live league and live standalone tournament that pins a ruleset version appears in PS formats that are generated, never hand-written. A league gets two formats, a season format for official battles and a pool format for test battles; standalone tournaments get one per version they pin.
 
-- Source of truth: published `ruleset_definition_versions` rows, read only through their frozen `resolved` rules (`src/lib/ruleset-kit/types.ts` `ResolvedRules`). Which versions: those pinned by `seasons.ruleset_id` or `tournaments.ruleset_id` of a season or tournament that is not completed, archived or in the recycle bin. Read in `src/lib/supabase/queries/ruleset-definitions.ts` (a new bounded query) and never from the browser.
-- Mapping: refactor `src/lib/pkmn/showdown-challenge.ts` so that the pieces `toShowdownChallenge` already computes (base format, clauses, allowlist with forme closing, bans, unbans) are also returned as a structured value, and add `toShowdownFormatEntry` that turns that value into a PS format object `{ name, mod, gameType, ruleset, banlist, unbanlist, restricted }`. The challenge string and the format entry must stay equal in meaning: a test asserts that the entry's rules, joined the PS way, equal the `@@@` part of the challenge for every fixture ruleset.
-- Naming: `name: "[PLC] <ruleset name> v<version number>"`; the ruleset name is admin-authored and already visible to players of that league. Never a league or tournament name, id or player data. Format id is what PS derives from the name; it is stored back nowhere, the ingest recomputes it.
-- What a challenge cannot carry (level rules, team constraints, point-buy and draft rosters) stays in PokéTools: the generated format is the loose legality envelope, and the per-player roster check runs in PokéTools at ingest (and is already available to players through `/api/validate-team`). A **mod** is generated only when a resolved rule needs data PS's rule syntax cannot express (a level cap becomes the `Adjust Level = N` rule instead, so in practice the mod is expected to be empty); the server fork carries a static mod **plc** (`inherit: 'gen9'`) that the generator can point at, and the build agent asks before adding data overrides to it.
-- Delivery: **GET /api/showdown/formats** (Bearer **SHOWDOWN_SYNC_SECRET**) returns `{ generatedAt, formats: [...] }` as JSON. The server fork's `config/formats.ts` gets one small marked patch that appends a section **PokéTools** read from `config/plc-formats.json` if present. The VPS deploy step and a 15-minute timer fetch the JSON, validate it with the server's own format validator in a dry run, write it atomically and run `/hotpatch formats` through the server's console only if it changed. Generated formats therefore exist only in a PokéTools response and on the VPS disk, never in a repository.
+- Source of truth: published `ruleset_definition_versions` rows, read only through their frozen `resolved` rules (`src/lib/ruleset-kit/types.ts` `ResolvedRules`). Which competitions: `listLiveShowdownFormatSources` (`src/lib/supabase/queries/ruleset-definitions.ts`) reads the leagues that are not completed or archived (a league in the recycle bin is no longer in the table) and the live standalone tournaments, never from the browser. A league's formats carry the pin of its current live stage (an active stage before an upcoming one, then the lowest stage order); the season pin applies only when no live stage pins a ruleset. A stage is a native phase in phase route mode and a league tournament in legacy mode.
+- Mapping: `toShowdownFormatEntry` (`src/lib/pkmn/showdown-challenge.ts`) turns the rule pieces that `toShowdownChallenge` also uses (base format, clauses, allowlist with forme closing, bans, unbans) into a PS format object `{ name, mod, gameType, ruleset, banlist, unbanlist, restricted }`. `src/lib/showdown/formats.ts` adds `plcKind` (`season`, `pool` or `ruleset`) and `plcVersion`, an opaque digest of the ruleset version. A league's two formats carry the same rules: its ruleset narrowed to the league's pool (every stage species of an Evolution Point Buy list, or the draft pool entries; a league without a pool keeps the ruleset as is).
+- Naming: `[PLC] <league name>` and `[PLC] <league name> Pool` for a league, `[PLC] <ruleset name> v<version number>` for a standalone tournament. League names are public on PokéTools; a format carries no ids and no player data. PS derives the format id from the name; no competition stores it, ingest recomputes it. An id that two sources would claim is left out of the export, and ingest answers `format_ambiguous`.
+- What a format does not carry (level rules, team constraints, which player owns which Pokémon) stays in PokéTools: the generated format is the legality envelope, and the per-player roster check runs in PokéTools at ingest (players can also check a team through `/api/validate-team`). The `mod` is always the ruleset's generation (`gen<n>`); the server fork's static mod **plc** (`inherit: 'gen9'`) is not used by the generator, and the build agent asks before adding data overrides to it.
+- Delivery: **GET /api/showdown/formats** (Bearer **SHOWDOWN_SYNC_SECRET**) returns `{ generatedAt, formats: [...] }` as JSON. The server fork's `config/formats.ts` has one small marked patch that loads `config/plc-formats.json` if present and lists it under **Current Gen PokéTools** and **Previous Gens PokéTools**. A timer (about every 15 minutes) runs **scripts/sync-plc-formats.mjs**, which fetches the JSON, validates every entry, writes it atomically and, only if it changed, reloads the formats in the running server through its console socket ([Operations](./ops.md#provisioning)). Generated formats therefore exist only in a PokéTools response and on the VPS disk, never in a repository.
 - Cache: the route is not a public read; it does not use `publicReads` and holds no localized text.
 
 ## Battle-result webhook
 
-Server side (server fork, plugin **server/chat-plugins/plc-bridge.ts**): a `handlers.onBattleEnd(battle, winner, players)` handler (hook confirmed at server `server/chat.ts` line 93 and `server/room-battle.ts` line 857) that, for a battle whose format id starts with the PokéTools section's prefix and is rated or a challenge between two logged-in users, POSTs:
+Server side (server fork, plugin **server/chat-plugins/plc-bridge.ts**): a `handlers.onBattleEnd(battle, winner, players)` handler (hook confirmed at server `server/chat.ts` line 93 and `server/room-battle.ts` line 857) that, for a battle between two logged-in users whose format id starts with `plc` and is not a league's pool format, POSTs:
 
 ```json
 {
@@ -159,7 +175,7 @@ PokéTools side, route `src/app/api/showdown/battle-result/route.ts`, logic in `
 
 1. Verify the HMAC in constant time and reject a timestamp older than 10 minutes (`code: showdown_webhook_signature`, `showdown_webhook_stale`). Body bounded (log up to 1 MB). No session guard: the signature is the authentication; say so in the route's header comment.
 2. Idempotency: a new table `showdown_battles` (`id` uuid primary key, `battle_id` unique, `received_at`, `status`, `match_id` nullable FK, `game_id` nullable FK, `error_code`). A repeat delivery returns 200 with the stored outcome.
-3. Resolve: format id to ruleset version (regenerate the id from the pinned versions), the two PS userids to players through `players.ps_username`, then the one open match between those two players in a season or tournament pinning that version. Zero or several candidates: store `unmatched` / `ambiguous` and surface it in the admin view; never guess.
+3. Resolve: the format id against the same plan the export sends (a league's season format or a standalone tournament's ruleset format; a pool-format delivery is dropped before step 2 with 200 `ignored: 'pool_format'`), the version token, the two PS userids to players through `players.ps_username`, then the one open match between those two players that plays that format. Zero or several candidates: store `unmatched` / `ambiguous` and surface it in the admin view; never guess.
 4. Write through the normal pipeline, exactly as a replay import does (`src/app/api/admin/matches/[id]/replay-import/route.ts`): phase-storage aware resolution (`src/lib/league-phase/admin-replay.ts` for league phases), `recordGameResult` in `src/lib/pkmn/game-pipeline.ts` with the log parsed by `src/lib/pkmn/replay.ts`, which enqueues the aggregate job (`enqueueAggregateJob`, `src/lib/match/aggregate-queue.ts`), match status moves only through the match state machine (`validateTransition` in `src/lib/tournament/match-state.ts` with a guarded UPDATE), result effects through `src/lib/match/result-effects.ts`, cache expiry through `expireTournamentReads` / `expireSeasonReads` (`src/lib/revalidation.ts`), and `logAuditEvent` with actor "showdown-webhook". The roster check of draft and point-buy leagues runs here; a team outside the roster stores `roster_violation` and records nothing, for an admin to decide.
 5. Whether a game from the webhook confirms the match or awaits the players' confirmation follows the existing submit-and-confirm rules of that competition. Built: the battle's winner is recorded as the submitter (not an admin), so a decided series waits for confirmation with the 24 h auto-confirm of replay sources ([build plan](./build-plan.md), open question 3).
 6. Own replay host (upstream `routes.replays`) is not in scope: the stored log is the replay. The recorded game's `replay_url` is the replay viewer on our Showdown host (next section).

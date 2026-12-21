@@ -108,6 +108,8 @@ Client (artifact from the public fork's CI, never built on the box):
 2. `ln -sfn releases/<sha> /srv/showdown/client/current` (atomic switch; Caddy needs no reload).
 3. Check the served page carries `<sha>` in its "Source" link (licence obligation) and keep the last three releases.
 
+Backgrounds (a client release that reads and writes them): PokéTools needs `SHOWDOWN_CLIENT_ORIGIN` set and the Vercel firewall bypass for `/api/showdown/background` covering GET, PUT and OPTIONS (owner go, a Vercel change); the release's `config/config.js` needs `Config.plcBackgroundPlatesUrl` for halftone and signature-pattern backgrounds ([spec](./README.md#endpoint-contract-get-and-put-apishowdownbackground)).
+
 Record each deploy (date, server commit, client commit, who approved) in `/srv/showdown/DEPLOYS.md` on the box.
 
 Order with PokéTools: a server release that changes what the plc-bridge sends goes live before the PokéTools release that reads it. The format version token is such a change: PokéTools parks every [PLC] battle without a `formatVersion` as `unmatched` (`format_version_missing`), so the bridge that sends it (server fork commit "send the format version a battle started under") is deployed first, then PokéTools. Battles already running when the server restarts carry no token and land in the admin inbox for assignment.

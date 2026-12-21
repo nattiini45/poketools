@@ -4,9 +4,12 @@ Halftone and signature-pattern backgrounds built from a player's Pokémon, for t
 the PokéTools profile header. No generative AI: every image is our own halftone print of a 3D figure render, or of
 the Pokémon HOME render for a species without a 3D figure.
 
-Status: the engine, the offline plate bakes (3D figures and HOME renders), the preference API, the settings chooser,
-the profile header and the Showdown client exist. Plates are not published, so a deployment without
-`NEXT_PUBLIC_BACKGROUND_PLATES_URL` draws no background anywhere and shows no chooser.
+Status: the engine, the offline plate bakes (3D figures and HOME renders), the plate publishing script
+(`scripts/backgrounds/publish-plates.mjs`), the preference API, the settings chooser, the profile header and the
+Showdown client exist. Publishing the plates is a separate, owner-approved step, and production points at the published
+set. A deployment that has published none leaves `NEXT_PUBLIC_BACKGROUND_PLATES_URL` unset: PokéTools then draws no
+background and hides the settings chooser. The Showdown client reads its own `Config.plcBackgroundPlatesUrl`; without it,
+it offers only Off and Showdown art.
 
 ## File Structure
 

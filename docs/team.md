@@ -56,7 +56,10 @@ src/lib/team/
 ## API Routes
 - `/api/teams`
 - `/api/teams/[id]`
-- `/api/players/[id]/team-comparison` — live registered viewer, shared league membership, species-only comparison; see spec §7. The shared UI is `src/components/team-comparison/TeamComparison.tsx`, with UI SDK dialog and league selector.
+- `/api/players/[id]/team-comparison` — live registered viewer, shared league membership, species-only comparison; see spec §7.
+- `/api/seasons/[id]/roster-comparison` — **public, no session**: the match page's comparison of two participants' league rosters (EPB trackers or draft picks, never a registered team); see spec §7 and [Match](./match.md#roster-comparison-on-the-match-page).
+
+The rosters and STAB hits render in `src/components/team-comparison/ComparisonPanels.tsx`, shared by both routes' screens. `TeamComparison.tsx` wraps it with the league selector inside the UI SDK dialog (`TeamComparisonDialog.tsx`); the match page's `src/components/match/MatchRosterComparison.tsx` wraps it in a collapsible section.
 
 The comparison reads EPB trackers or non-voided draft picks through league-tagged 30-second caches. Shared memberships use the seasons tag. Registered team reads stay live and viewer-scoped: only the newest league/stage row is considered, and its visibility is checked before parsing its sets. Ordinary cold EPB loads cost four reads including the live player guard (one membership read and two roster reads); an undrafted registered league costs at most eight (two pick reads, two stage reads and two newest-team reads). History reads page with a hard bound rather than silently truncate. Opening a draft or player page adds no comparison reads; the dialog loads on demand, aborts stale requests, and refreshes when reopened.
 

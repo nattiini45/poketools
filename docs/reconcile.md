@@ -17,7 +17,7 @@ src/lib/reconcile/
 ├── entity-delete-rebuild.ts  # Derived-data rebuild after tournament/season hard-delete
 ├── evolution-rebuild.ts      # Chronological EPB evolution rebuild engine (spec §20)
 ├── reconcile-season.ts       # Season derived-data orchestrator: verify + repair (spec §22)
-├── reconcile-streaks.ts      # Streaks-only scope: per-player stored-vs-replay diff, repair via recomputeStreaks
+├── reconcile-streaks.ts      # Streaks-only scope: per-player stored-vs-replay diff, repair by storage mode
 └── __tests__/
     ├── entity-delete-rebuild.test.ts
     ├── evolution-rebuild.test.ts
@@ -34,7 +34,7 @@ src/lib/reconcile/
 - **Key Functions**: `rebuildAfterTournamentDelete()`, `rebuildAfterSeasonDelete({ seasonId, playerIds, phaseIds })`, `rebuildAfterSeasonRestore({ seasonId, playerIds })`
 - **Result types**: `EntityDeleteRebuildSummary`, `EntityRestoreRebuildSummary`
 - **Delete of a league.** The database already removed the league's and its phases' aggregate scope rows in the delete transaction; `rebuildAfterSeasonDelete` clears them again (idempotent, so a re-run of a pending rebuild is self-contained), clears each phase's own tournament scope (hence `phaseIds`), rebuilds `all_time`, ratings and streaks. Evolution state went with the league and needs no repair.
-- **Restore of a league.** `rebuildAfterSeasonRestore` runs four idempotent steps: (1) drain the aggregate queue (the restore queued one increment `aggregate_jobs` row per game with stats and cleared `aggregate_applied_at`; league, phase and `all_time` scopes are counted by the queue's own atomic apply and **never rebuilt globally here**), time-boxed to 90 s (`RESTORE_AGGREGATE_DRAIN_BUDGET_MS`), anything left stays for the `process-aggregates` cron; (2) ratings through `rebuildRatingsSettled` (`src/lib/rating/test-league-rebuild.ts`, extracted so the test-league flag change and the restore share it); (3) `recomputeStreaks` per player (streak pointers are not re-linked); (4) the EPB repair of the restored season.
+- **Restore of a league.** `rebuildAfterSeasonRestore` runs four idempotent steps: (1) drain the aggregate queue (the restore queued one increment `aggregate_jobs` row per game with stats and cleared `aggregate_applied_at`; league, phase and `all_time` scopes are counted by the queue's own atomic apply and **never rebuilt globally here**), time-boxed to 90 s (`RESTORE_AGGREGATE_DRAIN_BUDGET_MS`), anything left stays for the `process-aggregates` cron; (2) ratings through `rebuildRatingsSettled` (`src/lib/rating/test-league-rebuild.ts`, extracted so the test-league flag change and the restore share it); (3) a streak rebuild per player through the storage mode's rebuild (see [Storage mode](#storage-mode); streak pointers are not re-linked); (4) the EPB repair of the restored season.
 - **Confirmation.** The routes confirm each finished rebuild to the database (`markLeagueTrashRebuildDone`, `markLeagueRestoreRebuildDone`); an unconfirmed rebuild comes back as a typed warning, the superadmin re-runs it from the league trash page (`POST /api/admin/league-trash/[id]/rebuild`), the expiry never purges an entry whose delete rebuild is unconfirmed, and the season audit reads `listPendingLeagueRebuilds`. A rebuild failure never fails the delete or the restore.
 
 ### EPB Evolution Rebuild Engine
@@ -59,7 +59,7 @@ src/lib/reconcile/
   1. Resolve format_type + players; EPB seasons diff evolution first.
   2. Ratings: compute curve, diff stored vs. computed per player.
   3. Aggregates: rebuild `league` scope (repair-only; `all_time` is a separate global operation).
-  4. Streaks: `recomputeStreaks` per player: each row is rebuilt from the player's whole completed history in one fenced write (no zeroed row in between, no achievements, no events; see [Gamification](./gamification.md)). Repair-only: a dry run reports no streak mismatches.
+  4. Streaks: one streak rebuild per player (`recomputeStreaks`, or the mixed storage in `phase` mode, see [Storage mode](#storage-mode)): each row is rebuilt from the player's whole completed history in one fenced write (no zeroed row in between, no achievements, no events; see [Gamification](./gamification.md)). Repair-only: a dry run reports no streak mismatches.
      - **Rebuilding every player's streaks** (after the 2026-11 streak fix): run the reconcile with `scope: "streaks"`, `repair: true`, dry run first, never `POST /api/admin/backfill-gamification` or `scope: "all"` (which also rebuilds ratings and aggregates). The streaks scope covers every player of a league and every player with a completed match in one; a player whose matches are all in standalone tournaments is in no league and is skipped, so compare the `player_streaks` rows with the report afterwards (the player's next finalized match rebuilds the row anyway).
   5. Aggregate the `ReconcileReport` (dry-run reports mismatches; repair rewrites).
 - **Non-transactional**: each rebuilder manages its own writes sequentially; a mid-sequence failure leaves later rebuilders unrun and is completed on re-run.
@@ -67,19 +67,31 @@ src/lib/reconcile/
 - **History gaps heal themselves**: a gap is a completed match where one player has a `rating_history` row and the opponent has none (the trace of a partial write). Before its first write the batch is planned: the player with the missing row is rebuilt first (their replay reads the other row and writes their own), and is added to the batch if it was not requested. Both players of a completed match with no history row at all (never rated) are rebuilt as well, against the initial rating, and logged. Results list every rebuilt player, added ones included (`addedToBatch`).
 - **Only a gap cycle is refused**: when two players each miss the row the other one's replay needs, no order can fill the gaps. The batch then fails with `rating_history_incomplete` (409, naming the players) before anything is written. The season repair and a match reset run the same plan (`planRatingRebuild`) before their own first write, so the refusal leaves the season or match untouched. A cycle needs a developer: restore the missing `rating_history` rows (for example from a backup), run the dry-run reconcile, then repair. Never rerun a failed repair blindly. Each player is re-checked right before its write, so a gap that appears mid-batch (another process writing) stops the batch before that player; players already written keep their correct curves.
 
+## Storage mode
+The reconcile and entity-delete entry points call `resolveRatingStorageMode()` (`src/lib/rating/storage-mode.ts`) and pick their storage once per call. The rule and the refusals are in [Rating, "Storage mode"](./rating.md#storage-mode).
+
+| Entry point | `legacy` mode (`matches` only) | `phase` mode (`matches` and `phase_matches`) |
+|---|---|---|
+| `reconcileStreaks()` (`reconcile-streaks.ts`) | diff and repair with `recomputeStreaks` | `createMixedStreaksReconciler()` (`src/lib/league-phase/reconciliation.ts`), repairing with `recomputeStreaksWithStorage` over `mixedStreakStorage` |
+| `reconcileSeasonDerivedData()`, `reconcileAllSeasons()` (`reconcile-season.ts`) | legacy storage | `createMixedSeasonReconciler()` (same file as above) |
+| `rebuildAfterTournamentDelete()`, `rebuildAfterSeasonDelete()`, `rebuildAfterSeasonRestore()` (`entity-delete-rebuild.ts`) | legacy storage | `createMixedEntityDeleteRebuilder()` (`src/lib/league-phase/entity-rebuild.ts`), which also handles phase aggregate scopes and `phase_aggregate_jobs` |
+
+`recomputeStreaks` refuses to run outside `legacy` mode (HTTP 409, `legacy_rating_replay_refused`, nothing written; [Gamification](./gamification.md#streak-engine)). A failed mode read refuses the whole call (503).
+
 ## Dependencies
 - **External Libraries**: None
 - **Internal Modules**:
   - `@/lib/rating/updateRatings` — rating curve rebuild (`rebuildRatingsForPlayers`, `planRatingRebuild`, `loadAndComputeRatingCurve`)
   - `@/lib/match/aggregate-rebuild` — aggregate scope rebuild (`rebuildAggregatesForScope`)
-  - `@/lib/gamification/streaks` — streak recompute (`recomputeStreaks`)
+  - `@/lib/gamification/streaks` — streak recompute (`recomputeStreaks`, `recomputeStreaksWithStorage`)
+  - `@/lib/league-phase/*` — the `phase`-mode storage and rebuilders (see [Storage mode](#storage-mode))
   - `@/lib/draft/*` — EPB primitives mirrored by the evolution engine (`point-buy-engine`, `epb-thresholds`, `special-rules`, `evolution-points-engine`)
   - `@/lib/supabase/queries/*` — seasons, evolutions, evolution-events, match-snapshots, aggregates
 
 ## API Routes
 ### Admin Reconcile
 - `POST /api/admin/reconcile` — dry-run or `repair` reconcile; `scope` = `season` (needs `season_id`), `all`, or `streaks`
-  - `streaks` writes only `player_streaks`: the dry run diffs each player's stored row against the `computeStreaksFromHistory` replay and reports `status: 'stale' | 'current'` plus `mismatchedFields` per player; `repair` calls `recomputeStreaks` per player (one fenced write) and audits one `match.repair` event naming the scope. `season_id` is optional — absent means every player (the union of each season's roster and completed-match players, plus EPB tracker players), present narrows to that season's set. The rating, aggregate and evolution rebuilders are never invoked.
+  - `streaks` writes only `player_streaks`: the dry run diffs each player's stored row against the `computeStreaksFromHistory` replay and reports `status: 'stale' | 'current'` plus `mismatchedFields` per player; `repair` rebuilds each player's row (one fenced write, over the matches of the [storage mode](#storage-mode)) and audits one `match.repair` event naming the scope. `season_id` is optional — absent means every player (the union of each season's roster and completed-match players, plus EPB tracker players), present narrows to that season's set. The rating, aggregate and evolution rebuilders are never invoked.
 
 ### League trash
 - `DELETE /api/seasons/[id]` — site admin; runs `rebuildAfterSeasonDelete` after the league moved to the trash
