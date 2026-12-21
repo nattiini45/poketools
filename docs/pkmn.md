@@ -40,6 +40,7 @@ src/lib/pkmn/
 ├── sprite-style.server.ts  # Server-only: the viewer's sprite-style cookie (root layout)
 ├── sprite-styles.ts  # Sprite styles: every Pokémon sprite URL, fallback chain, site default (client-safe)
 ├── sprites.ts  # Sprite name helpers; item and move-category icon URLs
+├── home-names.json  # HOME render names of forms whose name differs (read by sprites.ts)
 ├── stat-calc.ts  # Stat formulas and nature modifiers
 ├── teams.ts  # Team parse/export helpers
 ├── threat-list.ts  # Threat list generation helpers

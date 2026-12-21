@@ -12,6 +12,8 @@ Brief description of the module's purpose and functionality. Explain what proble
 - **Key Subdirectories**: Important folders within the module
 - **Important Files**: List of crucial files and their purposes
 
+CI compares the tree with the live files (`scripts/__tests__/public-docs.test.mjs`). Outside `src/lib/`, a directory whose files the tree lists by name lists every one of them; end a deliberately partial listing with a `└── …` line.
+
 ```
 src/lib/[module-name]/
 ├── main-entry-file.ts

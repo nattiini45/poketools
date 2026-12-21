@@ -31,6 +31,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** The calendar date `now` has in `timeZone`, as a UTC midnight timestamp. An unknown zone falls back to Europe/Berlin. */
 function localDate(now: Date, timeZone: string): { utcMidnight: number; zone: string } {
   const read = (zone: string) => {
+    // i18n-ignore: a carrier for numeric date parts, never shown
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
     const pick = (type: string) => Number(parts.find((part) => part.type === type)?.value);
     return Date.UTC(pick('year'), pick('month') - 1, pick('day'));

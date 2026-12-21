@@ -26,12 +26,14 @@ src/app/(public)/
 ├── page.tsx                   # Homepage (this module's focus)
 ├── tournaments/
 │   ├── page.tsx               # Tournament list
+│   ├── loading.tsx            # Skeleton while the list loads
 │   ├── [id]/page.tsx          # Bracket view + match list
 │   ├── [id]/matches/[mid]/page.tsx   # Match detail
 │   ├── [id]/stats/page.tsx    # 308 → /insights?scope=tournament&id=
 │   └── [id]/matches/[mid]/page.tsx
 ├── leagues/
 │   ├── page.tsx               # League list
+│   ├── loading.tsx            # Skeleton while the list loads
 │   ├── [id]/page.tsx          # League page — renders the resolved world (see worlds.md)
 │   ├── [id]/teams/page.tsx            # All registered teams (post-reveal)
 │   ├── [id]/teams/[pid]/page.tsx      # Per-player team page

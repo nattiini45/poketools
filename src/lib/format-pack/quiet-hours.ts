@@ -34,6 +34,7 @@ export function isValidQuietHours(q: QuietHours): boolean {
  * The locale passed to `Intl.DateTimeFormat` when only the time zone is under test. `und` is the
  * BCP 47 "undetermined" tag: nothing is formatted, so no locale is chosen.
  */
+// i18n-ignore: nothing is formatted, the formatter only validates the time zone
 const ZONE_PROBE_LOCALE = 'und';
 
 /**

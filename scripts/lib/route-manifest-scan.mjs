@@ -4,7 +4,7 @@
  *
  * What it does. For each BOUND route (METHOD + URL path, from scripts/data/route-manifest-bindings.json)
  * it parses the route file with the TypeScript compiler API (already a devDependency) and records:
- *   - guards:     the auth guard helpers the handler calls (GUARD_HELPERS, plus `isSuperadmin` calls),
+ *   - guards:     the auth guard helpers the handler calls (GUARD_HELPERS),
  *   - schemas:    zod schema names the handler parses with (`<name>.safeParse(...)`, `.parse(...)`, or a
  *                 `...Schema` identifier passed as an argument),
  *   - rateLimits: `checkRateLimit` bucket names,
@@ -43,20 +43,33 @@ import ts from 'typescript';
 
 export const ROUTE_METHODS = ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'];
 
-/** Guard vocabulary (plan 3.9 test 2). `isSuperadmin` is a predicate, recorded because it gates a branch. */
+/**
+ * Guard vocabulary (plan 3.9 test 2). The `isSuperadmin*` names are predicates, recorded because they gate a branch.
+ * route-manifest.test.mjs fails when src/lib exports a `require*` or `isSuperadmin*` name that is missing here.
+ */
 export const GUARD_HELPERS = [
   'isSuperadmin',
+  'isSuperadminNow',
+  'isSuperadminPlayerRow',
   'requireAdmin',
   'requireAnyAdmin',
   'requireAuth',
+  'requireCreator',
   'requireDraftAdmin',
   'requireFormatOwner',
   'requireFormatViewer',
+  'requireLiveIdentityOrSignIn',
+  'requireLivePlayerOrSignIn',
+  'requireOwnedPhaseCastSession',
+  'requirePhaseAdmin',
+  'requirePhaseAwareAdmin',
   'requirePlayer',
   'requireResourceAdmin',
   'requireRulesetOwner',
   'requireRulesetViewer',
+  'requireSeasonMember',
   'requireSuperadmin',
+  'requireTeamAccess',
 ];
 
 const GUARD_SET = new Set(GUARD_HELPERS);

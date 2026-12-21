@@ -283,6 +283,49 @@ describe('rule 5: locale hazards', () => {
     expect(rules('const z = Intl.DateTimeFormat().resolvedOptions().timeZone;', 'src/lib/x.ts')).toEqual([]);
   });
 
+  it('flags every Intl constructor left to the runtime locale', () => {
+    for (const name of ['Collator', 'RelativeTimeFormat', 'PluralRules', 'ListFormat', 'Segmenter', 'DisplayNames']) {
+      expect(rules(`const f = new Intl.${name}(undefined, o);`, 'src/lib/x.ts')).toEqual(['locale']);
+      expect(rules(`const f = new Intl.${name}([], o);`, 'src/lib/x.ts')).toEqual(['locale']);
+      expect(rules(`const f = new Intl.${name}();`, 'src/lib/x.ts')).toEqual(['locale']);
+      expect(rules(`const f = new Intl.${name}(tag, o);`, 'src/lib/x.ts')).toEqual([]);
+    }
+    expect(rules('const l = new Intl.DateTimeFormat().resolvedOptions().locale;', 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules('const z = Intl.supportedValuesOf(\'timeZone\');', 'src/lib/x.ts')).toEqual([]);
+  });
+
+  it('flags undefined or [] passed to localeCompare and toLocale*String()', () => {
+    expect(rules('const c = a.localeCompare(b, undefined, o);', 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules('const c = a.localeCompare(b, []);', 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules('const s = d.toLocaleDateString(undefined, o);', 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules('const c = a.localeCompare(b, tag);', 'src/lib/x.ts')).toEqual([]);
+  });
+
+  it('sees through parentheses and type assertions', () => {
+    expect(rules('const f = new Intl.Collator([] as string[], o);', 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules('const c = a.localeCompare(b, (undefined));', 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules('const c = a.localeCompare(b, undefined as unknown as string);', 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules('const z = (new Intl.DateTimeFormat()).resolvedOptions().timeZone;', 'src/lib/x.ts')).toEqual([]);
+    expect(rules('const z = (Intl.DateTimeFormat().resolvedOptions()).timeZone;', 'src/lib/x.ts')).toEqual([]);
+    expect(rules('const l = (new Intl.DateTimeFormat()).resolvedOptions().locale;', 'src/lib/x.ts')).toEqual(['locale']);
+  });
+
+  it('matches locale tags by shape', () => {
+    for (const tag of ['fr-FR', 'es-419', 'en-CA', 'zh-Hant', 'zh-Hant-TW', 'en-u-ca-gregory-nu-latn']) {
+      expect(rules(`const t = '${tag}';`, 'src/lib/x.ts')).toEqual(['locale']);
+    }
+    for (const other of ['de', 'en', 'en-passant', 'top-left', 'is-a', 'Content-Type']) {
+      expect(rules(`const t = '${other}';`, 'src/lib/x.ts')).toEqual([]);
+    }
+  });
+
+  it('flags the undetermined tag only where it names a locale', () => {
+    expect(rules("const PROBE_LOCALE = 'und';", 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules("const f = new Intl.DateTimeFormat('und', o);", 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules("const c = a.localeCompare(b, 'und');", 'src/lib/x.ts')).toEqual(['locale']);
+    expect(rules("const words = ['der', 'die', 'und'];", 'src/lib/x.ts')).toEqual([]);
+  });
+
   it('flags hard-coded locale tags, not type-level ones', () => {
     expect(rules("const t = 'en-US';", 'src/lib/x.ts')).toEqual(['locale']);
     expect(rules("const t = `en-GB`;", 'src/lib/x.ts')).toEqual(['locale']);

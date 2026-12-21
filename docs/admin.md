@@ -13,6 +13,7 @@ The Admin module is a Next.js App Router surface (route group `/admin` and `/api
 ```
 src/app/admin/
 ├── layout.tsx          # AdminShell (sidebar, top bar, command menu) + AdminGuard + PageTransitionWrapper; no public NavBar
+├── error.tsx           # error boundary of the admin routes
 ├── page.tsx            # Dashboard (AdminDashboardContent) + management links
 ├── AdminDashboardContent.tsx  # counter cards, attention list, audit feed
 ├── leagues/            # list, new, [id], archived, trash (superadmin: the league recycle bin)

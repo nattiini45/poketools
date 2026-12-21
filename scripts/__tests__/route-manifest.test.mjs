@@ -33,6 +33,7 @@ import {
   diffManifests,
   formatManifest,
   parseBindings,
+  parseModule,
   routePathOf,
   skipOverlay,
 } from '../lib/route-manifest-scan.mjs';
@@ -543,6 +544,18 @@ describe('compareDeclaredGuards (plan 3.9 test 2, called by the assistant regist
         'isSuperadmin',
       ]),
     );
+  });
+
+  it('knows every guard src/lib exports, and no name it does not export (issue #438)', () => {
+    const notGuards = [
+      'requireEnv', // reads a required environment variable
+      'requireOpenPhaseRouteMode', // reads the deployment's league-phase route mode, for any caller
+    ];
+    const exported = listTrackedFiles()
+      .filter((file) => file.startsWith('src/lib/') && /\.tsx?$/.test(file) && !file.includes('__tests__/'))
+      .flatMap((file) => [...parseModule(file, readFileSync(join(REPO_ROOT, file), 'utf8')).exports.keys()])
+      .filter((name) => /^(?:require[A-Z]|isSuperadmin)/.test(name));
+    expect([...new Set(exported)].sort()).toEqual([...GUARD_HELPERS, ...notGuards].sort());
   });
 });
 

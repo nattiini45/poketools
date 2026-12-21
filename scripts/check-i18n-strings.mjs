@@ -35,10 +35,14 @@
 //                  {names.join(' and ')} (same filter as rule 1; not inside
 //                  <style>/<script>; call arguments such as {t('key')} are not
 //                  walked, except those of join and concat)
-//   5 locale       toLocale{Date,Time,}String() without arguments;
-//                  Intl.{DateTimeFormat,NumberFormat}(undefined …); the literals
-//                  'en-US' / 'en-GB' / 'de-DE'; new Date() or Date.now() during
-//                  a component render under src/components or src/app (not api)
+//   5 locale       an ambient locale: toLocale{Date,Time,}String() without arguments;
+//                  any new Intl.<Constructor>() without a locale (except to read
+//                  .resolvedOptions().timeZone); undefined or [] passed as the locale to
+//                  one of those, to toLocale*() or to localeCompare. A string
+//                  literal shaped like a locale tag with a subtag ('en-US',
+//                  'es-419', 'zh-Hant', 'en-u-nu-latn'); 'und' where it names a
+//                  locale. new Date() or Date.now() during a component render
+//                  under src/components or src/app (not api)
 //
 // Ignored: a node whose preceding line carries `// i18n-ignore: <reason>` or
 // `{/* i18n-ignore: <reason> */}` (the reason is required; for rule 6 a marker
@@ -94,7 +98,8 @@ const TEXT_ATTR_SUFFIX = /(Label|Text|Title|Message|Placeholder)$/;
 
 const TEXT_CALLS = new Set(['setError', 'setSuccess', 'setMessage', 'setStatusText', 'confirm', 'alert']);
 const OBJECT_TEXT_KEYS = new Set(['label', 'title', 'description', 'text', 'message']);
-const LOCALE_LITERALS = new Set(['en-US', 'en-GB', 'de-DE']);
+const LOCALE_TAG = /^[a-z]{2,3}(?=-)(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\d{3}))?(?:-u(?:-[a-z0-9]{2,8})+)?$/;
+const LOCALE_NAME = /locale/i;
 const LOCALE_METHODS = new Set(['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString']);
 const RENDER_TIME_HOOKS = new Set(['useMemo', 'useState']);
 const SILENT_CALL_ROOTS = new Set(['console', 'logger']);
@@ -172,6 +177,86 @@ function scriptKindFor(fileName) {
 
 function isStringLike(node) {
   return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+}
+
+/** The locale argument's position for a call that accepts one, else null. */
+function localeArgIndex(node) {
+  if (!ts.isCallExpression(node) && !ts.isNewExpression(node)) return null;
+  const callee = node.expression;
+  if (!ts.isPropertyAccessExpression(callee)) return null;
+  if (ts.isIdentifier(callee.expression) && callee.expression.text === 'Intl') {
+    return /^[A-Z]/.test(callee.name.text) ? 0 : null;
+  }
+  if (LOCALE_METHODS.has(callee.name.text)) return 0;
+  return callee.name.text === 'localeCompare' ? 1 : null;
+}
+
+/** Parentheses, `as`, `satisfies`, `x!` and `<T>x` leave the value as it is. */
+function isWrapper(node) {
+  return (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isTypeAssertionExpression(node)
+  );
+}
+
+function unwrap(node) {
+  let value = node;
+  while (isWrapper(value)) value = value.expression;
+  return value;
+}
+
+function outermost(node) {
+  let value = node;
+  while (isWrapper(value.parent)) value = value.parent;
+  return value;
+}
+
+function isAmbientLocale(expr) {
+  const arg = unwrap(expr);
+  return (
+    (ts.isIdentifier(arg) && arg.text === 'undefined') ||
+    (ts.isArrayLiteralExpression(arg) && arg.elements.length === 0)
+  );
+}
+
+function readsTimeZoneOnly(node) {
+  const read = outermost(node).parent;
+  if (!ts.isPropertyAccessExpression(read) || read.name.text !== 'resolvedOptions') return false;
+  const call = outermost(read).parent;
+  if (!ts.isCallExpression(call)) return false;
+  const member = outermost(call).parent;
+  return ts.isPropertyAccessExpression(member) && member.name.text === 'timeZone';
+}
+
+/** Rule 5b: describes a call that takes the runtime's locale, else null. */
+function ambientLocaleCall(node) {
+  const index = localeArgIndex(node);
+  if (index === null) return null;
+  const callee = node.expression;
+  const isIntl = ts.isIdentifier(callee.expression) && callee.expression.text === 'Intl';
+  const label = isIntl ? `Intl.${callee.name.text}` : callee.name.text;
+  const arg = node.arguments?.[index];
+  if (arg) return isAmbientLocale(arg) ? `${label} with an ambient locale` : null;
+  return isIntl && !readsTimeZoneOnly(node) ? `${label}() without a locale` : null;
+}
+
+/** True when the string is used as a locale: a locale argument, or a value named like one. */
+function namesLocale(node) {
+  const value = outermost(node);
+  const parent = value.parent;
+  if ((ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) && parent.initializer === value) {
+    return LOCALE_NAME.test(parent.name.getText());
+  }
+  const index = localeArgIndex(parent);
+  return index !== null && parent.arguments?.[index] === value;
+}
+
+/** Rule 5c: a tag with a subtag anywhere, or `und` where it names a locale (it is also German prose). */
+function isHardCodedTag(node) {
+  return LOCALE_TAG.test(node.text) || (node.text === 'und' && namesLocale(node));
 }
 
 /** The literal text of a template expression with `{}` standing in for each substitution. */
@@ -462,22 +547,11 @@ export function scanSource(sourceText, fileName, options = {}) {
       ) {
         report(node, 'locale', `${node.expression.name.text}() without a locale`);
       }
-      // Rule 5b: Intl.DateTimeFormat(undefined …) / Intl.NumberFormat(undefined …).
-      if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && node.arguments && node.arguments.length > 0) {
-        const callee = node.expression;
-        if (
-          ts.isPropertyAccessExpression(callee) &&
-          ts.isIdentifier(callee.expression) &&
-          callee.expression.text === 'Intl' &&
-          (callee.name.text === 'DateTimeFormat' || callee.name.text === 'NumberFormat') &&
-          ts.isIdentifier(node.arguments[0]) &&
-          node.arguments[0].text === 'undefined'
-        ) {
-          report(node, 'locale', `Intl.${callee.name.text}(undefined)`);
-        }
-      }
+      // Rule 5b: an Intl constructor, toLocale*() or localeCompare left to the runtime's locale.
+      const ambient = ambientLocaleCall(node);
+      if (ambient !== null) report(node, 'locale', ambient);
       // Rule 5c: hard-coded locale tags.
-      if (isStringLike(node) && LOCALE_LITERALS.has(node.text) && !(node.parent && ts.isLiteralTypeNode(node.parent))) {
+      if (isStringLike(node) && isHardCodedTag(node) && !(node.parent && ts.isLiteralTypeNode(node.parent))) {
         report(node, 'locale', `'${node.text}'`);
       }
       // Rule 5d: the clock read during a component render.

@@ -25,6 +25,7 @@ export interface WallTime {
 }
 
 /** Gregorian calendar, Latin digits; the parts are numeric, so the locale is only a carrier. */
+// i18n-ignore: a carrier for numeric date parts, never shown
 const PARTS_LOCALE = 'en-u-ca-gregory-nu-latn';
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
