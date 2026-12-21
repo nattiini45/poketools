@@ -1080,6 +1080,8 @@ POST /api/seasons                           Create a league (any admin). Optiona
                                             competition_create_from_format); 201 { season, format, stages, warnings }.
                                             At most 20 creates per admin and hour (429, `season-create`)
 GET/POST /api/seasons/[id]/phases           List/create league phases
+GET  /api/seasons/[id]/roster-comparison    Public: two participants' league rosters and STAB hits for the match page
+                                            (`player_1_id`, `player_2_id`; draft and Evolution Point Buy only, §7)
 PATCH/DELETE /api/seasons/[id]/phases/[phaseId]  Phase config + destructive delete
                                             Native PATCH accepts a separate { archived: boolean } change and requires
                                             restoring an archived phase before editing its settings or status.
@@ -1537,6 +1539,10 @@ Trainer names in the draft order and the comparison action on a public player pr
 `GET /api/players/[id]/team-comparison?season_id=<optional UUID>` compares only leagues in which both players are enrolled. Evolution Point Buy rosters use the trackers' current forms, including branch choices, not the draft's base or final forms. Other drafted leagues use non-voided picks; otherwise the latest registered league/stage team is used. Registered teams follow the per-row visibility rules below (owner override, no admin override on this surface); a hidden latest roster is never replaced by a historical public roster. Only species and types leave the server, never sets or raw player rows.
 
 Coverage lists super-effective hits separately in each direction: each attacker's own types against both defender types, multiplied using the Gen 9 chart in the existing Pokémon data layer. No moves, abilities, items or Tera are inferred. Missing type data and empty or hidden rosters are explicit, not neutral matchups.
+
+### Match page roster comparison (public)
+
+The match page of an Evolution Point Buy or `draft` league has a collapsed section that compares both trainers' league rosters. It needs no session: `GET /api/seasons/[id]/roster-comparison?player_1_id=<UUID>&player_2_id=<UUID>` is **public and anonymous**, so for these two league formats seeing another trainer's league roster does not require a registered viewer. It reads league-level rosters only (EPB trackers at their current forms, otherwise non-voided draft picks) and never a registered team, so no team-visibility rule below can be bypassed through it; a draft league with no picks yet answers an empty roster. It returns species and types for both seats and the super-effective STAB hits in each direction, computed as above. Both ids must differ and both players must be participants of the league. Errors: 404 `INVALID_SEASON_ID` or `SEASON_NOT_FOUND`, 404 `roster_comparison_unsupported` (any other league format), 404 `roster_comparison_not_participant`, 400 `MISSING_PARAM`, `INVALID_PARAM` or `SAME_PLAYER`.
 
 ```typescript
 function canViewTeam(requestingUserId, teamOwnerId, match) {
