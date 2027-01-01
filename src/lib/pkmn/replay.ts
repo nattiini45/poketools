@@ -90,26 +90,6 @@ interface PokemonRef {
   pokemon: string; // species name (PokemonTracker map key)
 }
 
-type DamageKind =
-  | 'move'        // Direct move damage
-  | 'hazard'      // Stealth Rock, Spikes
-  | 'weather'     // Sandstorm, Hail
-  | 'status'      // brn, psn, tox
-  | 'leech_seed'
-  | 'trap'        // Wrap, Bind, Fire Spin, etc.
-  | 'item'        // Life Orb, Rocky Helmet, Black Sludge
-  | 'ability'     // Iron Barbs, Rough Skin, Aftermath, Bad Dreams
-  | 'recoil'      // Recoil, Struggle
-  | 'curse'       // Ghost Curse
-  | 'unknown';
-
-/** Describes the source of damage a Pokémon last received */
-interface DamageSource {
-  kind: DamageKind;
-  /** The Pokémon responsible (null = self-inflicted or unknown) */
-  attacker: PokemonRef | null;
-}
-
 /** Central state for kill attribution tracking */
 interface AttributionState {
   /** Who set each hazard on each side: side → hazardName → setter */
@@ -120,16 +100,8 @@ interface AttributionState {
   currentWeather: string | null;
   /** Who inflicted each Pokémon's status: pokemonKey → inflicter */
   statusInflicter: Map<string, PokemonRef>;
-  /** Who Leech Seeded each Pokémon */
-  leechSeedSource: Map<string, PokemonRef>;
-  /** Who is trapping each Pokémon (partial trap moves) */
-  trapSource: Map<string, PokemonRef>;
-  /** Who cursed each Pokémon (Ghost Curse) */
-  curseSource: Map<string, PokemonRef>;
-  /** Who used Perish Song affecting each Pokémon */
-  perishSongUser: Map<string, PokemonRef>;
-  /** Last damage event per Pokémon (used on faint to determine cause) */
-  lastDamageSource: Map<string, DamageSource>;
+  volatileSources: Map<string, Map<string, PokemonRef>>;
+  futureMoves: Map<string, PokemonRef>;
   /** Last opposing Pokémon that dealt damage to each Pokémon (persists across turns) */
   lastOpposingDamager: Map<string, PokemonRef>;
   /** Most recent move user */
@@ -149,7 +121,8 @@ const PARTIAL_TRAP_MOVES = new Set([
   'G-Max Centiferno', 'G-Max Sandblast',
 ]);
 
-const SELF_INFLICTED_KINDS = new Set<DamageKind>(['recoil']);
+const DELAYED_MOVES = new Set(['Future Sight', 'Doom Desire']);
+const RESIDUAL_MOVES = new Set(['Leech Seed', 'Salt Cure', 'Curse', 'Nightmare', ...PARTIAL_TRAP_MOVES]);
 
 // ─── Per-Pokémon Stats Tracker ───────────────────────────────────────
 
@@ -207,11 +180,8 @@ export function parseReplayLog(log: string): ParsedBattleStats {
     weatherSetter: null,
     currentWeather: null,
     statusInflicter: new Map(),
-    leechSeedSource: new Map(),
-    trapSource: new Map(),
-    curseSource: new Map(),
-    perishSongUser: new Map(),
-    lastDamageSource: new Map(),
+    volatileSources: new Map(Array.from(RESIDUAL_MOVES, move => [move, new Map<string, PokemonRef>()])),
+    futureMoves: new Map(),
     lastOpposingDamager: new Map(),
     lastMoveUser: null,
     activeBySlot: new Map(),
@@ -219,6 +189,12 @@ export function parseReplayLog(log: string): ParsedBattleStats {
   };
 
   // Maps ident slot (e.g. "p1a") to tracker key for attribution (first-seen species name)
+  const perish = new Map<string, PokemonRef>();
+  attr.volatileSources.set('Perish Song', perish);
+  const entering = new Set<string>();
+  let debris: PokemonRef | null = null;
+  let moveTarget = '';
+  let delayedHit: { slot: string; caster: PokemonRef } | undefined;
   const slotToSpecies = new Map<string, string>();
   // Maps slot to tracker map key — enables same-slot forme continuity (Mimikyu / Mimikyu-Busted)
   const slotToTrackerKey = new Map<string, string>();
@@ -403,10 +379,9 @@ export function parseReplayLog(log: string): ParsedBattleStats {
     const refs: PokemonRef[] = [];
     for (const hazardMap of Object.values(attr.hazards)) for (const ref of Array.from(hazardMap.values())) if (ref) refs.push(ref);
     if (attr.weatherSetter) refs.push(attr.weatherSetter);
-    for (const map of [attr.statusInflicter, attr.leechSeedSource, attr.trapSource, attr.curseSource, attr.perishSongUser, attr.lastOpposingDamager]) {
+    for (const map of [attr.statusInflicter, attr.futureMoves, ...Array.from(attr.volatileSources.values()), attr.lastOpposingDamager]) {
       for (const ref of Array.from(map.values())) if (ref) refs.push(ref);
     }
-    for (const source of Array.from(attr.lastDamageSource.values())) if (source.attacker) refs.push(source.attacker);
     return refs;
   }
 
@@ -424,21 +399,13 @@ export function parseReplayLog(log: string): ParsedBattleStats {
     attr.weatherSetter = fix(attr.weatherSetter);
     for (const map of [
       attr.statusInflicter,
-      attr.leechSeedSource,
-      attr.trapSource,
-      attr.curseSource,
-      attr.perishSongUser,
+      attr.futureMoves,
+      ...Array.from(attr.volatileSources.values()),
       attr.lastOpposingDamager,
     ]) {
       for (const [key, ref] of Array.from(map.entries())) {
         const fixed = fix(ref);
         if (fixed) map.set(key, fixed);
-      }
-    }
-    for (const [key, source] of Array.from(attr.lastDamageSource.entries())) {
-      const attacker = fix(source.attacker);
-      if (attacker !== source.attacker) {
-        attr.lastDamageSource.set(key, { ...source, attacker });
       }
     }
   }
@@ -511,18 +478,10 @@ export function parseReplayLog(log: string): ParsedBattleStats {
     // reveal (e.g. the hit that broke the Illusion is resolved at the upcoming |faint|).
     const oldKey = `${illusionKey}|${side}`;
     const newKey = `${revealed.pokemon_name}|${side}`;
-    const dmgSource = attr.lastDamageSource.get(oldKey);
-    if (dmgSource !== undefined) {
-      attr.lastDamageSource.delete(oldKey);
-      attr.lastDamageSource.set(newKey, dmgSource);
-    }
     for (const map of [
       attr.lastOpposingDamager,
       attr.statusInflicter,
-      attr.leechSeedSource,
-      attr.trapSource,
-      attr.curseSource,
-      attr.perishSongUser,
+      ...Array.from(attr.volatileSources.values()),
     ]) {
       const entry = map.get(oldKey);
       if (entry !== undefined) {
@@ -534,118 +493,13 @@ export function parseReplayLog(log: string): ParsedBattleStats {
 
   // ─── Damage Classification ──────────────────────────────────────
 
-  function classifyDamageSource(
-    from: string,
-    ofIdent: string | null,
-    targetKey: string,
-    targetSide: string,
-  ): DamageSource {
-    // Hazards
-    if (from === 'Stealth Rock' || from === 'Spikes') {
-      const setter = attr.hazards[targetSide]?.get(from) ?? null;
-      return { kind: 'hazard', attacker: setter };
-    }
-
-    // Weather
-    if (from === 'Sandstorm' || from === 'Hail' || from === 'hail') {
-      return { kind: 'weather', attacker: attr.weatherSetter };
-    }
-
-    // Status conditions
-    if (from === 'brn' || from === 'psn' || from === 'tox') {
-      const inflicter = attr.statusInflicter.get(targetKey) ?? null;
-      return { kind: 'status', attacker: inflicter };
-    }
-
-    // Leech Seed
-    if (from === 'Leech Seed') {
-      const seeder = ofIdent
-        ? identToRef(ofIdent)
-        : (attr.leechSeedSource.get(targetKey) ?? null);
-      return { kind: 'leech_seed', attacker: seeder };
-    }
-
-    // Curse (Ghost)
-    if (from === 'Curse') {
-      return { kind: 'curse', attacker: attr.curseSource.get(targetKey) ?? null };
-    }
-
-    // Nightmare
-    if (from === 'Nightmare') {
-      return { kind: 'curse', attacker: null };
-    }
-
-    // Recoil / Struggle
-    if (from === 'recoil' || from === 'Recoil' || from === 'Struggle' || from === 'struggle') {
-      return { kind: 'recoil', attacker: null };
-    }
-
-    // Items
-    if (from.startsWith('item:')) {
-      const itemName = from.slice(5).trim();
-      if (itemName === 'Life Orb') {
-        // Self-inflicted
-        return { kind: 'item', attacker: null };
-      }
-      // Rocky Helmet, Black Sludge, Sticky Barb, etc. — [of] is the holder
-      const source = ofIdent ? identToRef(ofIdent) : null;
-      return { kind: 'item', attacker: source };
-    }
-
-    // Abilities (Iron Barbs, Rough Skin, Aftermath, Bad Dreams, etc.)
-    if (from.startsWith('ability:')) {
-      const source = ofIdent ? identToRef(ofIdent) : null;
-      return { kind: 'ability', attacker: source };
-    }
-
-    // Partial trap moves
-    if (from.startsWith('move:')) {
-      const moveName = from.slice(5).trim();
-      if (PARTIAL_TRAP_MOVES.has(moveName)) {
-        const trapper = ofIdent
-          ? identToRef(ofIdent)
-          : (attr.trapSource.get(targetKey) ?? null);
-        return { kind: 'trap', attacker: trapper };
-      }
-    }
-
-    return { kind: 'unknown', attacker: null };
-  }
-
-  /**
-   * Resolve the Pokémon to credit for a kill.
-   * For self-inflicted damage: use lastOpposingDamager, then fallback to the sole opposing active Pokémon.
-   */
-  function resolveKillCredit(
-    dmgSource: DamageSource | undefined,
-    targetKey: string,
-    targetSide: string,
-  ): PokemonRef | null {
-    if (dmgSource) {
-      const isSelfInflicted =
-        SELF_INFLICTED_KINDS.has(dmgSource.kind) ||
-        (dmgSource.kind === 'item' && dmgSource.attacker === null);
-
-      if (isSelfInflicted) {
-        // Self-inflicted: credit last opposing Pokémon that damaged this one
-        return attr.lastOpposingDamager.get(targetKey)
-          ?? soleActiveOpponent(targetSide);
-      }
-
-      // Non-self-inflicted: credit the tracked attacker
-      if (dmgSource.attacker) return dmgSource.attacker;
-
-      // Attacker unknown but damage was from an external source — fallback
-      return attr.lastOpposingDamager.get(targetKey)
-        ?? soleActiveOpponent(targetSide);
-    }
-
-    // No damage source recorded (Perish Song, Destiny Bond, or edge case)
-    const perishUser = attr.perishSongUser.get(targetKey);
-    if (perishUser) return perishUser;
-
-    // Final fallback: the opposing active Pokémon, when there is only one
-    return soleActiveOpponent(targetSide);
+  function damageSource(from: string, ofIdent: string | undefined, targetKey: string, side: string): PokemonRef | null {
+    const effect = from.replace(/^move: /, '');
+    if (['Sandstorm', 'Hail', 'hail'].includes(effect)) return attr.weatherSetter;
+    if (['brn', 'psn', 'tox'].includes(effect)) return attr.statusInflicter.get(targetKey) ?? null;
+    return attr.hazards[side]?.get(effect)
+      ?? attr.volatileSources.get(effect)?.get(targetKey)
+      ?? (ofIdent ? identToRef(ofIdent) : null);
   }
 
   // ─── Main Parse Loop ────────────────────────────────────────────
@@ -666,6 +520,12 @@ export function parseReplayLog(log: string): ParsedBattleStats {
     const cmd = args[0];
     // Cast kwArgs for typed access — fields are optional
     const kw = kwArgs as { from?: string; of?: string; upkeep?: true };
+
+    if (cmd === 'move' || cmd === 'turn' || cmd === 'upkeep') {
+      entering.clear();
+      delayedHit = undefined;
+      debris = null;
+    }
 
     switch (cmd) {
       // ── Game type ────────────────────────────────────────────
@@ -710,7 +570,12 @@ export function parseReplayLog(log: string): ParsedBattleStats {
 
         // Only the Pokémon leaving this slot comes off the field: its partner stays.
         const leaving = trackerInSlot(ident);
-        if (leaving) leaving.is_active = false;
+        if (leaving) {
+          leaving.is_active = false;
+          const key = pokemonKey(ident);
+          for (const sources of Array.from(attr.volatileSources.values())) sources.delete(key);
+        }
+        entering.add(slot);
 
         const tracker = getOrCreateTrackerForSwitch(side, slot, species);
         tracker.is_active = true;
@@ -780,6 +645,7 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const moveName = args[2] as string;
         const side = extractSide(ident);
 
+        moveTarget = extractSlot(args[3] ?? '');
         const inSlot = trackerInSlot(ident);
         const tracker = (inSlot?.is_active ? inSlot : undefined) ?? trackers[side].get(extractName(ident));
         if (tracker) {
@@ -796,21 +662,11 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const targetSide = extractSide(targetIdent);
         const targetKey = pokemonKey(targetIdent);
 
-        let source: DamageSource;
-        if (kw.from) {
-          source = classifyDamageSource(kw.from, kw.of ?? null, targetKey, targetSide);
-        } else {
-          // No [from] → direct move damage
-          source = {
-            kind: 'move',
-            attacker: attr.lastMoveUser ? { ...attr.lastMoveUser } : null,
-          };
-        }
-
-        attr.lastDamageSource.set(targetKey, source);
-
-        // Track last opposing damager for self-inflicted kill attribution
-        const attacker = source.attacker;
+        const slot = extractSlot(targetIdent);
+        const attacker = kw.from
+          ? damageSource(kw.from, kw.of, targetKey, targetSide)
+          : delayedHit?.slot === slot ? delayedHit.caster : attr.lastMoveUser;
+        if (delayedHit?.slot === slot) delayedHit = undefined;
         if (attacker && attacker.side !== targetSide) {
           attr.lastOpposingDamager.set(targetKey, attacker);
         }
@@ -823,10 +679,15 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const sideStr = extractSide(sideArg);
         const condition = (args[2] as string).replace('move: ', '');
 
-        // The Pokémon that set this hazard is the one that just used a move
-        if (attr.lastMoveUser) {
-          attr.hazards[sideStr].set(condition, { ...attr.lastMoveUser });
-        }
+        const setter = kw.of ? identToRef(kw.of) : (condition === 'Toxic Spikes' ? debris : null) ?? attr.lastMoveUser;
+        if (setter) attr.hazards[sideStr].set(condition, { ...setter });
+        debris = null;
+        break;
+      }
+
+      case '-swapsideconditions': {
+        const { p1, p2 } = attr.hazards;
+        attr.hazards = { p1: p2, p2: p1 };
         break;
       }
 
@@ -863,24 +724,17 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const targetKey = pokemonKey(targetIdent);
         const targetSide = extractSide(targetIdent);
 
-        if (kw.of) {
-          // Explicit source (e.g., [from] move: Will-O-Wisp [of] p1a: Charizard)
-          attr.statusInflicter.set(targetKey, identToRef(kw.of));
-        } else if (kw.from) {
-          if (kw.from === 'Toxic Spikes') {
-            const setter = attr.hazards[targetSide]?.get('Toxic Spikes');
-            if (setter) attr.statusInflicter.set(targetKey, setter);
-          } else if (kw.from.startsWith('ability:') || kw.from.startsWith('item:')) {
-            // Contact abilities (Flame Body, Static, etc.) — source is opposing active
-            const opp = soleActiveOpponent(targetSide);
-            if (opp) attr.statusInflicter.set(targetKey, opp);
-          } else if (attr.lastMoveUser) {
-            attr.statusInflicter.set(targetKey, { ...attr.lastMoveUser });
-          }
-        } else if (attr.lastMoveUser) {
-          // No kwargs — status from a move
-          attr.statusInflicter.set(targetKey, { ...attr.lastMoveUser });
-        }
+        const poison = args[2] === 'psn' || args[2] === 'tox';
+        const spikes = kw.from === 'Toxic Spikes' || kw.from === 'move: Toxic Spikes'
+          || (!kw.from && poison && entering.has(extractSlot(targetIdent)));
+        let source = attr.lastMoveUser;
+        if (kw.of) source = identToRef(kw.of);
+        else if (spikes) source = attr.hazards[targetSide]?.get('Toxic Spikes') ?? null;
+        else if (kw.from?.startsWith('item:')) source = null;
+        else if (kw.from?.startsWith('ability:')) source = soleActiveOpponent(targetSide);
+
+        if (source) attr.statusInflicter.set(targetKey, { ...source });
+        else attr.statusInflicter.delete(targetKey);
         break;
       }
 
@@ -896,48 +750,41 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const effect = args[2] as string;
         const targetKey = pokemonKey(targetIdent);
 
-        if (effect === 'move: Leech Seed' || effect === 'Leech Seed') {
-          if (kw.of) {
-            attr.leechSeedSource.set(targetKey, identToRef(kw.of));
-          } else if (attr.lastMoveUser) {
-            attr.leechSeedSource.set(targetKey, { ...attr.lastMoveUser });
-          }
-        } else if (effect === 'Curse') {
-          if (attr.lastMoveUser) {
-            attr.curseSource.set(targetKey, { ...attr.lastMoveUser });
-          }
-        } else if (effect === 'perish3' || effect === 'move: Perish Song') {
-          // Perish Song count starts at 3 — record who used it
-          if (attr.lastMoveUser) {
-            attr.perishSongUser.set(targetKey, { ...attr.lastMoveUser });
-          }
-        } else if (effect.startsWith('move:')) {
-          const moveName = effect.slice(5).trim();
-          if (PARTIAL_TRAP_MOVES.has(moveName)) {
-            if (kw.of) {
-              attr.trapSource.set(targetKey, identToRef(kw.of));
-            } else if (attr.lastMoveUser) {
-              attr.trapSource.set(targetKey, { ...attr.lastMoveUser });
-            }
-          }
+        const move = effect.replace(/^move: /, '');
+        const source = kw.of ? identToRef(kw.of) : attr.lastMoveUser;
+        if (DELAYED_MOVES.has(move) && moveTarget) {
+          attr.futureMoves.set(moveTarget, identToRef(targetIdent));
+        } else if (move === 'perish0') {
+          const singer = perish.get(targetKey);
+          if (singer && singer.side !== extractSide(targetIdent)) attr.lastOpposingDamager.set(targetKey, singer);
+        } else if (move === 'perish3' || move === 'Perish Song') {
+          if (source && !perish.has(targetKey)) perish.set(targetKey, { ...source });
+        } else if (source) {
+          attr.volatileSources.get(move)?.set(targetKey, { ...source });
         }
         break;
       }
 
       case '-end': {
-        const targetIdent = args[1] as string;
-        const effect = args[2] as string;
-        const targetKey = pokemonKey(targetIdent);
+        const ident = args[1] as string;
+        const move = (args[2] as string).replace(/^move: /, '');
+        if (DELAYED_MOVES.has(move)) {
+          const slot = extractSlot(ident);
+          const caster = attr.futureMoves.get(slot);
+          delayedHit = caster ? { slot, caster } : undefined;
+          attr.futureMoves.delete(slot);
+        } else {
+          attr.volatileSources.get(move)?.delete(pokemonKey(ident));
+        }
+        break;
+      }
 
-        if (effect === 'move: Leech Seed' || effect === 'Leech Seed') {
-          attr.leechSeedSource.delete(targetKey);
-        } else if (effect === 'Curse') {
-          attr.curseSource.delete(targetKey);
-        } else if (effect.startsWith('move:')) {
-          const moveName = effect.slice(5).trim();
-          if (PARTIAL_TRAP_MOVES.has(moveName)) {
-            attr.trapSource.delete(targetKey);
-          }
+      case '-ability': {
+        if (args[2] === 'Perish Body' && attr.lastMoveUser) {
+          const holder = identToRef(args[1]);
+          const attacker = attr.lastMoveUser;
+          perish.set(pokemonKey(args[1]), holder);
+          perish.set(attacker.pokemon + '|' + attacker.side, holder);
         }
         break;
       }
@@ -947,6 +794,7 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const ident = args[1] as string;
         const effect = args[2] as string;
 
+        if (effect === 'ability: Toxic Debris') debris = identToRef(ident);
         if (effect === 'move: Destiny Bond' || effect === 'Destiny Bond') {
           // The next faint of the opponent should be credited to this Pokémon. In doubles that opponent is the one that
           // took this Pokémon down: the faint line comes first, so its credit is on record (or still pending if not).
@@ -954,13 +802,12 @@ export function parseReplayLog(log: string): ParsedBattleStats {
           const selfKey = ref.pokemon + '|' + ref.side;
           let killer: PokemonRef | null = null;
           if (multiSlot) {
-            const pending = attr.lastDamageSource.get(selfKey)?.attacker ?? attr.lastOpposingDamager.get(selfKey);
+            const pending = attr.lastOpposingDamager.get(selfKey);
             killer = (pending && pending.side !== ref.side ? pending : null) ?? attr.faintCredit.get(selfKey) ?? null;
           }
           killer ??= soleActiveOpponent(ref.side);
           if (killer) {
             const killerKey = killer.pokemon + '|' + killer.side;
-            attr.lastDamageSource.set(killerKey, { kind: 'move', attacker: ref });
             attr.lastOpposingDamager.set(killerKey, ref);
           }
         }
@@ -981,8 +828,7 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         }
 
         // Determine kill attribution
-        const dmgSource = attr.lastDamageSource.get(targetKey);
-        const attacker = resolveKillCredit(dmgSource, targetKey, side);
+        const attacker = attr.lastOpposingDamager.get(targetKey) ?? soleActiveOpponent(side);
         attr.faintCredit.set(targetKey, attacker && attacker.side !== side ? attacker : null);
 
         if (attacker && attacker.side !== side) {
@@ -993,13 +839,9 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         }
 
         // Clean up tracking for the fainted Pokémon
-        attr.lastDamageSource.delete(targetKey);
         attr.lastOpposingDamager.delete(targetKey);
         attr.statusInflicter.delete(targetKey);
-        attr.leechSeedSource.delete(targetKey);
-        attr.trapSource.delete(targetKey);
-        attr.curseSource.delete(targetKey);
-        attr.perishSongUser.delete(targetKey);
+        for (const sources of Array.from(attr.volatileSources.values())) sources.delete(targetKey);
         break;
       }
 
@@ -1047,6 +889,14 @@ export function parseReplayLog(log: string): ParsedBattleStats {
       ps_username: (side.name as string) || `Player ${sideIndex + 1}`,
       pokemon,
     });
+  }
+
+  for (const i of [0, 1]) {
+    const kos = players[i].pokemon.reduce((sum, mon) => sum + mon.kos_dealt, 0);
+    const opposingFaints = players[1 - i].pokemon.filter(mon => mon.was_koed).length;
+    if (kos !== opposingFaints) {
+      console.warn('[replay] KO count mismatch', { side: i === 0 ? 'p1' : 'p2', kos, opposingFaints });
+    }
   }
 
   return {
