@@ -122,6 +122,7 @@ const PARTIAL_TRAP_MOVES = new Set([
 ]);
 
 const DELAYED_MOVES = new Set(['Future Sight', 'Doom Desire']);
+const PASSABLE_EFFECTS = new Set(['Curse', 'Perish Song', 'Leech Seed']);
 const RESIDUAL_MOVES = new Set(['Leech Seed', 'Salt Cure', 'Curse', 'Nightmare', ...PARTIAL_TRAP_MOVES]);
 
 // ─── Per-Pokémon Stats Tracker ───────────────────────────────────────
@@ -193,6 +194,7 @@ export function parseReplayLog(log: string): ParsedBattleStats {
   attr.volatileSources.set('Perish Song', perish);
   const entering = new Set<string>();
   let debris: PokemonRef | null = null;
+  let protector: PokemonRef | null = null;
   let moveTarget = '';
   let delayedHit: { slot: string; caster: PokemonRef } | undefined;
   const slotToSpecies = new Map<string, string>();
@@ -493,13 +495,13 @@ export function parseReplayLog(log: string): ParsedBattleStats {
 
   // ─── Damage Classification ──────────────────────────────────────
 
-  function damageSource(from: string, ofIdent: string | undefined, targetKey: string, side: string): PokemonRef | null {
+  function damageSource(from: string, targetKey: string, side: string): PokemonRef | null {
     const effect = from.replace(/^move: /, '');
     if (['Sandstorm', 'Hail', 'hail'].includes(effect)) return attr.weatherSetter;
     if (['brn', 'psn', 'tox'].includes(effect)) return attr.statusInflicter.get(targetKey) ?? null;
     return attr.hazards[side]?.get(effect)
       ?? attr.volatileSources.get(effect)?.get(targetKey)
-      ?? (ofIdent ? identToRef(ofIdent) : null);
+      ?? null;
   }
 
   // ─── Main Parse Loop ────────────────────────────────────────────
@@ -521,10 +523,13 @@ export function parseReplayLog(log: string): ParsedBattleStats {
     // Cast kwArgs for typed access — fields are optional
     const kw = kwArgs as { from?: string; of?: string; upkeep?: true };
 
+    const explicit = kw.of ? identToRef(kw.of) : null;
     if (cmd === 'move' || cmd === 'turn' || cmd === 'upkeep') {
       entering.clear();
       delayedHit = undefined;
       debris = null;
+      moveTarget = '';
+      protector = null;
     }
 
     switch (cmd) {
@@ -570,14 +575,21 @@ export function parseReplayLog(log: string): ParsedBattleStats {
 
         // Only the Pokémon leaving this slot comes off the field: its partner stays.
         const leaving = trackerInSlot(ident);
+        const oldKey = pokemonKey(ident);
+        const tracker = getOrCreateTrackerForSwitch(side, slot, species);
         if (leaving) {
           leaving.is_active = false;
-          const key = pokemonKey(ident);
-          for (const sources of Array.from(attr.volatileSources.values())) sources.delete(key);
+          const passing = kw.from === 'Baton Pass' || kw.from === 'move: Baton Pass';
+          for (const [effect, sources] of Array.from(attr.volatileSources)) {
+            const source = sources.get(oldKey);
+            sources.delete(oldKey);
+            if (passing && source && PASSABLE_EFFECTS.has(effect)) sources.set(pokemonKey(ident), source);
+          }
         }
+        protector = null;
+        moveTarget = '';
         entering.add(slot);
 
-        const tracker = getOrCreateTrackerForSwitch(side, slot, species);
         tracker.is_active = true;
 
         if (currentTurn === 0) {
@@ -663,9 +675,9 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const targetKey = pokemonKey(targetIdent);
 
         const slot = extractSlot(targetIdent);
-        const attacker = kw.from
-          ? damageSource(kw.from, kw.of, targetKey, targetSide)
-          : delayedHit?.slot === slot ? delayedHit.caster : attr.lastMoveUser;
+        const attacker = explicit ?? (kw.from
+          ? damageSource(kw.from, targetKey, targetSide)
+          : delayedHit?.slot === slot ? delayedHit.caster : attr.lastMoveUser);
         if (delayedHit?.slot === slot) delayedHit = undefined;
         if (attacker && attacker.side !== targetSide) {
           attr.lastOpposingDamager.set(targetKey, attacker);
@@ -679,7 +691,7 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const sideStr = extractSide(sideArg);
         const condition = (args[2] as string).replace('move: ', '');
 
-        const setter = kw.of ? identToRef(kw.of) : (condition === 'Toxic Spikes' ? debris : null) ?? attr.lastMoveUser;
+        const setter = explicit ?? (condition === 'Toxic Spikes' ? debris : null) ?? attr.lastMoveUser;
         if (setter) attr.hazards[sideStr].set(condition, { ...setter });
         debris = null;
         break;
@@ -709,8 +721,8 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         } else if (!kw.upkeep) {
           // New weather being set (not an upkeep tick)
           attr.currentWeather = weather;
-          if (kw.of) {
-            attr.weatherSetter = identToRef(kw.of);
+          if (explicit) {
+            attr.weatherSetter = explicit;
           } else if (attr.lastMoveUser) {
             attr.weatherSetter = { ...attr.lastMoveUser };
           }
@@ -719,6 +731,11 @@ export function parseReplayLog(log: string): ParsedBattleStats {
       }
 
       // ── Status Infliction ─────────────────────────────────────
+      case '-block': {
+        if (args[2] === 'move: Protect') protector = explicit ?? identToRef(args[1]);
+        break;
+      }
+
       case '-status': {
         const targetIdent = args[1] as string;
         const targetKey = pokemonKey(targetIdent);
@@ -728,12 +745,15 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const spikes = kw.from === 'Toxic Spikes' || kw.from === 'move: Toxic Spikes'
           || (!kw.from && poison && entering.has(extractSlot(targetIdent)));
         let source = attr.lastMoveUser;
-        if (kw.of) source = identToRef(kw.of);
+        if (explicit) source = explicit;
         else if (spikes) source = attr.hazards[targetSide]?.get('Toxic Spikes') ?? null;
+        else if (!kw.from && protector && (poison || args[2] === 'brn') &&
+          source?.side === targetSide && trackerInSlot(targetIdent)?.pokemon_name === source.pokemon) source = protector;
         else if (kw.from?.startsWith('item:')) source = null;
         else if (kw.from?.startsWith('ability:')) source = soleActiveOpponent(targetSide);
 
-        if (source) attr.statusInflicter.set(targetKey, { ...source });
+        protector = null;
+        if (source) attr.statusInflicter.set(targetKey, source);
         else attr.statusInflicter.delete(targetKey);
         break;
       }
@@ -751,14 +771,14 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const targetKey = pokemonKey(targetIdent);
 
         const move = effect.replace(/^move: /, '');
-        const source = kw.of ? identToRef(kw.of) : attr.lastMoveUser;
+        const source = explicit ?? attr.lastMoveUser;
         if (DELAYED_MOVES.has(move) && moveTarget) {
-          attr.futureMoves.set(moveTarget, identToRef(targetIdent));
+          attr.futureMoves.set(moveTarget, explicit ?? identToRef(targetIdent));
         } else if (move === 'perish0') {
-          const singer = perish.get(targetKey);
+          const singer = explicit ?? perish.get(targetKey);
           if (singer && singer.side !== extractSide(targetIdent)) attr.lastOpposingDamager.set(targetKey, singer);
         } else if (move === 'perish3' || move === 'Perish Song') {
-          if (source && !perish.has(targetKey)) perish.set(targetKey, { ...source });
+          if (source && (explicit || !perish.has(targetKey))) perish.set(targetKey, { ...source });
         } else if (source) {
           attr.volatileSources.get(move)?.set(targetKey, { ...source });
         }
@@ -770,7 +790,7 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const move = (args[2] as string).replace(/^move: /, '');
         if (DELAYED_MOVES.has(move)) {
           const slot = extractSlot(ident);
-          const caster = attr.futureMoves.get(slot);
+          const caster = explicit ?? attr.futureMoves.get(slot);
           delayedHit = caster ? { slot, caster } : undefined;
           attr.futureMoves.delete(slot);
         } else {
@@ -780,11 +800,13 @@ export function parseReplayLog(log: string): ParsedBattleStats {
       }
 
       case '-ability': {
-        if (args[2] === 'Perish Body' && attr.lastMoveUser) {
+        if (args[2] === 'Perish Body' && args.length === 3 && !kw.from && !explicit &&
+          moveTarget === extractSlot(args[1]) && attr.lastMoveUser) {
           const holder = identToRef(args[1]);
           const attacker = attr.lastMoveUser;
-          perish.set(pokemonKey(args[1]), holder);
-          perish.set(attacker.pokemon + '|' + attacker.side, holder);
+          for (const key of [pokemonKey(args[1]), attacker.pokemon + '|' + attacker.side]) {
+            if (!perish.has(key)) perish.set(key, holder);
+          }
         }
         break;
       }
@@ -794,14 +816,17 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         const ident = args[1] as string;
         const effect = args[2] as string;
 
-        if (effect === 'ability: Toxic Debris') debris = identToRef(ident);
+        if (effect === 'ability: Toxic Debris') debris = explicit ?? identToRef(ident);
+        const move = effect.replace(/^move: /, '');
+        const source = explicit ?? attr.lastMoveUser;
+        if (source && PARTIAL_TRAP_MOVES.has(move)) attr.volatileSources.get(move)?.set(pokemonKey(ident), source);
         if (effect === 'move: Destiny Bond' || effect === 'Destiny Bond') {
           // The next faint of the opponent should be credited to this Pokémon. In doubles that opponent is the one that
           // took this Pokémon down: the faint line comes first, so its credit is on record (or still pending if not).
           const ref = identToRef(ident);
           const selfKey = ref.pokemon + '|' + ref.side;
-          let killer: PokemonRef | null = null;
-          if (multiSlot) {
+          let killer: PokemonRef | null = explicit;
+          if (!killer && multiSlot) {
             const pending = attr.lastOpposingDamager.get(selfKey);
             killer = (pending && pending.side !== ref.side ? pending : null) ?? attr.faintCredit.get(selfKey) ?? null;
           }
@@ -828,7 +853,7 @@ export function parseReplayLog(log: string): ParsedBattleStats {
         }
 
         // Determine kill attribution
-        const attacker = attr.lastOpposingDamager.get(targetKey) ?? soleActiveOpponent(side);
+        const attacker = explicit ?? attr.lastOpposingDamager.get(targetKey) ?? soleActiveOpponent(side);
         attr.faintCredit.set(targetKey, attacker && attacker.side !== side ? attacker : null);
 
         if (attacker && attacker.side !== side) {

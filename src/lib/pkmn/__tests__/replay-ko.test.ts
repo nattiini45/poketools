@@ -24,6 +24,48 @@ function credit(events: string[], species = 'Toxtricity-Low-Key') {
 }
 
 describe('replay KO provenance', () => {
+  it.each(['', '|[from] Toxic Spikes'])('keeps pre-disguise poison credit after Illusion breaks: %s', tag => {
+    credit([...spikes, pivot, field[0], entry, `|-status|p2a: Shell|psn${tag}`,
+      '|move|p2a: Shell|Surf|p1a: Spark', '|-damage|p1a: Spark|50/100',
+      '|replace|p1a: Mask|Zoroark|50/100', '|-end|p1a: Mask|Illusion', '|-damage|p2a: Shell|0 fnt|[from] psn']);
+  });
+
+  it('does not start countdowns when Trace copies Perish Body', () => {
+    credit([entry, '|move|p2a: Shell|Body Slam|p1a: Spark', '|-damage|p1a: Spark|80/100',
+      '|switch|p1b: Echo|Gardevoir|100/100', '|-ability|p1b: Echo|Perish Body|Trace|[from] ability: Trace|[of] p2b: Ghost',
+      '|turn|18', '|move|p1a: Spark|Perish Song|p1a: Spark', '|-start|p2a: Shell|perish3|[silent]',
+      '|-start|p2a: Shell|perish0']);
+  });
+
+  it.each(['G-Max Centiferno', 'G-Max Sandblast'])('retains the %s trapper after an intervening hit', move => {
+    credit([entry, `|move|p1a: Spark|${move}|p2a: Shell`, `|-activate|p2a: Shell|move: ${move}|[of] p1a: Spark`,
+      pivot, ...hit, `|-damage|p2a: Shell|0 fnt|[from] move: ${move}|[partiallytrapped]`]);
+  });
+
+  it.each(['psn', 'brn'])('remembers the protector that inflicted contact %s', status => {
+    credit([entry, '|move|p2a: Shell|Body Slam|p1a: Spark', '|-activate|p1a: Spark|move: Protect',
+      `|-status|p2a: Shell|${status}`, pivot, ...hit, `|-damage|p2a: Shell|0 fnt|[from] ${status}`]);
+  });
+
+  it.each(['Curse', 'Perish Song', 'Leech Seed'])('keeps %s on a Baton Pass recipient', move => {
+    const song = move === 'Perish Song';
+    credit([`|move|p1a: Spark|${move}|p2a: Mud`, `|-start|p2a: Mud|${song ? 'perish3' : move}`,
+      pivot, '|move|p2a: Mud|Baton Pass|p2a: Mud', `${entry}|[from] Baton Pass`, ...hit,
+      song ? '|-start|p2a: Shell|perish0' : `|-damage|p2a: Shell|0 fnt|[from] ${move}`]);
+  });
+
+  it.each(['Leech Seed', 'Curse', 'psn', 'Sandstorm', 'Spikes'])('prefers explicit [of] over the tracked %s source', effect => {
+    const setup: Record<string, string> = {
+      'Leech Seed': '|-start|p2a: Shell|move: Leech Seed',
+      Curse: '|-start|p2a: Shell|Curse',
+      psn: '|-status|p2a: Shell|psn',
+      Sandstorm: '|-weather|Sandstorm',
+      Spikes: '|-sidestart|p2: Quartz|Spikes',
+    };
+    credit([entry, `|move|p1a: Spark|${effect}|p2a: Shell`, setup[effect], pivot,
+      `|-damage|p2a: Shell|0 fnt|[from] ${effect}|[of] p1a: Ice`], 'Arctovish');
+  });
+
   it.each(['psn', 'tox'])('retains untagged switch-in %s through other damage and hazard removal', status => {
     credit([...spikes, pivot, '|move|p2a: Mud|Chilling Water|p1a: Ice', '|turn|27', entry,
       `|-status|p2a: Shell|${status}`, '|-damage|p2a: Shell|76/100 psn|[from] Stealth Rock',
@@ -75,11 +117,10 @@ describe('replay KO provenance', () => {
 
   it.each(['Leech Seed', 'Salt Cure', 'Nightmare', 'Curse', 'Fire Spin'])('tracks %s across a pivot', move => {
     const from = move === 'Fire Spin' ? 'move: Fire Spin' : move;
-    const of = move === 'Leech Seed' ? '|[of] p1a: Ice' : '';
     const start = move === 'Fire Spin' ? '|-activate|p2a: Shell|move: Fire Spin|[of] p1a: Spark'
       : `|-start|p2a: Shell|${move === 'Leech Seed' ? 'move: ' : ''}${move}`;
     credit([entry, `|move|p1a: Spark|${move}|p2a: Shell`, start,
-      pivot, ...hit, `|-damage|p2a: Shell|0 fnt|[from] ${from}${of}`]);
+      pivot, ...hit, `|-damage|p2a: Shell|0 fnt|[from] ${from}`]);
   });
 
   it.each([
