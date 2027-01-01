@@ -130,7 +130,7 @@ exports[`parses the singles battle "KO, hazards, weather and status credit" as b
     {
       "pokemon": [
         {
-          "kos_dealt": 0,
+          "kos_dealt": 1,
           "moves_used": [
             "Stealth Rock",
             "Earthquake",
