@@ -166,3 +166,12 @@ const SINGLES_LOGS: Record<string, string[]> = {
 it.each(Object.entries(SINGLES_LOGS))('parses the singles battle "%s" as before', (_name, lines) => {
   expect(parseReplayLog(lines.join('\n'))).toMatchSnapshot();
 });
+
+it('credits own-weather damage to the prior opposing attacker and balances both sides', () => {
+  const { players } = parseReplayLog(SINGLES_LOGS['KO, hazards, weather and status credit'].join('\n'));
+  expect(players[0].pokemon.find(mon => mon.pokemon_name === 'Garchomp')?.kos_dealt).toBe(1);
+  for (const [index, side] of players.entries()) {
+    expect(side.pokemon.reduce((sum, mon) => sum + mon.kos_dealt, 0))
+      .toBe(players[1 - index].pokemon.filter(mon => mon.was_koed).length);
+  }
+});
