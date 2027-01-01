@@ -37,6 +37,29 @@ describe('replay KO provenance', () => {
       '|-start|p2a: Shell|perish0']);
   });
 
+  it('credits Perish Body on the secondary target of a spread contact hit', () => {
+    credit([entry, '|switch|p1b: Ghost|Cursola|100/100',
+      '|move|p2a: Shell|Breaking Swipe|p1a: Spark|[spread] p1a,p1b',
+      '|-damage|p1a: Spark|88/100', '|-damage|p1b: Ghost|90/100', '|-ability|p1b: Ghost|Perish Body',
+      '|move|p1a: Spark|Boomburst|p2a: Shell', '|-damage|p2a: Shell|10/100',
+      '|-start|p2a: Shell|perish3', '|-start|p2a: Shell|perish0'], 'Cursola');
+  });
+
+  it('does not dereference an unsupported explicit source side', () => {
+    credit([entry, '|-damage|p2a: Shell|0 fnt|[from] recoil|[of] p3a: Missing']);
+  });
+
+  it('does not let a stray delayed start replace an earlier cast', () => {
+    credit(['|move|p1a: Spark|Future Sight|p2a: Mud', '|-start|p1a: Spark|move: Future Sight',
+      pivot, entry, ...hit, '|-start|p1a: Ice|move: Future Sight',
+      '|-end|p2a: Shell|move: Future Sight', '|-damage|p2a: Shell|0 fnt']);
+  });
+
+  it('trims extra spaces in partial trap names', () => {
+    credit([entry, '|move|p1a: Spark|Fire Spin|p2a: Shell', '|-start|p2a: Shell|move:  Fire Spin',
+      pivot, ...hit, '|-damage|p2a: Shell|0 fnt|[from] move: Fire Spin|[partiallytrapped]']);
+  });
+
   it.each(['G-Max Centiferno', 'G-Max Sandblast'])('retains the %s trapper after an intervening hit', move => {
     credit([entry, `|move|p1a: Spark|${move}|p2a: Shell`, `|-activate|p2a: Shell|move: ${move}|[of] p1a: Spark`,
       pivot, ...hit, `|-damage|p2a: Shell|0 fnt|[from] move: ${move}|[partiallytrapped]`]);
