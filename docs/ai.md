@@ -22,7 +22,8 @@ src/lib/ai/
 ├── phase-context.ts  # Native match and scouting prompt context
 ├── phase-report-generator.ts  # Native round report generation and settlement
 ├── phase-trigger.ts  # Dormant native report trigger and publication binding
-├── api-key.ts  # The Anthropic API key every AI feature uses (ANTHROPIC_API_KEY, deprecated CLAUDE_API_KEY), blank-trimmed
+├── api-key.ts  # Anthropic key (ANTHROPIC_API_KEY, deprecated CLAUDE_API_KEY), blank-trimmed
+├── replay-openai.ts  # Direct OpenAI Responses call for submitted phase replays
 ├── model-capabilities.ts  # What a Claude model id accepts on the raw Messages API
 ├── constants.ts  # Shared AI constants (stale-analysis age)
 ├── artifact-state.ts  # Lifecycle machine of the stored analyses and reports (aiArtifactMachine)
@@ -79,6 +80,8 @@ src/lib/ai/
 `match_analyses`, `match_prep_analyses` and `tournament_reports` share one state machine, `aiArtifactMachine` (`src/lib/ai/artifact-state.ts`, section "AI artifact" in `docs/state-machines.md`): absent → pending → completed | failed. A generation inserts a pending row and settles it through `updateMatchAnalysis` / `updateMatchPrepAnalysis` / `updateTournamentReport`, which all go through `settleAiArtifact` (`src/lib/supabase/queries/ai-artifacts.ts`): `UPDATE … WHERE id = ? AND status = 'pending'` with a row-count check. A settle that matches no row (a forced regenerate or a match reset deleted the row while the generation ran) writes nothing, logs `ai/artifact` at warn level and returns false; the routes' responses do not change. Regenerating is delete-then-insert, never an UPDATE back to pending. A new writer goes through the same helper.
 
 ### Dormant native phase contracts
+
+Native replay submissions now run post-match analysis after the deciding game via OpenAI's Responses API, without a gateway or Anthropic fallback. Set `OPENAI_API_KEY` on the server. `OPENAI_PHASE_MODEL` defaults to `gpt-6.3-astra` and `OPENAI_PHASE_REASONING_EFFORT` to `low`. The 4,096-token output limit includes reasoning tokens. Missing credentials, provider failures and truncated output fail the analysis, not the submitted result. Manual results, admin replay imports and scouting still use Anthropic.
 
 Native callers pass `phaseId` plus the real phase match or round id. `phase-context.ts` checks both owners before loading the phase's immutable ruleset pin. It reads native games, battle stats and teams, public league participants, and phase aggregates (league-wide projections for scouting); no tournament row is synthesized. Scouting with fewer than three phase history rows adds completed native sibling-phase history, never old phase tournaments. Shared prompt, replay-frame, type-analysis and parsing helpers retain the existing algorithms. Stored analyses follow the league's content language. The existing tournament entry points do not dispatch into these native readers.
 

@@ -2075,7 +2075,10 @@ SUPERADMIN_EMAIL=
 FORMAT_PACK=                       # unset | example | private (docs/format-packs.md, Choosing the Active Pack)
 
 # AI (optional)
-ANTHROPIC_API_KEY=                 # every AI feature; the deprecated CLAUDE_API_KEY is read when this is unset
+OPENAI_API_KEY=                    # native phase replay submissions only
+OPENAI_PHASE_MODEL=gpt-6.3-astra   # optional
+OPENAI_PHASE_REASONING_EFFORT=low  # optional
+ANTHROPIC_API_KEY=                 # Anthropic features; the deprecated CLAUDE_API_KEY is read when this is unset
 AI_DAILY_LIMIT=10                  # per player and AI endpoint, rolling 24 h (teambuilder coaches, analyses, reports)
 AGENT_DAILY_LIMIT=20               # per player, the agent chat
 ```
