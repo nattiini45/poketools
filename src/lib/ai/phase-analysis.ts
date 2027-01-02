@@ -11,6 +11,7 @@ import { getPhaseMatchAnalysis, getPhaseMatchPrepAnalysis, createPhaseMatchAnaly
   getPhaseScoutingAccess } from '@/lib/supabase/queries/phase-ai-artifacts';
 import { checkAndRecordAiGeneration, getAiDailyLimit } from './rate-limit';
 import { complete } from './client';
+import { completeReplayAnalysis, createReplayModel, replayAnalysisModel, MissingOpenAIKeyError } from './replay-openai';
 import { parseAnalysisResponse } from './parse-analysis';
 import { parseScoutingResponse } from './parse-scouting';
 import { AI_ANALYSIS_STALE_MS, AI_MAX_TOKENS, getClaudeModelId } from './constants';
@@ -103,7 +104,7 @@ export async function preparePhaseScouting(
 }
 
 export async function generatePhaseAnalysis(input: {
-  phaseId: string; matchId: string; kind: 'post_match' | 'opponent_scout'; force?: boolean; perspectivePlayerId?: string;
+  phaseId: string; matchId: string; kind: 'post_match' | 'replay' | 'opponent_scout'; force?: boolean; perspectivePlayerId?: string;
 }): Promise<PhaseAnalysisResult<MatchAnalysis | MatchPrepAnalysis>> {
   const session = await requireAuth();
   const player = session.player;
@@ -129,24 +130,33 @@ export async function generatePhaseAnalysis(input: {
     const deleted = await deletePhaseMatchAnalysis(input.phaseId, input.matchId);
     if (!deleted) return { kind: 'superseded' };
   }
-  const record = await createPhaseMatchAnalysis(input.phaseId, input.matchId, getClaudeModelId());
+  const model = input.kind === 'replay' ? replayAnalysisModel() : getClaudeModelId();
+  const record = await createPhaseMatchAnalysis(input.phaseId, input.matchId, model);
   const settleFailure = (error: string) => updatePhaseMatchAnalysis(record.id, { status: 'failed', error });
   const started = Date.now();
   try {
+    const replayModel = input.kind === 'replay' ? createReplayModel(model) : null;
     const allowance = await checkAndRecordAiGeneration(player.playerId, 'match-analysis');
     if (!allowance.allowed) {
       await settleFailure('daily_limit_reached');
       return { kind: 'limited', limit: allowance.limit };
     }
-    const result = await complete(prompt.systemPrompt, prompt.userPrompt, { jsonOutput: true, surface: 'phase-match-analysis' });
+    const result = replayModel
+      ? await completeReplayAnalysis(replayModel, prompt.systemPrompt, prompt.userPrompt)
+      : await complete(prompt.systemPrompt, prompt.userPrompt, { jsonOutput: true, surface: 'phase-match-analysis' });
     const values = { status: 'completed' as const, model_id: result.model, prompt_tokens: result.prompt_tokens,
       completion_tokens: result.completion_tokens, generation_time_ms: Date.now() - started, error: null };
     const analysis = parseAnalysisResponse(result.content);
     if (!await updatePhaseMatchAnalysis(record.id, { ...values, analysis })) return { kind: 'superseded' };
     return { kind: 'generated', artifact: { ...record, ...values, analysis } as MatchAnalysis };
   } catch (error) {
+    const { stored } = describeAiFailure(error, { code: 'ai_analysis_failed', message: '' });
+    if (input.kind === 'replay') {
+      await settleFailure(stored);
+      throw error instanceof MissingOpenAIKeyError ? error : new Error(`OpenAI replay analysis failed: ${stored}`);
+    }
     logger.error('ai/phase-analysis', 'Phase analysis failed', { error, phaseId: input.phaseId, matchId: input.matchId });
-    await settleFailure(describeAiFailure(error, { code: 'ai_analysis_failed', message: '' }).stored);
+    await settleFailure(stored);
     throw error;
   }
 }

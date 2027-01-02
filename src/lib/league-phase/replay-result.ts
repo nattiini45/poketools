@@ -39,6 +39,6 @@ export async function submitNativeReplay(
     submitter_id: player.playerId,
     is_admin: asAdmin,
   });
-  await emitPhaseResultEffects(owner, matchId, result, { replayUrl: input.replay.url });
+  await emitPhaseResultEffects(owner, matchId, result, { replayUrl: input.replay.url, submittedReplay: true });
   return NextResponse.json<ApiResult<typeof result>>({ success: true, data: result });
 }

@@ -66,6 +66,15 @@ it('expires native caches, emits a league-owned phase payload, and defers bounde
   expect(h.ai).not.toHaveBeenCalled();
 });
 
+it('defers submitted replay analysis without requiring Anthropic and isolates failures', async () => {
+  h.ai.mockRejectedValueOnce(new Error('missing OPENAI_API_KEY'));
+  await emitPhaseResultEffects(owner, 'match', { ...result, bo_reached: true }, { submittedReplay: true });
+  expect(h.ai).not.toHaveBeenCalled();
+  await play();
+  expect(h.key).not.toHaveBeenCalled();
+  expect(h.ai).toHaveBeenCalledExactlyOnceWith({ phaseId: 'phase', matchId: 'match', kind: 'replay' });
+});
+
 it.each(['', 'configured'])('only invokes in-process analysis after the threshold when configured (%s)', async key => {
   h.key.mockReturnValue(key);
   await emitPhaseResultEffects(owner, 'match', { ...result, match_winner_id: 'p1', bo_reached: true });

@@ -25,7 +25,7 @@ export async function emitPhaseResultEffects(
   owner: PhaseAggregateOwner,
   matchId: string,
   result: RecordedPhaseResult,
-  { replayUrl }: { replayUrl?: string } = {},
+  { replayUrl, submittedReplay }: { replayUrl?: string; submittedReplay?: boolean } = {},
 ): Promise<void> {
   const { phase_id: phaseId, season_id: seasonId } = owner;
   const context = { phaseId, seasonId, matchId, gameId: result.game_id };
@@ -43,8 +43,8 @@ export async function emitPhaseResultEffects(
         processPhaseAggregateJobs(5, applied => revalidatePhaseMatchPages(applied.phase_id, undefined, applied.season_id))
           .catch(error => warn('Could not process phase aggregate jobs', error)),
         (async () => {
-          if (!result.bo_reached || !anthropicApiKey()) return;
-          const analysis = await generatePhaseAnalysis({ phaseId, matchId, kind: 'post_match' });
+          if (!result.bo_reached || (!submittedReplay && !anthropicApiKey())) return;
+          const analysis = await generatePhaseAnalysis({ phaseId, matchId, kind: submittedReplay ? 'replay' : 'post_match' });
           if (analysis.kind === 'generated') await revalidatePhaseMatchPages(phaseId, matchId, seasonId);
         })().catch(error => warn('Could not generate native match analysis', error)),
       ]);
