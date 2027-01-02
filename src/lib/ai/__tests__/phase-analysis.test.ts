@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@/lib/logger';
 const h = vi.hoisted(() => ({ auth: vi.fn(), admin: vi.fn(), superadmin: vi.fn(), scope: vi.fn(), prompt: vi.fn(),
   get: vi.fn(), getPrep: vi.fn(), create: vi.fn(), claimPrep: vi.fn(), update: vi.fn(), updatePrep: vi.fn(),
   remove: vi.fn(), limit: vi.fn(), complete: vi.fn(), scoutingAccess: vi.fn(), enrolled: vi.fn() }));
@@ -31,6 +32,122 @@ beforeEach(() => {
   h.complete.mockResolvedValue({ content: JSON.stringify({ summary: 'Synthetic analysis', turning_point: 'Trade', mvp: { pokemon: 'SyntheticSpecies' }, game_breakdowns: [] }),
     model: 'actual-model', prompt_tokens: 4, completion_tokens: 5 });
 });
+describe('native replay analysis', () => {
+  const replay = { ...input, kind: 'replay' as const };
+  const fetchMock = vi.fn<typeof fetch>();
+  const response = () => Response.json({
+    id: 'resp_test', created_at: 1, model: 'reported-model', status: 'completed',
+    output: [{ id: 'msg_test', type: 'message', role: 'assistant', status: 'completed',
+      content: [{ type: 'output_text', annotations: [], text: JSON.stringify({
+        summary: 'Synthetic analysis', turning_point: 'Trade', mvp: { pokemon: 'SyntheticSpecies' }, game_breakdowns: [],
+      }) }] }],
+    usage: { input_tokens: 17, output_tokens: 23 },
+  });
+  beforeEach(() => {
+    vi.stubEnv('OPENAI_API_KEY', 'fixture');
+    vi.stubEnv('OPENAI_PHASE_MODEL', undefined);
+    vi.stubEnv('OPENAI_PHASE_REASONING_EFFORT', undefined);
+    vi.stubEnv('OPENAI_BASE_URL', 'https://example.invalid');
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([['gpt-6.3-astra', 'low'], ['gpt-6.2-sol', 'medium']])('sends the prompt directly to %s at %s', async (model, effort) => {
+    if (effort !== 'low') {
+      vi.stubEnv('OPENAI_PHASE_MODEL', model);
+      vi.stubEnv('OPENAI_PHASE_REASONING_EFFORT', effort);
+    }
+    fetchMock.mockResolvedValueOnce(response());
+    expect((await generatePhaseAnalysis(replay)).kind).toBe('generated');
+    expect(h.complete).not.toHaveBeenCalled();
+    expect(h.create).toHaveBeenCalledWith('phase', 'match', model);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('https://api.openai.com/v1/responses');
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      model, reasoning: { effort }, max_output_tokens: 4096, store: false,
+      input: [{ content: 'system' }, { role: 'user', content: [{ text: 'user' }] }],
+    });
+    expect(h.update).toHaveBeenCalledWith('artifact', expect.objectContaining({
+      status: 'completed', model_id: 'reported-model', prompt_tokens: 17, completion_tokens: 23,
+      analysis: expect.objectContaining({ summary: 'Synthetic analysis' }),
+    }));
+  });
+
+  it('settles a missing key without a network request', async () => {
+    vi.stubEnv('OPENAI_API_KEY', ' ');
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow('OPENAI_API_KEY');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(h.limit).not.toHaveBeenCalled();
+    expect(h.update).toHaveBeenCalledWith('artifact', expect.objectContaining({ status: 'failed' }));
+  });
+
+  it('settles an OpenAI error without exposing provider messages or retrying', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: { message: 'private detail', type: 'invalid_request_error' } }, { status: 401 }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow('HTTP 401');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(h.complete).not.toHaveBeenCalled();
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining('401') });
+    expect(JSON.stringify(h.update.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each(['completed', 'incomplete'])('classifies a %s refusal without logging its text', async status => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const body = await response().json();
+    body.output[0].content = [{ type: 'refusal', refusal: 'private detail' }];
+    fetchMock.mockResolvedValueOnce(Response.json({ ...body, status,
+      incomplete_details: status === 'incomplete' ? { reason: 'content_filter' } : null }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow('ai_output_refused');
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining('ai_output_refused') });
+    expect(JSON.stringify(log.mock.calls)).toContain('ai_output_refused');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each(['unsupported_value', 'model_not_found'])('records the safe provider type and code for %s', async code => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(Response.json({
+      error: { type: 'invalid_request_error', code, message: 'private detail' },
+    }, { status: 400 }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow(code);
+    const detail = `HTTP 400 invalid_request_error ${code}`;
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining(detail) });
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).toContain(detail);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each(['ENOTFOUND', 'ECONNRESET'])('preserves the network cause %s', async code => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const cause = Object.assign(new Error('private detail'), { code });
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed', { cause }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow(code);
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining(code) });
+    expect(JSON.stringify(log.mock.calls)).toContain(code);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each([' LOW ', 'lo', 'none'])('always sends explicit low effort for %s', async effort => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    vi.stubEnv('OPENAI_PHASE_REASONING_EFFORT', effort);
+    for (let i = 0; i < 2; i++) {
+      fetchMock.mockResolvedValueOnce(response());
+      await generatePhaseAnalysis(replay);
+      expect(JSON.parse(String(fetchMock.mock.calls[i][1]?.body)).reasoning).toEqual({ effort: 'low' });
+    }
+    expect(warn).toHaveBeenCalledTimes(effort === ' LOW ' ? 0 : 1);
+  });
+
+  it('rejects truncated output even if the text parses', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ ...await response().json(), status: 'incomplete',
+      incomplete_details: { reason: 'max_output_tokens' } }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow();
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining('ai_output_truncated') });
+  });
+});
+
 describe('native phase analysis generation', () => {
   it.each(['completed', 'pending'])('returns %s artifacts before prompts, slots and model calls', async status => {
     h.get.mockResolvedValue({ id: 'old', status, created_at: new Date().toISOString() });
