@@ -2,6 +2,7 @@ import 'server-only';
 import { after } from 'next/server';
 import { anthropicApiKey } from '@/lib/ai/api-key';
 import { generatePhaseAnalysis } from '@/lib/ai/phase-analysis';
+import { LoggedReplayFailure } from '@/lib/ai/replay-openai';
 import { buildGamePokemonStats, computePokemonScoreFromGameStats } from '@/lib/discord/helpers';
 import { emitPhaseDiscordEvent } from '@/lib/discord/notify';
 import { logger } from '@/lib/logger';
@@ -46,7 +47,9 @@ export async function emitPhaseResultEffects(
           if (!result.bo_reached || (!submittedReplay && !anthropicApiKey())) return;
           const analysis = await generatePhaseAnalysis({ phaseId, matchId, kind: submittedReplay ? 'replay' : 'post_match' });
           if (analysis.kind === 'generated') await revalidatePhaseMatchPages(phaseId, matchId, seasonId);
-        })().catch(error => warn('Could not generate native match analysis', error)),
+        })().catch(error => {
+          if (!(error instanceof LoggedReplayFailure)) warn('Could not generate native match analysis', error);
+        }),
       ]);
     });
   } catch (error) {

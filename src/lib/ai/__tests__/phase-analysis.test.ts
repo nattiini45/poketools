@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@/lib/logger';
 const h = vi.hoisted(() => ({ auth: vi.fn(), admin: vi.fn(), superadmin: vi.fn(), scope: vi.fn(), prompt: vi.fn(),
   get: vi.fn(), getPrep: vi.fn(), create: vi.fn(), claimPrep: vi.fn(), update: vi.fn(), updatePrep: vi.fn(),
   remove: vi.fn(), limit: vi.fn(), complete: vi.fn(), scoutingAccess: vi.fn(), enrolled: vi.fn() }));
@@ -50,6 +51,7 @@ describe('native replay analysis', () => {
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -90,6 +92,52 @@ describe('native replay analysis', () => {
     expect(h.complete).not.toHaveBeenCalled();
     expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining('401') });
     expect(JSON.stringify(h.update.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each(['completed', 'incomplete'])('classifies a %s refusal without logging its text', async status => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const body = await response().json();
+    body.output[0].content = [{ type: 'refusal', refusal: 'private detail' }];
+    fetchMock.mockResolvedValueOnce(Response.json({ ...body, status,
+      incomplete_details: status === 'incomplete' ? { reason: 'content_filter' } : null }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow('ai_output_refused');
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining('ai_output_refused') });
+    expect(JSON.stringify(log.mock.calls)).toContain('ai_output_refused');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each(['unsupported_value', 'model_not_found'])('records the safe provider type and code for %s', async code => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(Response.json({
+      error: { type: 'invalid_request_error', code, message: 'private detail' },
+    }, { status: 400 }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow(code);
+    const detail = `HTTP 400 invalid_request_error ${code}`;
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining(detail) });
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).toContain(detail);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each(['ENOTFOUND', 'ECONNRESET'])('preserves the network cause %s', async code => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const cause = Object.assign(new Error('private detail'), { code });
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed', { cause }));
+    await expect(generatePhaseAnalysis(replay)).rejects.toThrow(code);
+    expect(h.update).toHaveBeenCalledWith('artifact', { status: 'failed', error: expect.stringContaining(code) });
+    expect(JSON.stringify(log.mock.calls)).toContain(code);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private detail');
+  });
+
+  it.each([' LOW ', 'lo', 'none'])('always sends explicit low effort for %s', async effort => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    vi.stubEnv('OPENAI_PHASE_REASONING_EFFORT', effort);
+    for (let i = 0; i < 2; i++) {
+      fetchMock.mockResolvedValueOnce(response());
+      await generatePhaseAnalysis(replay);
+      expect(JSON.parse(String(fetchMock.mock.calls[i][1]?.body)).reasoning).toEqual({ effort: 'low' });
+    }
+    expect(warn).toHaveBeenCalledTimes(effort === ' LOW ' ? 0 : 1);
   });
 
   it('rejects truncated output even if the text parses', async () => {
